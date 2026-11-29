@@ -16,7 +16,8 @@
 - `document.read` 支持按页或对象序号，`maxChars` 是硬预算，超出返回 `truncated=true`。
 - `document.search` 返回页码、对象 id、摘录与 locator；省略 `file` 时跨项目文件检索。
 - `document.condition` 用于结构条件（空页、类型、最小长度）。
-- `document.walk` 按 ordinal 遍历全部对象，是“读全”的入口。
+- `document.walk` 按 ordinal 分页枚举对象，以 `nextOrdinal` 续读。正文由 `document.read` 提供。
+- `document.visual` 在资料包含未读出的公式、坐标或图形时读取指定页或对象，并记录可回指的视觉证据。
 
 ## 覆盖与证据
 
@@ -24,4 +25,4 @@
 
 ## 工具
 
-`registry.ts` 注册 `document.toc`、`document.read`、`document.search`、`document.locate`、`document.objects`、`document.condition`，均为 L1 只读，作用域 `project.read`。
+`registry.ts` 把文档工具接入项目 Agent，作用域为 `project.read`。工具依据本轮项目和勾选文件限定范围，覆盖记录关联当前执行。

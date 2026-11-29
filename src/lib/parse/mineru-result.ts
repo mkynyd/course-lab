@@ -11,6 +11,15 @@ export interface ParsedImageAsset {
 export interface ParsedMinerUResult {
   content: string;
   assets: ParsedImageAsset[];
+  layout?: { pageCount: number; entries: MinerUPageEntry[] };
+}
+
+export interface MinerUPageEntry {
+  pageNumber: number;
+  type: string;
+  text: string;
+  level?: number;
+  assetPath?: string;
 }
 
 const IMAGE_MIME_TYPES: Record<string, string> = {
@@ -135,5 +144,41 @@ export function extractMinerUResult(zipBuffer: Buffer): ParsedMinerUResult {
       `${prefix}${archiveReference(reference)}${suffix}`
   );
 
-  return { content, assets: [...assetsByEntry.values()] };
+  const structured = entries.find((entry) => /(?:^|[/_])content_list\.json$/.test(entry.entryName));
+  const layoutEntry = entries.find((entry) => /(?:^|[/_])(?:layout|middle)\.json$/.test(entry.entryName));
+  let layout: ParsedMinerUResult["layout"];
+  if (structured && structured.header.size <= 24 * 1024 * 1024) {
+    try {
+      const raw: unknown = JSON.parse(structured.getData().toString("utf8"));
+      if (Array.isArray(raw)) {
+        const pageEntries: MinerUPageEntry[] = [];
+        let pageCount = 0;
+        for (const entry of raw) {
+          if (!entry || typeof entry.type !== "string" || !Number.isInteger(entry.page_idx) || entry.page_idx < 0 || entry.page_idx >= 10_000) continue;
+          const pageNumber = entry.page_idx + 1;
+          pageCount = Math.max(pageCount, pageNumber);
+          const caption = entry.image_caption ?? entry.table_caption;
+          const text = typeof entry.text === "string" ? entry.text
+            : typeof entry.table_body === "string" ? entry.table_body
+            : Array.isArray(caption) ? caption.filter((value) => typeof value === "string").join("\n") : "";
+          const sourcePath = typeof entry.img_path === "string" ? entry.img_path : null;
+          let assetPath: string | undefined;
+          if (sourcePath && !isExternalReference(sourcePath)) {
+            try { assetPath = archiveReference(sourcePath); } catch { /* Record the missing image as a structural marker. */ }
+          }
+          pageEntries.push({ pageNumber, type: entry.type, text, assetPath, level: Number(entry.text_level) || undefined });
+        }
+        if (pageCount > 0) {
+          if (layoutEntry && layoutEntry.header.size <= 24 * 1024 * 1024) {
+            try {
+              const pages = JSON.parse(layoutEntry.getData().toString("utf8")).pdf_info;
+              if (Array.isArray(pages) && pages.length <= 10_000) pageCount = Math.max(pageCount, pages.length);
+            } catch { /* Keep the maximum page number from the content list. */ }
+          }
+          layout = { pageCount, entries: pageEntries };
+        }
+      }
+    } catch { /* Legacy Markdown remains available for archives without usable layout. */ }
+  }
+  return { content, assets: [...assetsByEntry.values()], ...(layout ? { layout } : {}) };
 }

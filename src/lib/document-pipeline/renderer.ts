@@ -52,6 +52,8 @@ function renderBlock(block: DocumentBlock): string {
     }
 
     case "formula":
+      if (block.unparsedReason) return `> 未解析对象：${escapeMarkdown(block.progId ?? "公式")}`;
+      if (block.source === "mathml" && !block.latex) return escapeMarkdown(block.content);
       // 公式内容原样保留：反斜杠、花括号是 LaTeX 语义的一部分，
       // 转义会让 KaTeX 无法解析（\frac 变成 \\frac）。
       //

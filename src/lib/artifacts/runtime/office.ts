@@ -21,6 +21,8 @@ export interface OfficeConversionInput {
   outputDir: string;
   timeoutMs?: number;
   sofficePath?: string;
+  signal?: AbortSignal;
+  isolate?: boolean;
 }
 
 export interface OfficeConversionResult {
@@ -67,14 +69,16 @@ export async function convertWithLibreOffice(
     ],
     cwd: input.outputDir,
     timeoutMs,
+    signal: input.signal,
+    isolate: input.isolate,
   });
 
   const expected = join(
-    input.outputDir,
+    /* turbopackIgnore: true */ input.outputDir,
     `${basename(input.inputPath, extname(input.inputPath))}.${targetExtension(input.target)}`
   );
   const output = await exists(expected);
-  if (!output || (await stat(expected)).size === 0) {
+  if (result.code !== 0 || !output || (await stat(expected)).size === 0) {
     return {
       ok: false,
       outputPath: null,

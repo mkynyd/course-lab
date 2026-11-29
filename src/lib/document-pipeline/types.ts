@@ -83,6 +83,7 @@ export type ProgressCallback = (stage: string, progress?: { current: number; tot
 
 export interface ParseResult {
   blocks: DocumentBlock[];
+  structureBlocks?: DocumentBlock[];
   assets: ParsedAsset[];
   metadata: ParsingMetadata;
 }
@@ -95,6 +96,7 @@ export interface ParsingMetadata {
   parseStartedAt: string;
   parseCompletedAt: string;
   parseWarnings: string[];
+  pageCount?: number;
   strategy?: string;
   parseReport?: ParseQualityReport;
 }

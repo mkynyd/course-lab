@@ -227,7 +227,7 @@ describe("MinerUParser", () => {
     expect(result.metadata.parser).toBe("mineru-office");
     expect(result.metadata.sourceKind).toBe("office");
     expect(result.metadata.pipelineVersion).toBe("0.3.1");
-    expect(result.metadata.parseWarnings).toEqual([]);
+    expect(result.metadata.parseWarnings).toContain("MinerU 结果不含可用页结构，正文保留为未分页资料");
   });
 
   it("marks image blocks without a matching asset as skipped with a warning", async () => {

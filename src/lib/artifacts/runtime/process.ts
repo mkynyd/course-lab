@@ -4,6 +4,7 @@
  * timeout kills the whole process group instead of leaving orphan workers.
  */
 import { spawn } from "node:child_process";
+import { existsSync } from "node:fs";
 
 export interface ProcessRunInput {
   command: string;
@@ -12,6 +13,8 @@ export interface ProcessRunInput {
   timeoutMs?: number;
   env?: NodeJS.ProcessEnv;
   maxLogBytes?: number;
+  signal?: AbortSignal;
+  isolate?: boolean;
 }
 
 export interface ProcessRunResult {
@@ -51,9 +54,31 @@ export function buildProcessEnv(cwd: string, environment: Partial<NodeJS.Process
 }
 
 export async function runProcess(input: ProcessRunInput): Promise<ProcessRunResult> {
+  input.signal?.throwIfAborted();
   const started = Date.now();
   const timeoutMs = input.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   const maxLogBytes = input.maxLogBytes ?? DEFAULT_MAX_LOG_BYTES;
+  let command = input.command;
+  let args = [...input.args];
+  let env = input.env ?? buildProcessEnv(input.cwd);
+  if (input.isolate) {
+    if (process.platform !== "linux") throw new Error("当前运行环境缺少文档构建沙箱");
+    const readOnly = ["/usr", "/bin", "/lib", "/lib64", "/etc/fonts", "/etc/texmf", "/var/lib/texmf", "/var/cache/fontconfig"]
+      .filter((path) => existsSync(/* turbopackIgnore: true */ path))
+      .flatMap((path) => ["--ro-bind", path, path]);
+    const workspace = "/work";
+    args = [
+      "--die-with-parent", "--unshare-all", "--cap-drop", "ALL",
+      ...readOnly, "--proc", "/proc", "--dev", "/dev", "--tmpfs", "/tmp",
+      "--bind", input.cwd, workspace, "--chdir", workspace, "--clearenv",
+      ...Object.entries(buildProcessEnv(workspace, { PATH: "/usr/bin:/bin" }))
+        .flatMap(([key, value]) => ["--setenv", key, value ?? ""]),
+      "--", "/usr/bin/prlimit", "--fsize=33554432", "--nofile=128", "--", command,
+      ...args.map((arg) => arg.replaceAll(input.cwd, workspace)),
+    ];
+    command = "/usr/bin/bwrap";
+    env = { NODE_ENV: "production", PATH: "/usr/bin:/bin" };
+  }
   return new Promise((resolve) => {
     let stdout = "";
     let stderr = "";
@@ -66,6 +91,7 @@ export async function runProcess(input: ProcessRunInput): Promise<ProcessRunResu
       if (settled) return;
       settled = true;
       if (timerRef.current) clearTimeout(timerRef.current);
+      input.signal?.removeEventListener("abort", stop);
       const out = scrub(stdout, maxLogBytes);
       const err = scrub(stderr, maxLogBytes);
       resolve({
@@ -80,9 +106,9 @@ export async function runProcess(input: ProcessRunInput): Promise<ProcessRunResu
     };
 
     try {
-      child = spawn(input.command, [...input.args], {
+      child = spawn(command, args, {
         cwd: input.cwd,
-        env: input.env ?? buildProcessEnv(input.cwd),
+        env,
         stdio: ["ignore", "pipe", "pipe"],
         detached: process.platform !== "win32",
       });
@@ -92,15 +118,20 @@ export async function runProcess(input: ProcessRunInput): Promise<ProcessRunResu
       return;
     }
 
-    timerRef.current = setTimeout(() => {
-      timedOut = true;
+    function stop() {
       try {
         if (child.pid && process.platform !== "win32") process.kill(-child.pid, "SIGKILL");
         else child.kill("SIGKILL");
       } catch {
         child.kill("SIGKILL");
       }
+    }
+    timerRef.current = setTimeout(() => {
+      timedOut = true;
+      stop();
     }, timeoutMs);
+    input.signal?.addEventListener("abort", stop, { once: true });
+    if (input.signal?.aborted) stop();
 
     child.stdout?.on("data", (chunk: Buffer) => {
       stdout += chunk.toString("utf8");

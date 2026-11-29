@@ -25,6 +25,8 @@
 
 `prisma-store.ts` 把状态写入 `TaskGraphRun` / `TaskGraphNode`。worker 重启后 `running` 节点回到 `pending` 并记 `worker_restarted`，`completed` 节点保留；`resumeRunId` 从最后节点继续，不重跑已完成节点。
 
-## 边界
+## 项目资料任务
 
-Planner 目前由调用方给出节点列表；自动规划、Workspace FS 与上下文只含指针的组装仍待接入。
+项目 Agent 的 `artifact.compose` 为每份选定资料建立节点，再按依赖执行初稿、独立复核、构建、修订和交付。`document-generation.ts` 保存资料清单与解析版本，工作区正文保存在用户命名空间的对象存储中。检查点保留引用与可追踪的覆盖数据。长资料的生成上下文按页分配字符预算，并记录截断页和无正文页。
+
+任务用 ToolExecution ID 关联到 Durable Execution。重启时在同一任务图继续，已完成节点、已记录用量及已构建文件可复用。模型请求前检查预算与账户额度，并在 Usage Ledger 中记录节点、模型和实际用量。

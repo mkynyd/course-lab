@@ -6,10 +6,10 @@
 
 `src/lib/artifacts/runtime/build-service.ts` 的 `buildArtifact`：
 
-1. 在 `ARTIFACT_WORKSPACE_DIR`（默认 `output/artifact-runtime`）下建隔离目录。
+1. 在 `ARTIFACT_WORKSPACE_DIR`（默认系统临时目录）下为每次构建分配独立目录。
 2. 按 kind 构建：`latex-pdf` 写 `main.tex` 编译；`docx` / `pptx` 由结构化 spec 生成。
 3. 立即调用独立验证；不通过返回 `ok=false`，不写版本记录。
-4. 通过后 `recordArtifactBuild` 写 `ArtifactBuild` + `ArtifactVersion`（sha256、bytes、mime）。
+4. 通过后把原始文件保存到私有对象存储，`recordArtifactBuild` 记录版本、SHA-256、大小和 MIME。下载时验证文件指纹。
 
 ## 执行器
 
@@ -19,6 +19,7 @@
 | `latex.ts` | latexmk 优先，缺失时引擎直跑两次；零字节 PDF 视为失败 |
 | `office.ts` | LibreOffice 独立 bridge（`ARTIFACT_SOFFICE_PATH`），与 TeX 环境解耦 |
 | `generate-office.ts` | DOCX / PPTX 确定性生成 |
+| `compute.ts` | 隔离 Python 进程将数值坐标转换成黑白 TikZ 线图或杆图 |
 | `manifest.ts` | 内容寻址、版本号、失败标记 |
 
 ## 错误分类
@@ -27,7 +28,9 @@
 
 ## 工具
 
-`artifact.build`（L2）与 `artifact.verify` 已注册；构建工具返回路径、验证报告与版本信息，不自动发布到项目成果列表。
+- `artifact.compose` 从选定项目资料生成内容，复核后构建，通过后发布到对话和成果库。
+- `artifact.build` 直接编译指定内容。`artifact.verify` 使用成果物 ID 读取已归属并发布的构建版本。
+- 生成式 LaTeX 的生产编译由 Linux mount、PID 和网络命名空间隔离，只读挂载工具链，在一次性目录写入输出。
 
 ## 与 Paper 的关系
 

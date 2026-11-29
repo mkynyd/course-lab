@@ -82,4 +82,25 @@ describe("extractMinerUResult", () => {
     expect(result.content).toBe("![内嵌](data:image/png;base64,AQID)");
     expect(result.assets).toEqual([]);
   });
+
+  it("preserves provider page identity and layout-only assets without rewriting Markdown", () => {
+    const result = extractMinerUResult(zipBuffer({
+      "result/full.md": "# 原始正文",
+      "result/demo_content_list.json": JSON.stringify([
+        { type: "text", page_idx: 0, text: "抽样定理", text_level: 1 },
+        { type: "equation", page_idx: 2, text: "$$x(t)$$" },
+        { type: "image", page_idx: 2, img_path: "images/chart.png", image_caption: ["频谱"] },
+      ]),
+      "result/layout.json": JSON.stringify({ pdf_info: [{}, {}, {}, {}] }),
+      "result/images/chart.png": Buffer.from([1, 2, 3]),
+    }));
+    expect(result.content).toBe("# 原始正文");
+    expect(result.layout?.pageCount).toBe(4);
+    expect(result.layout?.entries).toMatchObject([
+      { type: "text", pageNumber: 1, text: "抽样定理", level: 1 },
+      { type: "equation", pageNumber: 3, text: "$$x(t)$$" },
+      { type: "image", pageNumber: 3, text: "频谱", assetPath: "pics/chart.png" },
+    ]);
+    expect(result.assets).toHaveLength(1);
+  });
 });

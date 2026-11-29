@@ -16,6 +16,7 @@ export interface ToolExecutionContext {
   conversationId: string;
   projectId?: string;
   agentExecutionId?: string;
+  toolExecutionId?: string;
   selectedFileIds?: string[];
   signal?: AbortSignal;
 }

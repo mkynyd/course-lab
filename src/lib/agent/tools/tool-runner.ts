@@ -257,6 +257,7 @@ export function createToolRunner(dependencies: ToolRunnerDependencies): ToolRunn
             projectId: request.context.projectId,
             selectedFileIds: request.context.selectedFileIds,
             ...(request.context.agentExecutionId ? { agentExecutionId: request.context.agentExecutionId } : {}),
+            toolExecutionId: execution.id,
             signal: executeSignal,
           },
           request.call.arguments

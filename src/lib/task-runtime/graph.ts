@@ -1,3 +1,5 @@
+import type { ModelBinding } from "@/lib/models/affinity";
+
 /**
  * P4 task graph: a DAG of nodes with per-node model binding, budget, retries
  * and a checkpoint that survives a killed worker. The graph is data, not code,
@@ -38,7 +40,7 @@ export interface TaskNodeRow {
   title: string;
   status: TaskNodeStatus;
   dependsOn: string[];
-  modelBinding: TaskNodeModelSpec | null;
+  modelBinding: TaskNodeModelSpec | ModelBinding | null;
   budgetMicros: number | null;
   attempt: number;
   result: unknown;

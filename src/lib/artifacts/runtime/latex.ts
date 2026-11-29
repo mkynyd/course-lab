@@ -2,7 +2,7 @@
  * P5 LaTeX build executor. The runtime mirrors the Paper compiler's bounded
  * process policy but stays a headless build unit: input .tex in, PDF + log out.
  */
-import { access, readFile, stat } from "node:fs/promises";
+import { access, mkdir, readFile, stat } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { classifyBuildFailure, latexDiagnostics, type BuildFailure } from "./errors";
 import { runProcess, type ProcessRunResult } from "./process";
@@ -16,6 +16,8 @@ export interface LatexBuildInput {
   timeoutMs?: number;
   /** Skip latexmk and run the engine directly (used when latexmk is absent). */
   preferLatexmk?: boolean;
+  signal?: AbortSignal;
+  isolate?: boolean;
 }
 
 export interface LatexBuildResult {
@@ -47,6 +49,8 @@ export async function buildLatexPdf(input: LatexBuildInput): Promise<LatexBuildR
   const timeoutMs = input.timeoutMs ?? Number(process.env.ARTIFACT_BUILD_TIMEOUT_MS ?? 600_000);
   const base = basename(entryFile, ".tex");
   const pdfPath = join(input.workspaceDir, `${base}.pdf`);
+  await mkdir(join(input.workspaceDir, ".tmp"), { recursive: true });
+  await mkdir(join(input.workspaceDir, ".texmf-output"), { recursive: true });
 
   let combined = "";
   let durationMs = 0;
@@ -58,26 +62,31 @@ export async function buildLatexPdf(input: LatexBuildInput): Promise<LatexBuildR
       args: ["-norc", engineFlag(engine), ...LATEX_ARGS, entryFile],
       cwd: input.workspaceDir,
       timeoutMs,
+      signal: input.signal,
+      isolate: input.isolate,
     });
     durationMs += last.durationMs;
     combined += last.combined;
   }
 
-  const pdfExists = await exists(pdfPath);
-  if (!pdfExists) {
+  if ((!last || last.code !== 0 || !(await exists(pdfPath))) && !last?.timedOut) {
     for (let run = 0; run < 2; run += 1) {
       last = await runProcess({
         command: engine,
         args: [...LATEX_ARGS, entryFile],
         cwd: input.workspaceDir,
         timeoutMs: Math.max(1_000, timeoutMs - durationMs),
+        signal: input.signal,
+        isolate: input.isolate,
       });
       durationMs += last.durationMs;
       combined += `\n${last.combined}`;
+      if (last.code !== 0) break;
     }
   }
 
-  const ok = await exists(pdfPath);
+  input.signal?.throwIfAborted();
+  const ok = last?.code === 0 && await exists(pdfPath);
   if (!ok) {
     const failure = classifyBuildFailure({
       timedOut: Boolean(last?.timedOut),

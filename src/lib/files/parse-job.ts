@@ -102,7 +102,7 @@ export async function runParseStages(
       parseRunId,
       fileAssetId: file.id,
       userId: ctx.userId,
-      blocks: result.blocks,
+      blocks: result.structureBlocks ?? result.blocks,
       metadata: result.metadata,
       status: result.status === "parsed" ? "completed" : "partial",
     });

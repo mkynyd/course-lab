@@ -4,6 +4,7 @@
  * Node state is written after every transition so a killed worker can resume.
  */
 import { createModelBinding, type ModelBinding } from "@/lib/models/affinity";
+import { modelForTask } from "@/lib/models/task-routing";
 import {
   normalizeNodeSpecs,
   readyNodes,
@@ -25,7 +26,7 @@ export interface TaskGraphStore {
   updateNode(
     runId: string,
     nodeKey: string,
-    patch: Partial<Pick<TaskNodeRow, "status" | "attempt" | "result" | "error">>
+    patch: Partial<Pick<TaskNodeRow, "status" | "attempt" | "result" | "error" | "modelBinding">>
   ): Promise<void>;
   updateRun(
     runId: string,
@@ -41,6 +42,7 @@ export interface NodeExecutionContext {
   userId: string;
   runId: string;
   node: TaskNodeRow;
+  dependencies: ReadonlyMap<string, unknown>;
   binding: ModelBinding;
   signal: AbortSignal;
   /** Remaining budget for this node, in micro-units of the product price table. */
@@ -70,6 +72,7 @@ export interface RunTaskGraphInput {
   signal?: AbortSignal;
   /** Existing run to resume after a worker restart. */
   resumeRunId?: string;
+  recordedSpendMicros?: number;
 }
 
 export interface RunTaskGraphResult {
@@ -82,7 +85,7 @@ export interface RunTaskGraphResult {
 function bindingFor(model: TaskNodeModelSpec | null, runId: string, nodeKey: string): ModelBinding {
   if (!model) {
     return createModelBinding({
-      logicalModelId: "deepseek-flash",
+      logicalModelId: modelForTask("general_chat"),
       affinityScopeId: `${runId}:${nodeKey}`,
       thinkingEnabled: false,
       reasoningEffort: "low",
@@ -106,7 +109,11 @@ async function withTimeout<T>(
   const onAbort = () => controller.abort(parent.reason);
   parent.addEventListener("abort", onAbort, { once: true });
   try {
-    return await fn(controller.signal);
+    if (parent.aborted) onAbort();
+    controller.signal.throwIfAborted();
+    const result = await fn(controller.signal);
+    controller.signal.throwIfAborted();
+    return result;
   } finally {
     clearTimeout(timer);
     parent.removeEventListener("abort", onAbort);
@@ -144,7 +151,10 @@ export async function runTaskGraph(input: RunTaskGraphInput): Promise<RunTaskGra
   }
 
   const totalBudget = input.budgetMicros ?? Number.POSITIVE_INFINITY;
-  let totalSpent = 0;
+  let totalSpent = Math.max(input.recordedSpendMicros ?? 0, rows.reduce((spent, row) => {
+    const cost = (row.result as { costMicros?: unknown } | null)?.costMicros;
+    return spent + (typeof cost === "number" && Number.isFinite(cost) ? Math.max(0, cost) : 0);
+  }, 0));
   const concurrency = Math.max(1, input.concurrency ?? 1);
   const specByKey = new Map(specs.map((spec) => [spec.key, spec]));
 
@@ -156,6 +166,9 @@ export async function runTaskGraph(input: RunTaskGraphInput): Promise<RunTaskGra
   while (true) {
     if (input.signal?.aborted) {
       await input.store.updateRun(runId, { status: "cancelled", error: "cancelled" });
+      const pending = await input.store.loadNodes(runId);
+      await Promise.all(pending.filter((node) => node.status === "pending" || node.status === "running")
+        .map((node) => input.store.updateNode(runId, node.nodeKey, { status: "cancelled", error: "cancelled" })));
       return { runId, status: "cancelled", spentMicros: totalSpent, nodes: await input.store.loadNodes(runId) };
     }
 
@@ -176,12 +189,10 @@ export async function runTaskGraph(input: RunTaskGraphInput): Promise<RunTaskGra
     }
 
     const ready = readyNodes(current).slice(0, concurrency);
-    if (ready.length === 0) {
-      // No runnable node and not finished: either wait on running siblings or deadlock.
-      if (current.some((row) => row.status === "running")) continue;
-      return failTask("deadlock: no runnable node");
-    }
+    if (ready.length === 0) return failTask("dependency_failed: no runnable node");
 
+    const results = new Map(current.map((node) => [node.nodeKey, node.result]));
+    let remaining = Math.max(0, totalBudget - totalSpent);
     await Promise.all(
       ready.map(async (node) => {
         const spec = specByKey.get(node.nodeKey);
@@ -193,17 +204,22 @@ export async function runTaskGraph(input: RunTaskGraphInput): Promise<RunTaskGra
           await input.store.updateNode(runId, node.nodeKey, { status: "failed", error: node.error ?? "attempts_exhausted" });
           return;
         }
-        if (totalSpent >= totalBudget) {
+        const allowance = Math.min(nodeBudget, remaining);
+        if (allowance === 0 && nodeBudget > 0 && totalSpent < totalBudget) return;
+        if (allowance === 0 && nodeBudget > 0) {
           await input.store.updateNode(runId, node.nodeKey, { status: "failed", error: "budget_exceeded" });
           return;
         }
+        remaining -= Number.isFinite(allowance) ? allowance : 0;
 
         const attempt = node.attempt + 1;
-        await input.store.updateNode(runId, node.nodeKey, { status: "running", attempt, error: null });
+        const binding = node.modelBinding && "bindingVersion" in node.modelBinding
+          ? node.modelBinding
+          : bindingFor(spec?.model ?? null, runId, node.nodeKey);
+        await input.store.updateNode(runId, node.nodeKey, { status: "running", attempt, error: null, modelBinding: binding });
         node.status = "running";
         node.attempt = attempt;
 
-        const binding = bindingFor(spec?.model ?? null, runId, node.nodeKey);
         try {
           const signal = input.signal ?? new AbortController().signal;
           const output = await withTimeout(
@@ -212,19 +228,20 @@ export async function runTaskGraph(input: RunTaskGraphInput): Promise<RunTaskGra
                 userId: input.userId,
                 runId,
                 node,
+                dependencies: new Map(node.dependsOn.map((key) => [key, results.get(key)])),
                 binding,
                 signal: nodeSignal,
-                budgetMicros: nodeBudget,
+                budgetMicros: allowance,
               }),
             timeoutMs,
             signal
           );
           const cost = Math.max(0, output.costMicros ?? 0);
           totalSpent += cost;
-          if (cost > nodeBudget) {
+          if (cost > allowance) {
             await input.store.updateNode(runId, node.nodeKey, {
               status: "failed",
-              result: output.result,
+              result: { output: output.result, costMicros: cost },
               error: "node_budget_exceeded",
             });
             return;
@@ -242,7 +259,6 @@ export async function runTaskGraph(input: RunTaskGraphInput): Promise<RunTaskGra
             status: cancelled ? "cancelled" : retryable ? "pending" : "failed",
             error: message,
           });
-          if (cancelled) throw error;
         }
       })
     );

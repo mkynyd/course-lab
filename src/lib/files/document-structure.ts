@@ -34,12 +34,15 @@ function pageOf(block: DocumentBlock): { pageNumber: number; label: string | nul
 
 function textOf(block: DocumentBlock): string | null {
   switch (block.type) {
+    case "text":
+    case "heading":
+    case "code":
     case "formula":
       return block.content;
     case "table":
       return block.markdown;
     case "image":
-      return block.altText ?? null;
+      return block.altText ?? block.extractedText ?? block.visionSummary ?? null;
     default:
       return null;
   }
@@ -66,6 +69,13 @@ function metadataOf(block: DocumentBlock): Prisma.InputJsonObject {
     case "table":
       base.caption = block.caption;
       break;
+    case "formula":
+      base.source = block.source;
+      base.mathml = block.mathml;
+      base.latex = block.latex;
+      base.progId = block.progId;
+      base.unparsedReason = block.unparsedReason;
+      break;
     case "code":
       base.language = block.language;
       break;
@@ -75,7 +85,7 @@ function metadataOf(block: DocumentBlock): Prisma.InputJsonObject {
   return base as Prisma.InputJsonObject;
 }
 
-export function summarizeDocumentBlocks(blocks: readonly DocumentBlock[]) {
+export function summarizeDocumentBlocks(blocks: readonly DocumentBlock[], pageCount = 0) {
   const pages = new Map<number, { charCount: number; blockCount: number }>();
   let formulaCount = 0;
   let imageCount = 0;
@@ -97,6 +107,9 @@ export function summarizeDocumentBlocks(blocks: readonly DocumentBlock[]) {
     if (block.type === "image") imageCount += 1;
     if (block.type === "table") tableCount += 1;
   }
+  for (let page = 1; page <= pageCount; page += 1) {
+    if (!pages.has(page)) pages.set(page, { charCount: 0, blockCount: 0 });
+  }
   return {
     pageCount: pages.size,
     pageStats: pages,
@@ -110,11 +123,11 @@ export function summarizeDocumentBlocks(blocks: readonly DocumentBlock[]) {
 export async function persistDocumentStructure(
   input: PersistDocumentStructureInput
 ): Promise<{ pageCount: number; objectCount: number }> {
-  const summary = summarizeDocumentBlocks(input.blocks);
+  const summary = summarizeDocumentBlocks(input.blocks, input.metadata.pageCount);
   const pageSnapshots = assembleDocumentPages(input.blocks);
   const pageSnapshotByNumber = new Map(pageSnapshots.map((page) => [page.pageNumber, page]));
   const emptyPages = [...summary.pageStats.entries()]
-    .filter(([, stats]) => stats.charCount === 0 && stats.blockCount > 0)
+    .filter(([, stats]) => stats.charCount === 0)
     .map(([pageNumber]) => pageNumber);
   const structureReport = {
     pageCount: summary.pageCount,
@@ -124,7 +137,7 @@ export async function persistDocumentStructure(
     imageCount: summary.imageCount,
     tableCount: summary.tableCount,
     emptyPages,
-    pagesWithoutText: pageSnapshots.filter((page) => page.emptyReason !== null).length,
+    pagesWithoutText: emptyPages.length,
     source: "block_tree",
   };
   const parseReport =
@@ -147,7 +160,7 @@ export async function persistDocumentStructure(
           metadata: {
             source: "block_tree",
             rawText: pageSnapshotByNumber.get(pageNumber)?.rawText ?? "",
-            emptyReason: pageSnapshotByNumber.get(pageNumber)?.emptyReason ?? null,
+            emptyReason: stats.blockCount === 0 ? "no_objects" : pageSnapshotByNumber.get(pageNumber)?.emptyReason ?? null,
           },
         },
       });

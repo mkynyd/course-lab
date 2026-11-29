@@ -80,10 +80,16 @@ export interface ProjectKnowledgeFile {
 
 export async function loadProjectKnowledge(
   userId: string,
-  projectId: string
+  projectId: string,
+  selectedFileIds?: readonly string[]
 ): Promise<ProjectKnowledgeFile[]> {
   const files = await prisma.fileAsset.findMany({
-    where: { userId, projectId, status: { in: ["parsed", "parsed_partial"] } },
+    where: {
+      userId,
+      projectId,
+      status: { in: ["parsed", "parsed_partial"] },
+      ...(selectedFileIds?.length ? { id: { in: [...selectedFileIds] } } : {}),
+    },
     select: { id: true, originalName: true },
     orderBy: { createdAt: "asc" },
   });

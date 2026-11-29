@@ -44,6 +44,7 @@ export class LocalOfficeParser implements DocumentParser {
         pipelineVersion: PIPELINE_VERSION,
         sourceKind: this.sourceKind,
         assetCount: 0,
+        pageCount,
         parseStartedAt: startedAt,
         parseCompletedAt: new Date().toISOString(),
         parseWarnings: result.warnings.map((warning) => warning.message),

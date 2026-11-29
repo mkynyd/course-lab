@@ -34,6 +34,7 @@ export interface KnowledgeRequest {
   file?: string;
   projectId?: string;
   taskId?: string;
+  selectedFileIds?: readonly string[];
   /** TOC / read / condition windows. */
   fromPage?: number;
   toPage?: number;
@@ -85,8 +86,18 @@ export function executeOnIndex(index: KnowledgeIndex, request: KnowledgeRequest)
         pageNumber: request.fromPage,
         emptyPage: request.emptyPage,
       });
-    case "document.walk":
-      return { operation: "document.walk" as const, objects: walkDocument(index) };
+    case "document.walk": {
+      const objects = walkDocument(index).filter((object) => object.ordinal >= (request.fromOrdinal ?? 0));
+      const limit = Math.max(1, Math.min(100, request.limit ?? 40));
+      return {
+        operation: "document.walk" as const,
+        fileAssetId: index.fileAssetId,
+        parseRunId: index.parseRunId,
+        totalObjects: index.objects.length,
+        objects: objects.slice(0, limit),
+        nextOrdinal: objects[limit]?.ordinal ?? null,
+      };
+    }
     default:
       throw new Error(`未知知识操作：${String((request as { operation?: string }).operation)}`);
   }
@@ -100,7 +111,9 @@ export async function runKnowledgeOperation(input: {
 
   if (request.operation === "document.search" && !request.file) {
     if (!request.projectId) throw new Error("跨文件检索需要 projectId 或指定 file");
-    const files = await loadProjectKnowledge(userId, request.projectId);
+    const files = request.selectedFileIds?.length
+      ? await loadProjectKnowledge(userId, request.projectId, request.selectedFileIds)
+      : await loadProjectKnowledge(userId, request.projectId);
     if (files.length === 0) return { operation: "document.search", query: request.query, files: [] } as unknown as Record<string, unknown>;
     const perFile = files.map((file) => ({
       fileAssetId: file.fileAssetId,
@@ -160,7 +173,11 @@ export async function runKnowledgeOperation(input: {
   const resolved = request.projectId
     ? await findProjectFileByName(userId, request.projectId, request.file)
     : null;
+  if (request.projectId && !resolved) throw new Error("文件不在当前项目中");
   const fileAssetId = resolved?.id ?? request.file;
+  if (request.selectedFileIds?.length && !request.selectedFileIds.includes(fileAssetId)) {
+    throw new Error("文件不在本次选择的资料范围中");
+  }
   const index = await loadKnowledgeIndex({ userId, fileAssetId });
   if (!index) throw new Error("找不到可读取的解析结构，请先完成文件解析");
 
@@ -203,16 +220,24 @@ export async function runKnowledgeOperation(input: {
         metadata: { matchedTerms: coverage.matchedTerms, charCount: coverage.charCount },
       });
     } else if (request.operation === "document.walk") {
+      const walk = result as Extract<ReturnType<typeof executeOnIndex>, { operation: "document.walk" }>;
+      const complete = walk.objects.length > 0 && walk.objects.length === walk.totalObjects;
       await recordCoverage({
         userId,
         projectId: request.projectId,
         taskId: request.taskId,
         fileAssetId: index.fileAssetId,
         parseRunId: index.parseRunId,
-        query: request.query ?? "全量遍历",
-        level: index.objects.length > 0 ? "complete" : "none",
-        verdict: index.objects.length > 0 ? "covered" : "material_absent",
-        metadata: { walkedObjects: index.objects.length },
+        query: request.query ?? "对象枚举",
+        level: complete ? "complete" : walk.objects.length ? "mentioned" : "none",
+        verdict: walk.objects.length ? "covered" : walk.totalObjects ? "retrieval_miss" : "material_absent",
+        metadata: {
+          dimension: "inventory",
+          fromOrdinal: request.fromOrdinal ?? 0,
+          nextOrdinal: walk.nextOrdinal,
+          walkedObjects: walk.objects.length,
+          totalObjects: walk.totalObjects,
+        },
       });
     }
   }

@@ -1,6 +1,6 @@
 import crypto from "crypto";
 import { parseFileWithMinerU } from "@/lib/parse/mineru";
-import type { DocumentParser, ParseInput, ParseResult, ParsedAsset } from "../types";
+import type { DocumentBlock, DocumentParser, ParseInput, ParseResult, ParsedAsset } from "../types";
 import { PIPELINE_VERSION } from "../version";
 import { extensionOf, MAX_MINERU_FILE_BYTES } from "./utils";
 import { assignAssetIdsToImageBlocks, markdownToBlocks } from "./markdown-to-blocks";
@@ -64,8 +64,27 @@ export class MinerUParser implements DocumentParser {
     const assetMap = new Map(assets.map((asset) => [asset.relativePath, asset]));
     const blocks = markdownToBlocks(parsed.content);
     assignAssetIdsToImageBlocks(blocks, assetMap);
+    const structureBlocks = parsed.layout?.entries.map((entry): DocumentBlock => {
+      const coordinates = { id: crypto.randomUUID(), pageNumber: entry.pageNumber };
+      if (entry.type === "equation" || entry.type === "formula") {
+        const latex = entry.text.trim().replace(/^\$\$|\$\$$/g, "").trim();
+        return { ...coordinates, type: "formula", content: latex, latex, ...(!latex ? { unparsedReason: "no_formula_text" } : {}) };
+      }
+      if (entry.type === "table") return { ...coordinates, type: "table", markdown: entry.text };
+      if (entry.type === "image" || entry.assetPath) {
+        const asset = entry.assetPath ? assetMap.get(entry.assetPath) : undefined;
+        return {
+          ...coordinates, type: "image", assetId: asset?.id ?? "", relativePath: entry.assetPath ?? "",
+          altText: entry.text, analysisStatus: asset ? "pending" : "skipped",
+          ...(!asset ? { skipReason: "asset-missing" } : {}),
+        };
+      }
+      if (entry.level) return { ...coordinates, type: "heading", level: entry.level, content: entry.text };
+      return { ...coordinates, type: "text", content: entry.text || `[未解析对象：${entry.type}]` };
+    });
 
     const warnings: string[] = [];
+    if (!structureBlocks) warnings.push("MinerU 结果不含可用页结构，正文保留为未分页资料");
     for (const block of blocks) {
       if (block.type === "image" && !block.assetId) {
         block.analysisStatus = "skipped";
@@ -79,6 +98,7 @@ export class MinerUParser implements DocumentParser {
 
     return {
       blocks,
+      ...(structureBlocks ? { structureBlocks } : {}),
       assets,
       metadata: {
         ...parsed.metadata,
@@ -86,6 +106,7 @@ export class MinerUParser implements DocumentParser {
         pipelineVersion: PIPELINE_VERSION,
         sourceKind: isPdf ? "pdf" : this.sourceKind,
         assetCount: assets.length,
+        ...(parsed.layout ? { pageCount: parsed.layout.pageCount } : {}),
         parseStartedAt: startedAt,
         parseCompletedAt: endedAt,
         parseWarnings: warnings,

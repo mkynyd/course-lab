@@ -8,6 +8,7 @@ import { renderArtifactPdf } from "@/lib/export/browser-pdf";
 import { renderArtifactFile } from "@/lib/export/artifact-file";
 import { artifactDownloadFormats, isArtifactDownloadFormat } from "@/lib/artifacts/download";
 import { validatePdfExport } from "@/lib/export/pdf-validation";
+import { loadVerifiedArtifactDownload } from "@/lib/artifacts/runtime/delivery";
 import {
   buildExportCacheKey,
   getCachedExport,
@@ -48,6 +49,23 @@ export async function GET(
     const { extension, mimeType: contentType } = artifactDownloadFormats[format];
     const filename = safeExportFilename(artifact.title, extension);
     const disposition = `attachment; filename="artifact.${extension}"; filename*=UTF-8''${encodeURIComponent(filename).replace(/['()*]/g, (ch) => `%${ch.charCodeAt(0).toString(16).toUpperCase()}`)}`;
+
+    const metadata = artifact.metadata as { verifiedBuildId?: unknown; delivery?: unknown } | null;
+    if (typeof metadata?.verifiedBuildId === "string") {
+      if (format === metadata.delivery) {
+        const body = await loadVerifiedArtifactDownload(session.user.id, metadata.verifiedBuildId, format);
+        if (!body) return NextResponse.json({ error: "成果文件不存在" }, { status: 404 });
+        return new Response(new Uint8Array(body), {
+          headers: {
+            "Content-Type": contentType,
+            "Content-Disposition": disposition,
+            "Cache-Control": "private, no-store",
+            "X-Content-Type-Options": "nosniff",
+          },
+        });
+      }
+      if (format !== "markdown") return NextResponse.json({ error: "请选择成果的原始格式" }, { status: 400 });
+    }
 
     const cacheKey = buildExportCacheKey(artifact.id, format, artifact.content);
     const cached = await getCachedExport(cacheKey);

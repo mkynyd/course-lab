@@ -2,7 +2,7 @@
  * P6 independent verifier. It reads the artifact bytes, not the generator's
  * claims, so a build can never be marked deliverable just because it exited 0.
  */
-import { readFile, stat } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import path from "node:path";
 import JSZip from "jszip";
 import type { ArtifactKind } from "@/lib/artifacts/runtime/manifest";
@@ -108,10 +108,9 @@ async function inspectPdf(buffer: Buffer): Promise<PdfInspection> {
 }
 
 export async function verifyArtifact(input: {
-  path: string;
   kind: ArtifactKind;
   requirement?: VerificationRequirement;
-}): Promise<VerificationReport> {
+} & ({ path: string } | { buffer: Buffer })): Promise<VerificationReport> {
   const findings: Finding[] = [];
   const requirement = input.requirement ?? {};
   const stats: VerificationReport["stats"] = {
@@ -124,13 +123,12 @@ export async function verifyArtifact(input: {
 
   let buffer: Buffer;
   try {
-    const fileStat = await stat(input.path);
-    if (fileStat.size === 0) {
+    buffer = "buffer" in input ? input.buffer : await readFile(input.path);
+    if (buffer.length === 0) {
       findings.push({ code: "empty_file", severity: "error", message: "产物为空文件", repair: repairFor("empty_file") });
       return report(findings, stats);
     }
-    stats.bytes = fileStat.size;
-    buffer = await readFile(input.path);
+    stats.bytes = buffer.length;
   } catch {
     findings.push({ code: "missing_file", severity: "error", message: "产物文件不存在", repair: repairFor("missing_file") });
     return report(findings, stats);

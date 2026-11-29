@@ -18,6 +18,7 @@ export interface PipelineResult {
   status: "parsed";
   metadata: ParseResult["metadata"];
   blocks: DocumentBlock[];
+  structureBlocks?: DocumentBlock[];
   assets: ParsedAsset[];
 }
 
@@ -58,6 +59,7 @@ export class DocumentPipeline {
 
     const qualityReport = buildParseQualityReport({
       blocks: parseResult.blocks,
+      ...(parseResult.structureBlocks ? { structureBlocks: parseResult.structureBlocks } : {}),
       assets: parseResult.assets,
       content,
       metadata: parseResult.metadata,

@@ -5,7 +5,7 @@
 import type { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/db";
 import type { TaskGraphStore } from "./engine";
-import type { TaskNodeModelSpec, TaskNodeSpec, TaskNodeStatus } from "./graph";
+import type { TaskNodeRow, TaskNodeSpec, TaskNodeStatus } from "./graph";
 
 function json<T>(value: unknown, fallback: T): T {
   return value === null || value === undefined ? fallback : (value as T);
@@ -37,16 +37,19 @@ export const prismaTaskGraphStore: TaskGraphStore = {
           title: spec.title,
           status: "pending",
           dependsOn: [...(spec.dependsOn ?? [])] as unknown as Prisma.InputJsonValue,
-          modelBinding: (spec.model ?? null) as unknown as Prisma.InputJsonValue,
+          ...(spec.model ? { modelBinding: spec.model as unknown as Prisma.InputJsonValue } : {}),
           budgetMicros: spec.budgetMicros ?? null,
         },
         update: {},
       });
     }
+    const existing = await prisma.taskGraphRun.findUnique({ where: { id: runId }, select: { plan: true } });
+    const priorPlan = existing?.plan && typeof existing.plan === "object" && !Array.isArray(existing.plan) ? existing.plan : {};
     await prisma.taskGraphRun.update({
       where: { id: runId },
       data: {
         plan: {
+          ...priorPlan,
           nodes: specs.map((spec) => ({
             key: spec.key,
             kind: spec.kind,
@@ -73,7 +76,7 @@ export const prismaTaskGraphStore: TaskGraphStore = {
       title: row.title,
       status: row.status as TaskNodeStatus,
       dependsOn: json<string[]>(row.dependsOn, []),
-      modelBinding: json<TaskNodeModelSpec | null>(row.modelBinding, null),
+        modelBinding: json<TaskNodeRow["modelBinding"]>(row.modelBinding, null),
       budgetMicros: row.budgetMicros,
       attempt: row.attempt,
       result: row.result,
@@ -88,6 +91,7 @@ export const prismaTaskGraphStore: TaskGraphStore = {
         ...(patch.status ? { status: patch.status } : {}),
         ...(patch.attempt !== undefined ? { attempt: patch.attempt } : {}),
         ...(patch.error !== undefined ? { error: patch.error } : {}),
+        ...(patch.modelBinding ? { modelBinding: patch.modelBinding as unknown as Prisma.InputJsonValue } : {}),
         ...(patch.result !== undefined
           ? { result: patch.result as unknown as Prisma.InputJsonValue }
           : {}),

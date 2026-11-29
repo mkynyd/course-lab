@@ -14,7 +14,7 @@
 
 import type { ToolMetadata } from "../agent/types";
 import { toolRegistry } from "../agent/tool-registry";
-import { registerToolHandler } from "../agent/tool-executor";
+import { registerToolHandler, type ToolHandler } from "../agent/tool-executor";
 import { listProjectFiles } from "./project-files/list";
 import { readProjectFile } from "./project-files/read";
 import { deleteProjectFile } from "./project-files/delete";
@@ -24,7 +24,11 @@ import { webSearch } from "./web/search";
 import { webFetch } from "./web/fetch";
 import { ragSearch } from "./knowledge/project-rag";
 import { runKnowledgeOperation } from "@/lib/knowledge/service";
+import { inspectDocumentVisual } from "@/lib/document-intelligence/visual-evidence";
 import { buildArtifact } from "@/lib/artifacts/runtime/build-service";
+import { publishVerifiedBuild } from "@/lib/artifacts/runtime/delivery";
+import { findVerifiedBuild, readVerifiedBuild, type ArtifactKind } from "@/lib/artifacts/runtime/manifest";
+import { composeDocument, type DocumentTaskFormat } from "@/lib/task-runtime/document-generation";
 import { verifyArtifact } from "@/lib/verification/artifact-verifier";
 import { arxivSearch } from "./arxiv/search";
 import { arxivRead } from "./arxiv/abstract";
@@ -412,6 +416,92 @@ const TOOLS: ToolMetadata[] = [
     requiredScopes: ["project.read"],
   },
   {
+    toolId: "document.walk",
+    name: "遍历文档对象",
+    description: "按顺序分页列举文档对象坐标。用 nextOrdinal 续读；需要正文时调用 document.read。枚举不代表读过正文。",
+    inputSchema: {
+      type: "object",
+      properties: {
+        file: { type: "string", description: "文件 ID 或项目内文件名" },
+        fromOrdinal: { type: "integer", minimum: 0 },
+        limit: { type: "integer", minimum: 1, maximum: 100 },
+      },
+      required: ["file"],
+    },
+    outputSchema: { type: "object" },
+    riskLevel: "L1",
+    isReadOnly: true,
+    hasExternalSideEffect: false,
+    isReversible: true,
+    containsSensitiveData: false,
+    requiresNetwork: false,
+    estimatedCost: "free",
+    defaultApprovalMode: "auto",
+    allowedSkillIds: [],
+    auditLevel: "minimal",
+    requiredScopes: ["project.read"],
+  },
+  {
+    toolId: "document.visual",
+    name: "读取文档图像",
+    description: "在文本提取失败或必须核对原图时读取选定文件的一页或一个图片对象。返回可引用的观察，按次使用视觉模型。",
+    inputSchema: {
+      type: "object",
+      properties: {
+        fileId: { type: "string" },
+        page: { type: "integer", minimum: 1 },
+        objectId: { type: "string" },
+        query: { type: "string", minLength: 1, maxLength: 500 },
+      },
+      required: ["fileId", "query"],
+      additionalProperties: false,
+    },
+    outputSchema: { type: "object" },
+    riskLevel: "L1",
+    isReadOnly: true,
+    hasExternalSideEffect: false,
+    isReversible: true,
+    containsSensitiveData: false,
+    requiresNetwork: false,
+    estimatedCost: "low",
+    defaultApprovalMode: "auto",
+    allowedSkillIds: [],
+    auditLevel: "minimal",
+    requiredScopes: ["project.read"],
+    timeoutMs: 120_000,
+  },
+  {
+    toolId: "artifact.compose",
+    name: "生成并复核资料成果",
+    description: "基于项目内选定资料，完成长篇手册、试卷或报告生成、独立复核、编译和发布。一次调用交付一份可下载文件。版式、出题范围、答案解析、图和留白要求原样写入 goal。",
+    inputSchema: {
+      type: "object",
+      properties: {
+        title: { type: "string", minLength: 1, maxLength: 150 },
+        goal: { type: "string", minLength: 1, maxLength: 8000 },
+        format: { type: "string", enum: ["latex-pdf", "pdf", "docx", "pptx"] },
+        headings: { type: "array", maxItems: 24, items: { type: "string", maxLength: 100 } },
+        maxOutputTokens: { type: "integer", minimum: 512, maximum: 12000 },
+        budgetMicros: { type: "integer", minimum: 1, maximum: 2000000, description: "任务总金额上限，微元" },
+      },
+      required: ["title", "goal", "format"],
+      additionalProperties: false,
+    },
+    outputSchema: { type: "object" },
+    riskLevel: "L2",
+    isReadOnly: false,
+    hasExternalSideEffect: false,
+    isReversible: true,
+    containsSensitiveData: false,
+    requiresNetwork: false,
+    estimatedCost: "medium",
+    defaultApprovalMode: "auto",
+    allowedSkillIds: [],
+    auditLevel: "standard",
+    requiredScopes: ["project.read", "artifact.write"],
+    timeoutMs: 480_000,
+  },
+  {
     toolId: "artifact.build",
     name: "构建产物",
     description: "按结构化内容或 LaTeX 源构建 PDF/DOCX/PPTX，构建后立即独立验证；验证不通过则不记录为可交付产物。",
@@ -423,6 +513,10 @@ const TOOLS: ToolMetadata[] = [
         subtitle: { type: "string" },
         sections: { type: "array", items: { type: "object" } },
         latexSource: { type: "string", description: "kind=latex-pdf 时的完整 .tex 源" },
+        figures: {
+          type: "array", maxItems: 12, items: { type: "object" },
+          description: "可选坐标图。每项为 {kind: line 或 stem, points: [[x,y], ...]}。在 LaTeX 源加载 TikZ，并用 \\input{figure-1.tex} 等引用。",
+        },
         requirement: { type: "object", description: "minPages / minChars / expectedSections / requiredTerms" },
         projectId: { type: "string" },
         taskId: { type: "string" },
@@ -442,6 +536,7 @@ const TOOLS: ToolMetadata[] = [
     allowedSkillIds: [],
     auditLevel: "standard",
     requiredScopes: ["artifact.write"],
+    timeoutMs: 100_000,
   },
   {
     toolId: "artifact.verify",
@@ -450,11 +545,11 @@ const TOOLS: ToolMetadata[] = [
     inputSchema: {
       type: "object",
       properties: {
-        path: { type: "string", description: "产物绝对路径" },
-        kind: { type: "string", enum: ["pdf", "latex-pdf", "docx", "pptx", "xlsx", "markdown"] },
+        buildId: { type: "string", description: "由构建工具返回的成果物 ID" },
         requirement: { type: "object" }
       },
-      required: ['path', 'kind'],
+      required: ["buildId"],
+      additionalProperties: false,
     },
     outputSchema: { type: "object" },
     riskLevel: "L2",
@@ -1062,20 +1157,22 @@ export function registerBuiltinTools(): void {
     );
   });
 
-  const knowledgeHandler = (operation: Parameters<typeof runKnowledgeOperation>[0]["request"]["operation"]) =>
-    async (ctx: { userId: string; projectId?: string | null }, args: Record<string, unknown>) =>
-      runKnowledgeOperation({
+  const knowledgeHandler = (operation: Parameters<typeof runKnowledgeOperation>[0]["request"]["operation"]): ToolHandler =>
+    async (ctx, args) => {
+      if (!ctx.projectId) throw new Error("请在项目中读取资料");
+      return runKnowledgeOperation({
         userId: ctx.userId,
         request: {
           operation,
           file: args.file ? String(args.file) : undefined,
-          projectId: String(args.projectId ?? ctx.projectId ?? "") || undefined,
-          taskId: args.taskId ? String(args.taskId) : undefined,
+          projectId: ctx.projectId,
+          taskId: ctx.agentExecutionId,
+          selectedFileIds: ctx.selectedFileIds,
           fromPage: numberArg(args.fromPage),
           toPage: numberArg(args.toPage),
           fromOrdinal: numberArg(args.fromOrdinal),
           toOrdinal: numberArg(args.toOrdinal),
-          maxChars: numberArg(args.maxChars),
+          maxChars: Math.min(numberArg(args.maxChars) ?? 3000, 3000),
           query: args.query ? String(args.query) : undefined,
           limit: numberArg(args.limit),
           objectId: args.objectId ? String(args.objectId) : undefined,
@@ -1087,21 +1184,35 @@ export function registerBuiltinTools(): void {
           emptyPage: typeof args.emptyPage === "boolean" ? args.emptyPage : undefined,
         },
       });
+    };
   registerToolHandler("document.toc", knowledgeHandler("document.toc"));
   registerToolHandler("document.read", knowledgeHandler("document.read"));
   registerToolHandler("document.search", knowledgeHandler("document.search"));
   registerToolHandler("document.locate", knowledgeHandler("document.locate"));
   registerToolHandler("document.objects", knowledgeHandler("document.objects"));
   registerToolHandler("document.condition", knowledgeHandler("document.condition"));
+  registerToolHandler("document.walk", knowledgeHandler("document.walk"));
+  registerToolHandler("document.visual", async (ctx, args) => inspectDocumentVisual(ctx, {
+    fileId: String(args.fileId ?? ""), page: numberArg(args.page), objectId: args.objectId ? String(args.objectId) : undefined,
+    query: String(args.query ?? ""),
+  }));
 
+  registerToolHandler("artifact.compose", async (ctx, args) => {
+    return composeDocument(ctx, {
+      title: String(args.title ?? ""), goal: String(args.goal ?? ""), format: String(args.format) as DocumentTaskFormat,
+      headings: Array.isArray(args.headings) ? args.headings.map(String) : undefined,
+      maxOutputTokens: numberArg(args.maxOutputTokens), budgetMicros: numberArg(args.budgetMicros),
+    });
+  });
   registerToolHandler("artifact.build", async (ctx, args) => {
     const requirement = typeof args.requirement === "object" && args.requirement !== null
       ? (args.requirement as { minPages?: number; minChars?: number; expectedSections?: string[]; requiredTerms?: string[] })
       : undefined;
     const outcome = await buildArtifact({
+      buildId: ctx.toolExecutionId ? `build-${ctx.toolExecutionId}` : undefined,
       userId: ctx.userId,
-      projectId: args.projectId ? String(args.projectId) : ctx.projectId,
-      taskId: args.taskId ? String(args.taskId) : undefined,
+      projectId: ctx.projectId,
+      taskId: ctx.agentExecutionId,
       kind: String(args.kind) as "latex-pdf" | "docx" | "pptx",
       spec: {
         title: String(args.title ?? "未命名产物"),
@@ -1109,15 +1220,26 @@ export function registerBuiltinTools(): void {
         sections: Array.isArray(args.sections) ? (args.sections as never[]) : [],
       },
       latexSource: args.latexSource ? String(args.latexSource) : undefined,
+      figures: args.figures,
       requirement,
-      timeoutMs: numberArg(args.timeoutMs),
+      timeoutMs: Math.max(1_000, Math.min(75_000, numberArg(args.timeoutMs) ?? 75_000)),
+      signal: ctx.signal,
     });
-    return outcome as unknown as Record<string, unknown>;
+    if (!outcome.recorded) return { ...outcome };
+    return {
+      ...outcome,
+      ...await publishVerifiedBuild(ctx, {
+        buildId: outcome.recorded.buildId, title: String(args.title ?? "未命名产物"),
+        content: `# ${String(args.title ?? "未命名产物")}`,
+      }),
+    };
   });
-  registerToolHandler("artifact.verify", async (_ctx, args) => {
+  registerToolHandler("artifact.verify", async (ctx, args) => {
+    const build = await findVerifiedBuild(ctx.userId, String(args.buildId ?? ""));
+    if (!build || build.build.projectId !== (ctx.projectId ?? null)) throw new Error("成果物不存在");
     return (await verifyArtifact({
-      path: String(args.path ?? ""),
-      kind: String(args.kind ?? "pdf") as "pdf" | "latex-pdf" | "docx" | "pptx" | "xlsx" | "markdown",
+      buffer: await readVerifiedBuild(build),
+      kind: build.build.kind as ArtifactKind,
       requirement: typeof args.requirement === "object" && args.requirement !== null
         ? (args.requirement as { minPages?: number; minChars?: number; expectedSections?: string[]; requiredTerms?: string[] })
         : undefined,

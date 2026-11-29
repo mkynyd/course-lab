@@ -18,4 +18,11 @@ describe("document structure summary", () => {
     expect(summary.tableCount).toBe(1);
     expect(summary.charCount).toBe("第一页".length + 3 + 5);
   });
+
+  it("preserves blank pages from the declared layout", () => {
+    const summary = summarizeDocumentBlocks([{ type: "text", id: "last", pageNumber: 2, content: "正文" }], 3);
+    expect(summary.pageCount).toBe(3);
+    expect(summary.pageStats.get(1)).toEqual({ charCount: 0, blockCount: 0 });
+    expect(summary.pageStats.get(3)).toEqual({ charCount: 0, blockCount: 0 });
+  });
 });

@@ -158,4 +158,47 @@ describe("task graph", () => {
     expect(result.status).toBe("completed");
     expect(result.runId).toBe("run-restored");
   });
+
+  it("resumes with persisted spend and allocates the remaining budget only once across parallel nodes", async () => {
+    const store = memoryStore({
+      runId: "spent",
+      nodes: [{
+        nodeKey: "done", kind: "build", title: "已执行", status: "completed", dependsOn: [],
+        modelBinding: null, budgetMicros: 40, attempt: 1, result: { costMicros: 40 }, error: null,
+      }],
+    });
+    const limits: number[] = [];
+    const result = await runTaskGraph({
+      store, userId: "u1", title: "t", goal: "g", resumeRunId: "spent", budgetMicros: 100, concurrency: 2,
+      nodes: [
+        { key: "done", kind: "build", title: "已执行" },
+        { key: "first", kind: "plan", title: "首个阶段", dependsOn: ["done"], budgetMicros: 60 },
+        { key: "second", kind: "plan", title: "第二阶段", dependsOn: ["done"], budgetMicros: 60 },
+      ],
+      executor: async ({ budgetMicros, dependencies }) => {
+        limits.push(budgetMicros);
+        expect(dependencies.get("done")).toEqual({ costMicros: 40 });
+        return { result: "ok", costMicros: 20 };
+      },
+    });
+    expect(limits).toEqual([60, 40]);
+    expect(result.spentMicros).toBe(80);
+    expect(result.status).toBe("completed");
+  });
+
+  it("cancels running work and saves the run and untouched nodes consistently", async () => {
+    const signal = new AbortController();
+    const store = memoryStore();
+    const result = await runTaskGraph({
+      store, userId: "u1", title: "t", goal: "g", nodes, signal: signal.signal,
+      executor: async ({ signal: nodeSignal }) => {
+        signal.abort();
+        nodeSignal.throwIfAborted();
+        return { result: null };
+      },
+    });
+    expect(result.status).toBe("cancelled");
+    expect(result.nodes.map((node) => node.status)).toEqual(["cancelled", "cancelled", "cancelled"]);
+    expect(store.run().status).toBe("cancelled");
+  });
 });

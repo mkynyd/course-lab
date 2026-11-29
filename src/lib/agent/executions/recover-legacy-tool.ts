@@ -26,7 +26,10 @@ export async function recoverLegacyTool(
       agentExecutionId: execution.id,
       userId: execution.userId,
       conversationId: execution.conversationId,
-      status: "pending_approval",
+      OR: [
+        { status: "pending_approval" },
+        { status: "executing", toolId: { in: ["artifact.compose", "artifact.build"] } },
+      ],
     },
   });
   if (!row) return null;
@@ -59,14 +62,17 @@ export async function recoverLegacyTool(
       code: decision?.reasonCode ?? "TOOL_UNAVAILABLE",
       message: decision?.sanitizedPreview.summary ?? "工具或技能已不可用",
     };
-    if (!await persistence.claimPendingAsBlocked(row.id, error)) return null;
+    if (row.status === "executing") {
+      if (!await persistence.markExecutingFailed(row.id, error)) return null;
+    } else if (!await persistence.claimPendingAsBlocked(row.id, error)) return null;
     await recordAuditEvent({ ...audit, eventType: "tool_blocked", severity: "warn", payload: error });
     return { type: "tool_blocked", executionId: row.id, reasonCode: error.code, reason: error.message };
   }
-  if (!await persistence.claimApprovedExecution(row.id, { scope: "once" })) return null;
+  if (row.status === "pending_approval" && !await persistence.claimApprovedExecution(row.id, { scope: "once" })) return null;
   await recordAuditEvent({ ...audit, eventType: "tool_started", severity: "info", payload: { automaticRecovery: true } });
   const outcome = await executeTool(row.toolId, {
     userId: row.userId, conversationId: row.conversationId, projectId, selectedFileIds,
+    agentExecutionId: execution.id, toolExecutionId: row.id,
     signal: AbortSignal.any([signal, AbortSignal.timeout(tool?.timeoutMs ?? 120_000)]),
   }, arguments_);
   if (outcome.ok) {

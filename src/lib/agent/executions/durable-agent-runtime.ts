@@ -602,6 +602,7 @@ export type ApprovedToolOutcome = {
     | "blocked"
     | "rejected"
     | "pending_approval"
+    | "executing"
     | "unknown";
   resultSummary: unknown;
   errorSummary: unknown;
@@ -848,7 +849,8 @@ export function createDurableAgentExecutionHandler(input: {
     const pending = checkpoint.pendingToolCall;
     if (pending) {
       let outcome = await loadOutcome(pending.toolExecutionId);
-      if (outcome?.status === "pending_approval" && input.recoverTool) {
+      if ((outcome?.status === "pending_approval" ||
+          (outcome?.status === "executing" && (pending.toolId === "artifact.compose" || pending.toolId === "artifact.build"))) && input.recoverTool) {
         const event = await input.recoverTool(context, pending.toolExecutionId);
         if (event) await appendOperationalEvent(context, event);
         outcome = await loadOutcome(pending.toolExecutionId);

@@ -178,13 +178,8 @@ export async function pollMinerUTask(options: {
   throw new MinerUError("timeout", "MinerU 解析超时（超过10分钟），请重试");
 }
 
-interface MarkdownResult {
-  content: string;
-  assets: ParsedImageAsset[];
-}
-
 /** 下载 MinerU 结果 zip，提取 markdown 内容 + 统计有效图片数 */
-async function downloadAndExtractResult(zipUrl: string): Promise<MarkdownResult> {
+async function downloadAndExtractResult(zipUrl: string): Promise<ReturnType<typeof extractMinerUResult>> {
   const resp = await fetch(zipUrl);
   if (!resp.ok) {
     throw new MinerUError(resp.status, "MinerU 解析结果下载失败，请重试");
@@ -211,6 +206,7 @@ export async function parseFileWithMinerU(options: {
 }): Promise<{
   content: string;
   assets: ParsedImageAsset[];
+  layout?: ReturnType<typeof extractMinerUResult>["layout"];
   metadata: {
     parser: "mineru-pipeline" | "mineru-vlm";
     taskId: string;
@@ -246,7 +242,7 @@ export async function parseFileWithMinerU(options: {
     throw new MinerUError("missing-zip-url", "MinerU 未返回解析结果下载地址");
   }
 
-  const { content, assets } = await downloadAndExtractResult(
+  const { content, assets, layout } = await downloadAndExtractResult(
     result.fullZipUrl
   );
   const retainedImageCount = assets.length;
@@ -254,6 +250,7 @@ export async function parseFileWithMinerU(options: {
   return {
     content,
     assets,
+    ...(layout ? { layout } : {}),
     metadata: {
       parser: modelVersion === "vlm" ? "mineru-vlm" : "mineru-pipeline",
       taskId: submitted.taskId,
