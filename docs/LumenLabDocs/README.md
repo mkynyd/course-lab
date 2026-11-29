@@ -2,7 +2,7 @@
 
 > 本文档面向 LumenLab 普通用户。LumenLab 是一个面向学习、研究与课程项目的 AI 工作台，集成 AI 对话、项目资料管理、文档解析、受控 Agent 和成果导出。
 >
-> 在线版本随应用发布在站点的 `/docs` 路径 · 更新日期：2026-11-23
+> 在线版本随应用发布在站点的 `/docs` 路径 · 更新日期：2026-11-29
 
 ## 文档导航
 
@@ -35,6 +35,11 @@
 
 - [架构总览](./architecture/overview.md)
 - [任务路由](./architecture/task-router.md)
+- [文档智能](./architecture/document-intelligence.md)
+- [知识访问](./architecture/knowledge-access.md)
+- [任务运行时](./architecture/task-runtime.md)
+- [成果物运行时](./architecture/artifact-runtime.md)
+- [成果物验证](./architecture/verification.md)
 - [Policy Engine](./architecture/policy-engine.md)
 - [缓存架构](./architecture/cache.md)
 - [数据模型](./architecture/data-model.md)

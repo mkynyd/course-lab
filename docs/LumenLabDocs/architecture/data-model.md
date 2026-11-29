@@ -33,6 +33,14 @@ ORM 使用 Prisma 7，客户端生成到 `src/generated/prisma/client`。
 - `DocumentConversion` 记录一次 PDF / Office 文档转换任务的结果。
 - `DocumentConversionAsset` 保存转换产物中的图片等子资源。
 
+### 文档智能与知识访问
+
+- `DocumentParseRun` 记录一次解析运行的解析器、页数/对象数、警告与报告；`DocumentPage` 保存页级结构。
+- `DocumentObject` 保存对象级结构（标题、文本、表格、公式、图片），供精确引用与局部重读。
+- `KnowledgeCoverage` 保存一次查询的覆盖判定；`EvidenceRecord` 保存可回溯到页/对象的证据摘录与定位。
+- `TaskGraphRun` / `TaskGraphNode` 保存任务图、节点绑定、状态与结果，支持持久恢复。
+- `ArtifactBuild` / `ArtifactVersion` 保存成果物构建、版本、验证结果与交付状态。
+
 ### 引用文献
 
 - `Reference` 保存文献元数据（DOI、arXiv ID、作者、年份等）。
@@ -92,7 +100,8 @@ ORM 使用 Prisma 7，客户端生成到 `src/generated/prisma/client`。
 
 | 字段 | 说明 |
 |---|---|
-| `Conversation.modelLock` | 只读的历史兼容字段：旧会话可能保存了 `qwen` / `minimax` 锁定值，`routeModel()` 仅沿用 Qwen 锁；旧 MiniMax 偏好回退 DeepSeek；新会话不再写入模型锁。 |
+| `Conversation.modelLock` | 只读的历史兼容字段：旧会话可能保存了 `qwen` / `minimax` 锁定值，仅用于解析历史会话的 provider；新会话不再写入模型锁，新请求一律按模型目录与任务路由执行。 |
+| `ModelUsageRecord` | 每次模型调用的归属、逻辑/实际模型、服务等级、价格版本、分项 token、成本与延迟；价格按请求时间冻结。 |
 | `FileAsset.enhancementStatus` | 文本增强状态：none / enhancing / enhanced / stale / failed。 |
 | `FileAsset.processingMetadata` | JSON，记录 OCR、图片保留数量等解析元数据。 |
 | `Message.cacheHitTokens` / `cacheMissTokens` | 外部 API 提示缓存命中 / 未命中 token 数。 |

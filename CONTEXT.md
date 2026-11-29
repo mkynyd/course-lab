@@ -150,7 +150,7 @@ _Avoid_: Latest GitHub checkout, recommendation level as runtime health
 
 ## Provider and Logical Model
 
-A Provider is a production generation supplier: `volcengine` (火山方舟) or `bailian` (阿里云百炼). A Logical Model is the stable user-visible identity (for example `deepseek-flash`); a Deployment is the concrete native model, endpoint, revision and service tier used for one call.
+A Provider is a production generation supplier. As of 2026-11-29 the only production provider is `bailian` (阿里云百炼); `volcengine` and legacy DeepSeek/MiniMax are history-only compatibility. A Logical Model is the stable user-visible identity (for example `deepseek-flash`); a Deployment is the concrete native model, endpoint, revision and service tier used for one call.
 _Avoid_: Using model names as capability proof, presenting an economy deployment as a different user model
 
 ## ModelBinding

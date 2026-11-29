@@ -1,6 +1,6 @@
 # 文档索引
 
-> 更新日期：2026-11-03
+> 更新日期：2026-11-29
 
 本目录包含 LumenLab 自身文档与实现记录，以及开发时使用的第三方服务参考。面向用户的在线文档由 `docs/LumenLabDocs` 直接驱动，随应用一同发布在 `/docs` 页面。
 
@@ -48,7 +48,7 @@
 | 文档 | 说明 |
 |---|---|
 | [架构总览](LumenLabDocs/architecture/overview.md) | AgentRuntime、Provider、RAG 与部署边界 |
-| [任务路由](LumenLabDocs/architecture/task-router.md) | DeepSeek / Qwen 路由与 Adapter |
+| [任务路由](LumenLabDocs/architecture/task-router.md) | 百炼单供应商、任务路由、场景强制与推理档 |
 | [Document Intelligence](LumenLabDocs/architecture/document-intelligence.md) | 页/对象解析、OOXML 与旧版 Office |
 | [Knowledge Access](LumenLabDocs/architecture/knowledge-access.md) | 六操作、全量遍历、覆盖与证据 |
 | [Task Runtime](LumenLabDocs/architecture/task-runtime.md) | 任务图、节点绑定、预算与恢复 |

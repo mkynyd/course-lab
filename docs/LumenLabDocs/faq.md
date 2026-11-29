@@ -74,7 +74,7 @@
 
 **问：PPT、Word、Excel 能直接上传吗？**
 
-答：可以。Office、WPS 和 iWork 文档会通过 MinerU 解析为 Markdown，文档内图片会作为项目资源保存。该能力需要配置 MinerU Token。
+答：可以。Office、WPS 和 iWork 文档会通过 MinerU 解析为 Markdown，文档内图片会作为项目资源保存。该能力需要配置 MinerU Token；没有 MinerU 时，Office 文档会回退到服务器本机 LibreOffice 解析。
 
 **问：为什么我勾选的文件没有进入上下文？**
 

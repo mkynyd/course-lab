@@ -133,7 +133,7 @@
 
 ### `GET /api/chat/models`
 
-- 描述：返回当前部署和当前账号实际可用的聊天模型。Qwen 只有在灰度开关、百炼工作空间和用户凭据都可用时才会出现。
+- 描述：返回当前部署和当前账号实际可用的聊天模型。目录由 Model Registry 生成，只有 `deepseek-flash`、`qwen3.8-flash`、`qwen4-max` 三款可被用户选中；凭据、工作空间或配额不可用时通过 `unavailableReasons` 说明原因。
 - 认证：需登录。
 - 响应：`{ models: ['deepseek-flash', 'qwen3.8-flash', 'qwen4-max'], defaultModel, unavailableReasons }`；只返回三款用户可选模型，`kimi-k3.1-pro` 与预留的 `qwen3.8-omni-flash` 永不出现；历史模型 ID 只出现在历史消息与账单中。
 
@@ -289,9 +289,9 @@
 
 ### `POST /api/files/[id]/parse`
 
-- 描述：触发文件解析，支持 PDF / Office / WPS / iWork / 图片 / 文本 / 代码等格式。项目 PDF（上限 200 MB）和 Office/WPS/iWork 走 MinerU；文本和代码本地读取；图片标记 `direct-image`，在聊天时交给所选模型。
+- 描述：触发文件解析，支持 PDF / Office / WPS / iWork / 图片 / 文本 / 代码等格式。项目 PDF（上限 200 MB）和 Office/WPS/iWork 走 MinerU，无 MinerU 时 Office 回退本机 LibreOffice；文本和代码本地读取；图片标记 `direct-image`，在聊天时交给所选模型。解析同时建立 `DocumentParseRun` 与页/对象结构，供知识访问与证据引用。
 - 认证：需登录。
-- 响应：`{ id, status, parsedContent? }`
+- 响应：`{ id, status, parsedContent?, parseRun?: { id, parser, pageCount, objectCount, warnings } }`
 
 ### `GET /api/files/[id]/resources/[resourceId]`
 

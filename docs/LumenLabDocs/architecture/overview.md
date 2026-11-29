@@ -9,8 +9,8 @@ LumenLab 是一个基于 Next.js 16 App Router 的在线 AI 学习工作台：
 - **前端框架**：Next.js 16 App Router、React 19、TypeScript、Tailwind CSS 4
 - **数据库**：PostgreSQL + pgvector，使用 Prisma 7 作为 ORM
 - **缓存**：Redis 可选；Redis 不可用时核心功能会降级到内存或数据库
-- **AI 调用**：DeepSeek V4.1 Flash（对话 / 推理 / 图片理解）、阿里云百炼（RAG 嵌入与可选的 Qwen3.8-Flash 聊天）
-- **Provider 层**：项目自有 DeepSeek / Bailian Qwen Adapter，两家都走 Responses 原生 Function Calling
+- **AI 调用**：阿里云百炼统一提供 DeepSeek V4.1 Flash（默认主力）、Qwen3.8 Flash（快速/OCR/后台）、Qwen4 Max（旗舰/长文档/成果物）与 Deep Research 专属 Kimi K3.1 Pro；`qwen3.8-omni-flash` 预留
+- **Provider 层**：项目自有百炼 Responses Adapter，统一 Function Calling、思考档位、结构化输出与缓存用量；火山与旧 DeepSeek 仅历史兼容
 - **部署**：生产使用 Next.js standalone + systemd + Nginx，PostgreSQL / Redis 绑定本机环回；本地依赖也可用 Docker Compose 启动
 
 ## 应用路由结构
@@ -30,7 +30,8 @@ src/
 │   └── chat/                 # 薄聊天 Route、请求映射器与 SSE 响应适配器
 ├── components/chat/          # 聊天界面、消息卡片、附件与工具执行过程区
 ├── components/project/       # 项目详情、文件列表、快捷任务、成果库
-├── lib/chat/                 # 模型路由、历史压缩
+├── lib/chat/                 # 模型目录、会话偏好、历史压缩
+├── lib/models/               # Model Registry、任务路由、执行档、计价、预算与 Usage Ledger
 ├── lib/rag/                  # 向量检索、全文检索、关键词检索、embedding
 ├── lib/agent/                # 与 HTTP 无关的 Agent Runtime 模块化单体
 │   ├── runtime.ts            # AgentRuntime.run(input) 唯一业务编排入口
@@ -47,6 +48,13 @@ src/
 ├── lib/skills/               # .lumenlab/skills discovery、metadata migration、legacy compat
 ├── lib/tools/                # project files / artifact / web / arxiv / reference / export tools
 ├── lib/files/                # 项目文件上传解析、MinerU PDF / Office 与 direct-image
+├── lib/document-pipeline/    # 文档解析器与统一 block 管线
+├── lib/document-intelligence/# 页/对象结构、OOXML 与旧版 Office
+├── lib/knowledge/            # 六操作遍历、覆盖判定与证据账本
+├── lib/task-runtime/         # 任务图、节点级模型绑定与持久恢复
+├── lib/artifacts/runtime/    # DOCX / LaTeX 成果物构建执行器
+├── lib/verification/         # 成果物独立验证与修复建议
+├── lib/jobs/                 # 后台任务分发
 ├── lib/study/                # 题集、扫描选题、后台核验与学习日程
 ├── lib/research/             # 持久化研究计划、来源、证据和报告
 ├── lib/paper/                # 文档版本、模板绑定与后台排版
@@ -71,8 +79,8 @@ src/app/api/chat/route.ts
   ▼
 AgentRuntime.run(input)
   ├─ ContextAssembler 校验项目、文件与用户边界
-  ├─ Skill Router、系统提示词、检索上下文与模型路由
-  ├─ ProviderAdapter.startRound() 统一 DeepSeek / Bailian Qwen 首轮调用
+  ├─ Skill Router、系统提示词、检索上下文与模型路由（tasks → models）
+  ├─ ProviderAdapter.startRound() 统一百炼 Responses 首轮调用
   ├─ new 模式可先运行确定性工具前奏
   ├─ AgentLoop 处理规范化 Tool call、去重、轮次与停止条件
   │        └─ ToolRunner 统一执行 Policy 校验 → 自动执行 handler → audit → persistence
@@ -86,7 +94,7 @@ response-stream.ts
   └─ 浏览器 useChat 按原协议消费
 ```
 
-`AgentRuntime` 不依赖 `NextRequest`、`NextResponse` 或供应商 SSE 文本格式；Provider 特有的工具名、Responses items 与 continuation transcript 只存在于 `ProviderAdapter` 边界内。活跃模型均走项目自有 Responses Adapter；旧 Pi POC 不承接这组模型。来源由 `src/lib/agent/sources.ts` 聚合去重，并通过 `ConversationPersistence` 写入同一条 `Message.sources` JSON 字段，前端来源展示协议保持不变。
+`AgentRuntime` 不依赖 `NextRequest`、`NextResponse` 或供应商 SSE 文本格式；Provider 特有的工具名、Responses items 与 continuation transcript 只存在于 `ProviderAdapter` 边界内。活跃模型均走百炼 Responses Adapter，并在请求边界通过 `usageScope` 强制场景（Kimi 仅 `deep_research`）；旧 Pi POC 与火山经济版路径不再承接新请求。来源由 `src/lib/agent/sources.ts` 聚合去重，并通过 `ConversationPersistence` 写入同一条 `Message.sources` JSON 字段，前端来源展示协议保持不变。
 
 ## 智能界面管线
 
@@ -141,7 +149,7 @@ response-stream.ts
 | PDF（上限 200 MB） | MinerU 解析 |
 | Office / WPS / iWork | MinerU 解析 Markdown，图片保存为 `FileAssetResource` |
 
-可提取正文的资料在解析完成后刷新 `ProjectIndex`、创建 `DocumentChunk`，并在凭据可用时通过百炼 `qwen3-vl-embedding` 生成 1024 维向量。`direct-image` 保留原图供模型读取。聊天附件与学习扫描使用独立管线，见[资料与 RAG](../guides/files-and-rag.md)。
+可提取正文的资料在解析完成后写入 `DocumentParseRun` / `DocumentPage` / `DocumentObject`，刷新 `ProjectIndex`、创建 `DocumentChunk`，并在凭据可用时通过百炼 `qwen3-vl-embedding` 生成 1024 维向量。`direct-image` 保留原图供模型读取。聊天附件与学习扫描使用独立管线，见[资料与 RAG](../guides/files-and-rag.md)。
 
 ## Skill 与 Tool 注册
 
@@ -151,9 +159,23 @@ Managed updater 使用共享目录 manifest 与跨进程文件租约。远端候
 
 Deep Research 的 `research-skills.ts` 只编译 methodology instruction。Run 的 `modelConfiguration` 锁定 Skill 元数据和 stage text；ReportSnapshot 仅复制元数据。该路径不向普通 Agent Skill runtime 传 `skillId`，也不参与 Tool permission 计算。
 
+## 文档智能与成果物运行时
+
+资料进入项目后不再只有一段 Markdown：
+
+- `DocumentParseRun` 记录一次解析（解析器、页数、对象数、警告与报告）；`DocumentPage` / `DocumentObject` 保存页与对象级结构，供精确引用和局部重读。
+- `lib/knowledge` 在页/对象索引上提供 toc / search / walk / coverage 六类只读操作，并把覆盖判定与证据写入 `KnowledgeCoverage` / `EvidenceRecord`，报告引用可回溯到页与对象。
+- `lib/task-runtime` 把复杂任务表达为 `TaskGraphRun` / `TaskGraphNode`，节点可绑定不同任务路由；运行状态持久化，可恢复。
+- `lib/artifacts/runtime` 生成 DOCX 与 LaTeX PDF，`lib/verification` 独立检查占位文本、公式、表格、页数与资源引用；未通过验证的产物不会标记为可交付。
+- 对应迁移：`20261129093000_model_usage_ledger`、`20261129094500_document_intelligence`、`20261129113000_p3_p6_runtime`。
+
 ## 与其他文档的关联
 
 - 模型如何选择：见 [任务路由](./task-router.md)
+- 文档页/对象结构：见 [Document Intelligence](./document-intelligence.md)
+- 资料覆盖与证据：见 [Knowledge Access](./knowledge-access.md)
+- 长任务执行与恢复：见 [Task Runtime](./task-runtime.md)
+- 成果物构建与验证：见 [Artifact Runtime](./artifact-runtime.md)、[Verification](./verification.md)
 - Agent 策略校验与风险等级：见 [Policy Engine](./policy-engine.md)
 - 缓存分层与指标：见 [缓存架构](./cache.md)
 - 数据库表关系：见 [数据模型](./data-model.md)

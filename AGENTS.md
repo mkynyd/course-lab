@@ -29,8 +29,8 @@ REPOSITORY_INDEX.md
 
 ## 模型供应商约束（2026-11-29）
 
-- 生产生成式模型只允许火山方舟（`volcengine`）与阿里云百炼（`bailian`）。两者复用现有 OpenAI 兼容 Responses Client、SSE 解析、工具执行器和 Agent Loop；Adapter 只做配置与差异适配，不新增 SDK 或第二套协议栈。
-- 旧 DeepSeek/MiniMax Adapter 仅作迁移兼容，不得配置为生产自动路由目标。
+- 生产生成式模型只允许阿里云百炼（`bailian`）。所有活跃模型复用现有 Responses Client、SSE 解析、工具执行器和 Agent Loop；Adapter 只做配置与差异适配，不新增 SDK 或第二套协议栈。火山方舟自 2026-11-29 起仅保留历史账单展示。
+- 旧 DeepSeek/MiniMax/火山 Adapter 仅作迁移兼容，不得配置为生产自动路由目标；模型选择统一走 `src/lib/models/task-routing.ts`，禁止业务模块硬编码模型 ID。
 - 模型 ID、上下文、最大输出、推理档位映射、服务等级和价格不得散落硬编码；统一走 `src/lib/models/registry.ts` 与 `pricing.ts`。
 - 一个连续 Agent Loop 必须冻结 ModelBinding；不得因峰谷价格逐轮切换模型或供应商。只在新的用户请求、独立子 Agent、独立 TaskNode、完成阶段、Checkpoint 重规划或已验证恢复边界重路由。
 - 手动选择只锁定主 Agent 逻辑模型；不得静默替换为另一个逻辑模型。子任务、视觉、Embedding、Reranker 和验证可自主路由。

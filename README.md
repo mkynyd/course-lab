@@ -77,7 +77,7 @@ LumenLab 围绕“项目”组织学习资料、对话、Agent 任务和可导�
 
 ### Deep Research
 
-- 在聊天式输入框输入研究问题即可发起，可上传文件（自动归入关联项目并进入证据链）、选择研究领域、强度与指挥模型（含 Qwen3.8-Max）；发送后系统生成计划，并在所选预算内自动执行。
+- 在聊天式输入框输入研究问题即可发起，可上传文件（自动归入关联项目并进入证据链）、选择研究领域与强度；研究阶段统一使用 Kimi K3.1 Pro，不提供指挥模型选择器。发送后系统生成计划，并在所选预算内自动执行。
 - 研究运行按 Planner → Retrieval / Source Triage → Evaluator → Claim / Verifier → Report Architect / Writer / Auditor 的 durable 阶段执行，复用 AgentExecution 租约、checkpoint 与事件回放，报告冻结为不可变快照。
 - 每个 Run 默认加载 `deep-research-core`，并按 Research Brief 选择 `literature-review` 或 `paper-reader` 的相关方法论章节。它们只作为低优先级的 compiled methodology 注入 structured prompt；Research 保持 `skillOff: true`、不向 ToolRunner 传 `skillId`，不会改变工具、联网、scope、风险、审批、预算或 Evidence 边界。Run 创建时锁定 Skill version/content hash，ReportSnapshot 仅记录可审计元数据。
 - 检索分三条并列通道：Web（web.search/web.fetch）、学术（Sciverse 主通道，OpenAlex/Crossref/Semantic Scholar/PubMed 为回退，arXiv 为专项来源）、项目资料（project_rag/project_files）；评估发现证据缺口时，沿核心论文的引用关系（sciverse.paper_relations）做有界的 Citation Graph 扩展；学术检索支持 catalog-aware 高级筛选，图表视觉证据按需在硬预算内启用（sciverse.resource + research.visual_evaluator）。

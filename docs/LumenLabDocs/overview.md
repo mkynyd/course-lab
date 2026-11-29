@@ -66,10 +66,11 @@ LumenLab 是一个**项目化**的 AI 学习工作台。它把以下能力整合
 
 ### 多模型流式对话
 
-- 新普通会话和项目默认使用 DeepSeek V4.1 Flash。Qwen3.8-Flash 受服务端开关和账号凭据控制。以上模型均支持文本与图片。
-- DeepSeek 侧已统一到 V4.1 Flash：历史 V4 Flash、V4 Flash Vision Exp、V4 Pro 会话在发起新回合时升级到该模型，历史消息与历史账单保持原样。
+- 用户选择器只提供三款模型：DeepSeek V4.1 Flash（默认）、Qwen3.8-Flash、Qwen4-Max，均支持文本与图片。Kimi K3.1 Pro 仅深度研究内部使用，不出现在选择器，也不接受请求参数指定。
+- 任务分工集中管理：通用对话、数学、编程、RAG、LaTeX 走 DeepSeek；OCR、标题、意图与后台任务走 Qwen3.8-Flash；复杂图表、长文档、复杂 Agent 与成果物走 Qwen4-Max。用户手动选择不会覆盖标题、索引、论文排版等后台任务。
+- 历史模型（V4 Flash、V4 Pro、Qwen3.7-Plus、Qwen3.8-Max、MiniMax、Seed 等）在发起新回合时升级到对应活跃模型，历史消息与历史账单保持原样。
 - 流式输出，Markdown、公式、流程图、代码高亮实时渲染。
-- 通过 ProviderAdapter 统一厂商协议：DeepSeek 和 Qwen 均使用 Responses 原生 Function Calling，并在各自 Adapter 内完成名称与参数差异转换；两条路径都进入同一 AgentLoop。
+- 所有活跃模型使用百炼 Responses 原生 Function Calling，Adapter 负责工具名可逆编码、推理档位与参数差异；统一进入同一 AgentLoop。
 
 ### 智能界面与可视化
 
