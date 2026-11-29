@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import { prisma } from "@/lib/db";
 import {
   addDays,
   getCycleEndDate,
@@ -126,6 +127,20 @@ describe("recordTokenUsage", () => {
         data: expect.objectContaining({ creditsUsed: 1 }),
       })
     );
+  });
+
+  it("keeps task-level accounting metadata in the model ledger only", async () => {
+    await recordTokenUsage({
+      userId: "user-1", conversationId: "conv-1", model: "qwen4-max", provider: "bailian",
+      inputCacheHitTokens: 0, inputCacheMissTokens: 100, outputTokens: 60, totalTokens: 160,
+      projectId: "project-1", taskRunId: "run-1", taskNodeId: "draft", callRole: "sub_agent",
+      modelBinding: { logicalModelId: "qwen4-max" },
+    });
+    expect(mockTokenUsageCreate.mock.calls[0][0].data).not.toHaveProperty("taskRunId");
+    expect(mockTokenUsageCreate.mock.calls[0][0].data).not.toHaveProperty("projectId");
+    expect(prisma.modelUsageRecord.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ projectId: "project-1", taskRunId: "run-1", taskNodeId: "draft", callRole: "sub_agent" }),
+    });
   });
 });
 

@@ -64,7 +64,7 @@ export type RecordTokenUsageInput = {
  * 若已跨周期，会自动重置 creditsUsed 和 cycleStartedAt。
  */
 export async function recordTokenUsage(input: RecordTokenUsageInput) {
-  const { requestStartedAt, ...usageData } = input;
+  const { requestStartedAt } = input;
   const credits = calculateCredits(
     input.model,
     {
@@ -94,7 +94,15 @@ export async function recordTokenUsage(input: RecordTokenUsageInput) {
   const [usage] = await prisma.$transaction([
     prisma.tokenUsage.create({
       data: {
-        ...usageData,
+        userId: input.userId,
+        conversationId: input.conversationId,
+        messageId: input.messageId,
+        model: input.model,
+        provider: input.provider,
+        inputCacheHitTokens: input.inputCacheHitTokens,
+        inputCacheMissTokens: input.inputCacheMissTokens,
+        outputTokens: input.outputTokens,
+        totalTokens: input.totalTokens,
         creditsConsumed: credits,
       },
     }),
