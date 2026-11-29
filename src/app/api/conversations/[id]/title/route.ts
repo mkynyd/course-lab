@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/db";
-import { getProviderApiKey } from "@/lib/data/provider-access";
+import { getTextCompletionAccess } from "@/lib/models/text-access";
 import { createTextMessage } from "@/lib/deepseek";
-import { DEEPSEEK_CHAT_MODEL } from "@/lib/chat/model-catalog";
+import { modelForTask } from "@/lib/models/task-routing";
 import {
   NEW_CONVERSATION_TITLE,
   conversationBootstrapTitle,
@@ -102,7 +102,7 @@ export async function POST(
 
   let apiKey: string | null = null;
   try {
-    apiKey = await getProviderApiKey(session.user.id, "deepseek");
+    apiKey = (await getTextCompletionAccess(session.user.id)).apiKey;
   } catch {
     // 标题生成是 best-effort，没有可用密钥时直接保留确定性标题。
   }
@@ -112,7 +112,7 @@ export async function POST(
     for (let attempt = 0; attempt < 2 && !generatedTitle; attempt += 1) {
       try {
         const output = await createTextMessage(apiKey, {
-          model: DEEPSEEK_CHAT_MODEL,
+          model: modelForTask("title"),
           maxTokens: 48,
           temperature: 0.1,
           system: TITLE_SYSTEM_PROMPT,

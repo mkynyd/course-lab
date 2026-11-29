@@ -120,8 +120,10 @@ export interface ResponsesRequestBody {
   top_p?: number;
   max_output_tokens?: number;
   stream?: boolean;
-  /** Qwen only; omitted for stateless DeepSeek. */
+  /** Qwen/Ark stateless replay; never used for provider-private continuity. */
   store?: false;
+  /** Ark online inference service tier. Batch is a separate async API, never this field. */
+  service_tier?: "default" | "auto" | "flex";
 }
 
 export interface ResponsesUsage {

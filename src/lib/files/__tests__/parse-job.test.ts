@@ -19,6 +19,7 @@ vi.mock("@/lib/db", () => ({
   prisma: {
     fileAsset: {
       findFirst: vi.fn(),
+      findUnique: vi.fn(),
       update: vi.fn(),
     },
     fileAssetResource: {
@@ -31,6 +32,14 @@ vi.mock("@/lib/db", () => ({
       findUnique: vi.fn(),
       update: vi.fn(),
     },
+    documentParseRun: {
+      create: vi.fn(),
+      update: vi.fn(),
+      updateMany: vi.fn(),
+    },
+    documentPage: { create: vi.fn() },
+    documentObject: { createMany: vi.fn() },
+    $transaction: vi.fn(async (fn: (tx: unknown) => Promise<unknown>) => fn(prisma)),
   },
 }));
 
@@ -40,6 +49,12 @@ describe("parseFileContent", () => {
     vi.mocked(storage.readStoredObject).mockResolvedValue(Buffer.from("content"));
     vi.mocked(providerAccess.getProviderApiKey).mockResolvedValue("key");
     vi.mocked(prisma.fileAsset.update).mockResolvedValue({} as never);
+    vi.mocked(prisma.fileAsset.findUnique).mockResolvedValue({ processingMetadata: {} } as never);
+    vi.mocked(prisma.documentParseRun.create).mockResolvedValue({} as never);
+    vi.mocked(prisma.documentParseRun.update).mockResolvedValue({} as never);
+    vi.mocked(prisma.documentParseRun.updateMany).mockResolvedValue({ count: 0 } as never);
+    vi.mocked(prisma.documentPage.create).mockResolvedValue({ id: "page-1" } as never);
+    vi.mocked(prisma.documentObject.createMany).mockResolvedValue({ count: 0 } as never);
   });
 
   it("routes text files to text-local parser", async () => {
@@ -228,9 +243,21 @@ describe("parseFileAsset", () => {
       status: "parsing",
     } as never);
     vi.mocked(prisma.fileAsset.update).mockResolvedValue({} as never);
+    vi.mocked(prisma.fileAsset.findUnique).mockResolvedValue({ processingMetadata: {} } as never);
+    vi.mocked(prisma.documentParseRun.create).mockResolvedValue({} as never);
+    vi.mocked(prisma.documentParseRun.update).mockResolvedValue({} as never);
+    vi.mocked(prisma.documentParseRun.updateMany).mockResolvedValue({ count: 0 } as never);
+    vi.mocked(prisma.documentPage.create).mockResolvedValue({ id: "page-1" } as never);
+    vi.mocked(prisma.documentObject.createMany).mockResolvedValue({ count: 0 } as never);
     vi.mocked(prisma.fileAssetResource.findMany).mockResolvedValue([]);
     vi.mocked(prisma.fileAssetResource.deleteMany).mockResolvedValue({ count: 0 } as never);
     vi.mocked(prisma.fileAssetResource.createMany).mockResolvedValue({ count: 1 } as never);
+    vi.mocked(prisma.fileAsset.findUnique).mockResolvedValue({ processingMetadata: {} } as never);
+    vi.mocked(prisma.documentParseRun.create).mockResolvedValue({} as never);
+    vi.mocked(prisma.documentParseRun.update).mockResolvedValue({} as never);
+    vi.mocked(prisma.documentParseRun.updateMany).mockResolvedValue({ count: 0 } as never);
+    vi.mocked(prisma.documentPage.create).mockResolvedValue({ id: "page-1" } as never);
+    vi.mocked(prisma.documentObject.createMany).mockResolvedValue({ count: 0 } as never);
     vi.mocked(prisma.fileParseJob.upsert).mockResolvedValue({
       id: "job-1",
       userId: "u1",

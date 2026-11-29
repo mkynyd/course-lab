@@ -3,7 +3,8 @@ import { Prisma, type PaperFormattingTask } from "@/generated/prisma/client";
 import { prisma } from "@/lib/db";
 import { runAgentRuntime } from "@/lib/agent/runtime";
 import { LeaseLostDuringRun, type AgentExecutionHandler, type AgentExecutionHandlerContext } from "@/lib/agent/executions/agent-execution-runner";
-import { MODEL_BILLING_VERSION, DEFAULT_CHAT_MODEL } from "@/lib/chat/model-catalog";
+import { MODEL_BILLING_VERSION } from "@/lib/chat/model-catalog";
+import { modelForTask } from "@/lib/models/task-routing";
 import { readStoredObject, uploadObjectBuffer, type StorageProvider } from "@/lib/storage/object-storage";
 import { parseStructuredJson } from "@/lib/research/model-stage";
 import { parseAcademicDocument } from "./document-schema";
@@ -79,13 +80,13 @@ async function mapNextBatch(context: AgentExecutionHandlerContext, task: PaperFo
   // A crash after dispatch has an uncertain provider outcome. Do not silently
   // issue another paid call; offer explicit retry, retaining successful batches.
   if (row.status === "started") throw new FormattingError("MAPPING_INTERRUPTED", "结构识别曾中断，未自动重复调用。可重试未完成的部分。", 409);
-  if (task.billingVersion !== MODEL_BILLING_VERSION || task.actualModel !== DEFAULT_CHAT_MODEL) throw new FormattingError("BILLING_CHANGED", "模型或计费版本已更新，请重新创建排版任务。", 409);
+  if (task.billingVersion !== MODEL_BILLING_VERSION || task.actualModel !== modelForTask("artifact_generation")) throw new FormattingError("BILLING_CHANGED", "模型或计费版本已更新，请重新创建排版任务。", 409);
   const conversation = await withFormattingFence(context, task.id, async (tx) => {
     const conversation = await tx.conversation.create({ data: { userId: task.userId, title: "论文结构识别", kind: "paper-system", model: task.actualModel, thinkingEnabled: false } });
     await tx.paperFormattingMappingBatch.update({ where: { id: row.id }, data: { status: "started", conversationId: conversation.id } });
     return conversation;
   });
-  const run = await runAgentRuntime({ user: { id: task.userId }, conversation: { id: conversation.id }, prompt: { message: mappingPrompt(batch), attachments: [] }, model: { requestedModel: DEFAULT_CHAT_MODEL, thinkingEnabled: false, reasoningEffort: "high" }, capabilities: { webSearchActive: false, skillOff: true, selectedFileIds: [], isQuickTask: false, materialScope: "none", mode: "general" }, signal: AbortSignal.any([context.signal, AbortSignal.timeout(90_000)]) });
+  const run = await runAgentRuntime({ user: { id: task.userId }, conversation: { id: conversation.id }, prompt: { message: mappingPrompt(batch), attachments: [] }, model: { requestedModel: modelForTask("artifact_generation"), thinkingEnabled: false, reasoningEffort: "high", usageScope: "background" }, capabilities: { webSearchActive: false, skillOff: true, selectedFileIds: [], isQuickTask: false, materialScope: "none", mode: "general" }, signal: AbortSignal.any([context.signal, AbortSignal.timeout(90_000)]) });
   for await (const event of run.events) { if (event.type === "completed") break; }
   const completion = await run.completion;
   if (completion.status !== "completed") throw new FormattingError("MODEL_INCOMPLETE", "模型未完成结构识别，请重试未完成部分。", 409);

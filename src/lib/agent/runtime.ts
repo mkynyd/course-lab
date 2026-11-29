@@ -9,6 +9,7 @@ import {
   DeepSeekMessage,
 } from "@/lib/deepseek";
 import { createProviderAdapter } from "@/lib/agent/adapters";
+import { enforceModelBudget, estimateRequestMicros } from "@/lib/models/budget-service";
 import { BailianQwenError } from "@/lib/agent/adapters/bailian-qwen-adapter";
 import type { ProviderRound, ProviderToolProtocol } from "@/lib/agent/provider-adapter";
 import {
@@ -17,6 +18,8 @@ import {
   type ServerFileAttachment,
 } from "@/lib/chat/router";
 import { providerForChatModel } from "@/lib/chat/model-catalog";
+import { reasoningEffortForProfile, routeModel as routeExecutionModel } from "@/lib/models/router";
+import { createModelBinding } from "@/lib/models/affinity";
 import { resolveProjectMediaContext } from "@/lib/agent/context/media-context";
 import {
   MAX_MEDIA_BYTES,
@@ -38,6 +41,7 @@ import { embedQuery } from "@/lib/rag/embedding";
 import { cacheExperiments } from "@/lib/cache/experiment-config";
 import { reorderMessagesForCache } from "@/lib/cache/prompt-reorder";
 import { getProviderApiKey } from "@/lib/data/provider-access";
+import { getTextCompletionAccess } from "@/lib/models/text-access";
 import { ProviderAccessError } from "@/lib/provider-access";
 import { logger } from "@/lib/logger";
 import {
@@ -243,7 +247,7 @@ function adapterFallbackEvent(
 
 function providerForRequestedModel(
   model: AgentRunInput["model"]["requestedModel"]
-): "deepseek" | "bailian" {
+): "volcengine" | "deepseek" | "bailian" {
   return providerForChatModel(model) ?? "deepseek";
 }
 
@@ -267,8 +271,26 @@ export async function runAgentRuntime(input: AgentRunInput): Promise<AgentRun> {
   const message = input.prompt.message;
   const hiddenPrompt = input.prompt.hiddenPrompt;
   const attachments = input.prompt.attachments;
-  const model = input.model.requestedModel;
+  const requestedModel = input.model.requestedModel;
   const runId = input.durable?.executionId ?? randomUUID();
+  // P1 路由只在请求边界发生一次；后续 Agent Loop 使用同一个 ModelBinding。
+  const executionRoute = routeExecutionModel({
+    selectionMode: input.model.selectionMode ?? "manual",
+    requestedModel,
+    executionProfile: input.model.executionProfile ?? "balanced",
+    usageScope: input.model.usageScope ?? "chat",
+  });
+  const model = executionRoute.logicalModelId;
+  const thinkingEnabled = input.model.thinkingEnabled;
+  const reasoningEffort = executionRoute.selectionMode === "auto"
+    ? reasoningEffortForProfile(executionRoute.profile)
+    : input.model.reasoningEffort;
+  const modelBinding = input.model.binding ?? createModelBinding({
+    logicalModelId: model,
+    affinityScopeId: `run:${runId}`,
+    thinkingEnabled,
+    reasoningEffort,
+  });
   const runMetrics = new AgentRunMetricsCollector({
     runId,
     model,
@@ -290,8 +312,6 @@ export async function runAgentRuntime(input: AgentRunInput): Promise<AgentRun> {
       payload: { ...runMetrics.finish(status) },
     });
   };
-  const thinkingEnabled = input.model.thinkingEnabled;
-  const reasoningEffort = input.model.reasoningEffort;
   const selectedFileIds = input.capabilities.selectedFileIds;
   const mode = input.capabilities.mode;
   const manualSkillId = input.capabilities.manualSkillId;
@@ -1050,7 +1070,7 @@ export async function runAgentRuntime(input: AgentRunInput): Promise<AgentRun> {
 
   if (budgetCheck.status === "compress" || budgetCheck.status === "overflow") {
     try {
-      const compressionApiKey = await getProviderApiKey(userId, "deepseek");
+      const compressionApiKey = (await getTextCompletionAccess(userId)).apiKey;
       const compressionResult = await compressHistory({
         apiKey: compressionApiKey,
         messages,
@@ -1128,20 +1148,33 @@ export async function runAgentRuntime(input: AgentRunInput): Promise<AgentRun> {
   let adapter: ReturnType<typeof createProviderAdapter> | undefined;
   try {
     adapter = createProviderAdapter(modelRoute.provider, apiKey);
+    const budgetDecision = await enforceModelBudget({
+      userId,
+      estimatedMicros: estimateRequestMicros({
+        model,
+        inputText: routedMessages.map((message) => String(message.content ?? "")).join("\n"),
+      }),
+    });
+    if (budgetDecision && !budgetDecision.allowed) {
+      throw new AgentRuntimeError(
+        402,
+        "本月/本日模型预算已用尽，请联系管理员调整预算后再试"
+      );
+    }
     if (preludePendingExecutionIds.length > 0) {
       streamResult = createTextProviderRound(
         routedMessages,
         "等待用户批准工具操作后继续。"
       );
     } else {
-      if (agentOrchestratorEnabled) {
-        emitAgentEvent({
-          type: "model_adapter_selected",
-          provider: modelRoute.provider,
-          model,
-          fallback: adapterFallbackEvent(adapter.toolProtocol(activeTools)),
-        });
-      }
+      // Emit for every run so the client can show actual model use without
+      // exposing provider internals or pretending a preset model matrix.
+      emitAgentEvent({
+        type: "model_adapter_selected",
+        provider: modelRoute.provider,
+        model,
+        fallback: adapterFallbackEvent(adapter.toolProtocol(activeTools)),
+      });
       streamResult = await adapter.startRound({
         model,
         messages: routedMessages,
@@ -1307,13 +1340,18 @@ export async function runAgentRuntime(input: AgentRunInput): Promise<AgentRun> {
           input.durable?.priorUsage ?? null,
           loopResult.usage ?? null,
           // 峰谷计费档按请求开始时间冻结
-          new Date(runStartedAt)
+          new Date(runStartedAt),
+          modelBinding,
+          streamResult.getTruncationReason?.() ?? null
         )
           .then(async (result) => {
             runMetrics.recordUsage(result.usage);
             await recordRunMetricOnce(result.status, conversation.id);
-            resolveCompletion(loopResult.intelligentUI
-              ? { ...result, intelligentUI: loopResult.intelligentUI } : result);
+            resolveCompletion({
+              ...result,
+              modelBinding,
+              ...(loopResult.intelligentUI ? { intelligentUI: loopResult.intelligentUI } : {}),
+            });
           })
           .catch(async (error) => {
             await recordRunMetricOnce("failed", conversation.id);
@@ -1550,7 +1588,9 @@ async function accumulateAndSaveEvents(
     prompt_cache_hit_tokens?: number;
     prompt_cache_miss_tokens?: number;
   } | null = null,
-  requestStartedAt: Date | null = null
+  requestStartedAt: Date | null = null,
+  binding: unknown = null,
+  truncationReason: string | null = null
 ): Promise<AgentCompletion> {
   const reader = stream.getReader();
   let fullContent = "";
@@ -1605,6 +1645,7 @@ async function accumulateAndSaveEvents(
       cacheHitTokens: persistedUsage?.promptCacheHitTokens || null,
       cacheMissTokens: persistedUsage?.promptCacheMissTokens || null,
       sources,
+      ...(truncationReason ? { metadata: { outputTruncated: truncationReason } } : {}),
     });
 
     if (persistTokenUsage && completionUsage) {
@@ -1618,6 +1659,7 @@ async function accumulateAndSaveEvents(
         inputCacheMissTokens: completionUsage.promptCacheMissTokens ?? 0,
         outputTokens: completionUsage.completionTokens,
         totalTokens: completionUsage.totalTokens,
+        modelBinding: binding,
         // 峰谷计费档按请求开始时间冻结；缺省时按低谷计价（见 credits.ts）
         ...(requestStartedAt ? { requestStartedAt } : {}),
       }).catch((err) => {
@@ -1634,6 +1676,7 @@ async function accumulateAndSaveEvents(
       cacheHitTokens: persistedUsage?.promptCacheHitTokens || null,
       cacheMissTokens: persistedUsage?.promptCacheMissTokens || null,
       sources,
+      ...(truncationReason ? { metadata: { outputTruncated: truncationReason } } : {}),
     });
   } else {
     await persistence.deleteMessage(messageId).catch(() => {});

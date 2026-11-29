@@ -4,6 +4,8 @@
  * L0–L4 风险等级、Tool/Skill 元数据、审批/事件流统一在此声明。
  */
 
+import type { ProviderName } from "./contracts";
+
 export type RiskLevel = "L0" | "L1" | "L2" | "L3" | "L4";
 
 export type ApprovalMode = "auto" | "ask_first" | "ask_each" | "block";
@@ -229,7 +231,7 @@ export type AgentEvent =
     }
   | {
       type: "model_adapter_selected";
-      provider: "deepseek" | "minimax" | "bailian";
+      provider: ProviderName;
       model: string;
       fallback: "native_tools" | "xml_dsml_fallback" | "json_action" | "prefetch_tools" | "none";
     }

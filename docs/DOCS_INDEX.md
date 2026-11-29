@@ -49,6 +49,11 @@
 |---|---|
 | [架构总览](LumenLabDocs/architecture/overview.md) | AgentRuntime、Provider、RAG 与部署边界 |
 | [任务路由](LumenLabDocs/architecture/task-router.md) | DeepSeek / Qwen 路由与 Adapter |
+| [Document Intelligence](LumenLabDocs/architecture/document-intelligence.md) | 页/对象解析、OOXML 与旧版 Office |
+| [Knowledge Access](LumenLabDocs/architecture/knowledge-access.md) | 六操作、全量遍历、覆盖与证据 |
+| [Task Runtime](LumenLabDocs/architecture/task-runtime.md) | 任务图、节点绑定、预算与恢复 |
+| [Artifact Runtime](LumenLabDocs/architecture/artifact-runtime.md) | 构建执行器、版本与错误分类 |
+| [Verification](LumenLabDocs/architecture/verification.md) | 产物内容验证与交付门 |
 | [Policy Engine](LumenLabDocs/architecture/policy-engine.md) | scope、风险、自动执行与历史兼容 |
 | [缓存架构](LumenLabDocs/architecture/cache.md) | 四层缓存与指标 |
 | [数据模型](LumenLabDocs/architecture/data-model.md) | Prisma 领域模型 |

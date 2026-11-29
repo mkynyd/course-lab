@@ -26,16 +26,23 @@ export class ResponsesTerminalError extends Error {
  * DeepSeek's thinking defaults are 64K (high) / 128K (max).
  */
 export function responsesOutputBudget(params: Pick<AdapterStreamParams, "model" | "thinkingEnabled" | "reasoningEffort">) {
-  const limit = getModelCatalogEntry(params.model)?.maxOutputTokens ?? 8192;
+  const entry = getModelCatalogEntry(params.model);
+  const limit = entry?.maxOutputTokens ?? 8192;
   const budget = params.thinkingEnabled
     ? (params.reasoningEffort === "max" ? 131_072 : 65_536)
-    : 8192;
+    : (entry?.defaultOutputTokens ?? 32_768);
   return Math.min(limit, budget);
 }
 
-export function responsesModel(model: string, provider: "deepseek" | "bailian") {
+export function responsesModel(model: string, provider: "volcengine" | "deepseek" | "bailian") {
   const entry = getModelCatalogEntry(model);
   if (!entry?.enabled || entry.provider !== provider) {
+    // Legacy direct DeepSeek adapter remains a migration-compatibility asset.
+    // It accepts the logical ID it historically used, but production routing
+    // never selects provider="deepseek" anymore.
+    if (provider === "deepseek" && entry?.enabled && model === "deepseek-flash") {
+      return "deepseek-flash";
+    }
     throw new ResponsesModelError(`当前 ${provider} Responses 路径不支持模型：${model}`);
   }
   return entry.wireId;
@@ -86,6 +93,18 @@ export async function streamResponsesAdapter(
   const encoder = new TextEncoder();
   let cancelled = false;
   let successful = false;
+  let truncationReason: string | null = null;
+  function emitUsage(
+    controller: ReadableStreamDefaultController<Uint8Array>,
+    encoder: TextEncoder,
+    acc: typeof accumulator
+  ) {
+    const usage = acc.usage;
+    if (usage) {
+      controller.enqueue(encoder.encode(`data: ${JSON.stringify({ usage })}\n\n`));
+    }
+  }
+
   const stream = new ReadableStream<Uint8Array>({
     async pull(controller) {
       try {
@@ -100,6 +119,15 @@ export async function streamResponsesAdapter(
           }
           const event = next.value;
           if (event.type === "terminal") {
+            if (event.terminal.status === "incomplete" && event.terminal.reason === "max_output_tokens") {
+              // Keep the partial answer and provider usage instead of converting
+              // truncation into a failed run that discards generated content.
+              truncationReason = event.terminal.reason;
+              emitUsage(controller, encoder, accumulator);
+              controller.close();
+              successful = true;
+              return;
+            }
             if (event.terminal.status !== "completed") throw new ResponsesTerminalError(event.terminal);
             continue;
           }
@@ -130,5 +158,6 @@ export async function streamResponsesAdapter(
       ? accumulator.toolCalls.map((call) => ({ id: call.callId, name: call.name, input: call.input })) : [],
     getRawContent: () => accumulator.rawText,
     getRawReasoning: () => accumulator.rawReasoning,
+    getTruncationReason: () => truncationReason,
   };
 }

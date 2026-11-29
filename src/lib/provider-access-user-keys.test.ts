@@ -8,6 +8,7 @@ import {
 // Enable the self-hosting flag for all tests in this file.
 vi.mock("@/lib/config", () => ({
   USER_API_KEYS_ENABLED: true,
+  PROVIDER_KEYS_FROM_ENV: false,
 }));
 
 function repository(

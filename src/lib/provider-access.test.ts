@@ -13,6 +13,39 @@ function repository(
   };
 }
 
+describe("resolveProviderApiKey from environment", () => {
+  it("uses an .env key before any database lookup", async () => {
+    const repo = repository(null);
+    const result = await resolveProviderApiKey("user-1", "volcengine", {
+      repository: repo,
+      decryptKey: vi.fn(),
+      env: { VOLCENGINE_API_KEY: " ark-secret-key " },
+    });
+
+    expect(result).toBe("ark-secret-key");
+    expect(repo.findAccess).not.toHaveBeenCalled();
+  });
+
+  it("ignores empty and placeholder values", async () => {
+    await expect(
+      resolveProviderApiKey("user-1", "bailian", {
+        repository: repository(null),
+        decryptKey: vi.fn(),
+        env: { BAILIAN_API_KEY: "your-bailian-key" },
+      })
+    ).rejects.toEqual(expect.objectContaining({ code: "access_unavailable" }));
+  });
+
+  it("accepts the provider alias variable", async () => {
+    const result = await resolveProviderApiKey("user-1", "volcengine", {
+      repository: repository(null),
+      decryptKey: vi.fn(),
+      env: { ARK_API_KEY: "alias-ark-key" },
+    });
+    expect(result).toBe("alias-ark-key");
+  });
+});
+
 describe("resolveProviderApiKey", () => {
   it("decrypts an active credential for an active user and profile", async () => {
     const decryptKey = vi.fn().mockReturnValue("provider-secret");
@@ -34,6 +67,7 @@ describe("resolveProviderApiKey", () => {
           },
         }),
         decryptKey,
+        env: {},
       }
     );
 
@@ -81,6 +115,7 @@ describe("resolveProviderApiKey", () => {
       resolveProviderApiKey("user-1", "deepseek", {
         repository: repository(record),
         decryptKey: vi.fn(),
+        env: {},
       })
     ).rejects.toEqual(expect.objectContaining({ code }));
   });
@@ -104,6 +139,7 @@ describe("resolveProviderApiKey", () => {
         decryptKey: () => {
           throw new Error("ciphertext details");
         },
+        env: {},
       })
     ).rejects.toEqual(
       new ProviderAccessError(

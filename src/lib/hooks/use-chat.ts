@@ -1,6 +1,7 @@
 "use client";
 
 import { chatModelForPreference, chatModelLabel, DEFAULT_CHAT_MODELS, type ReasoningEffortLevel } from "@/lib/chat/model-catalog";
+import type { ExecutionProfile } from "@/lib/models/router";
 import { useState, useCallback, useEffect, useRef } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -42,7 +43,7 @@ export interface AgentSessionState {
   suggestions: Array<{ skillId: string; label: string; reason: string }>;
   webAccess?: { mode: "auto" | "manual"; reason: string };
   modelAdapter?: {
-    provider: "deepseek" | "minimax" | "bailian";
+    provider: import("@/lib/chat/model-catalog").ChatModelProvider;
     model: string;
     fallback: "native_tools" | "xml_dsml_fallback" | "json_action" | "prefetch_tools" | "none";
   };
@@ -151,6 +152,9 @@ export function useChat(options: UseChatOptions = {}) {
     ratio: number;
   } | null>(null);
   const [model, setModel] = useState(() => chatModelForPreference(options.model));
+  const [selectionMode, setSelectionMode] = useState<"auto" | "manual">("auto");
+  const [executionProfile, setExecutionProfile] = useState<ExecutionProfile>("balanced");
+  const [activeExecution, setActiveExecution] = useState<{ selectionMode: "auto" | "manual"; executionProfile: ExecutionProfile } | null>(null);
   const catalog = useQuery({
     queryKey: queryKeys.chatModels,
     staleTime: 60_000,
@@ -225,6 +229,9 @@ export function useChat(options: UseChatOptions = {}) {
   const performSend = useCallback(
     async (input: SendMessageInput) => {
       if (modelBlockedReason) { setError(modelBlockedReason); return false; }
+      // Capture the execution configuration at request time. Later slider moves
+      // only affect the next request, never a running ModelBinding.
+      setActiveExecution({ selectionMode, executionProfile });
       const attachments = input.attachments || [];
       const content = input.content.trim() || (attachments.length > 0 ? "请阅读附件。" : "");
       if (!content.trim() && attachments.length === 0) return;
@@ -358,6 +365,8 @@ export function useChat(options: UseChatOptions = {}) {
           message: content.trim(),
           hiddenPrompt: input.hiddenPrompt,
           model,
+          selectionMode,
+          executionProfile,
           thinkingEnabled: true,
           reasoningEffort,
           projectId: options.projectId,
@@ -787,6 +796,8 @@ export function useChat(options: UseChatOptions = {}) {
       intelligentUIStream,
       model,
       reasoningEffort,
+      selectionMode,
+      executionProfile,
       options.projectId,
       options.selectedFileIds,
       options.mode,
@@ -933,6 +944,9 @@ export function useChat(options: UseChatOptions = {}) {
     conversationIdRef.current = undefined;
     intelligentUIStream.clear();
     setModel(chatModelForPreference(options.projectId ? options.model : undefined));
+    setSelectionMode("auto");
+    setExecutionProfile("balanced");
+    setActiveExecution(null);
     setMessages([]);
     setConversationId(undefined);
     setUsage(null);
@@ -954,7 +968,11 @@ export function useChat(options: UseChatOptions = {}) {
       conversationIdRef.current = nextConversationId;
       setConversationId(nextConversationId);
       setMessages(nextMessages);
-      if (settings?.model) setModel(chatModelForPreference(settings.model));
+      setActiveExecution(null);
+      if (settings?.model) {
+        setModel(chatModelForPreference(settings.model));
+        setSelectionMode("manual");
+      }
       setThinkingEnabledState(true);
       setUsage(null);
       setContextBudget(null);
@@ -973,11 +991,16 @@ export function useChat(options: UseChatOptions = {}) {
     conversationId,
     usage,
     model,
+    selectionMode,
+    executionProfile,
+    activeExecution,
     availableModels,
     modelBlockedReason,
     thinkingEnabled,
     reasoningEffort,
     setModel,
+    setSelectionMode,
+    setExecutionProfile,
     setThinkingEnabled,
     setReasoningEffort,
     sendMessage,

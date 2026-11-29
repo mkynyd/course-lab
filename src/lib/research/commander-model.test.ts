@@ -34,23 +34,22 @@ function stubTransaction() {
 describe("createResearchRun commander model", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.stubEnv("MODEL_QWEN_ENABLED", "true");
     prisma.researchWorkspace.findFirst.mockResolvedValue(workspace);
     stubTransaction();
   });
 
   it("persists the commander model and records every role as run_override in the snapshot", async () => {
-    await createResearchRun({ userId: "user-1", workspaceId: "workspace-1", question: "指挥模型生效范围", commanderModel: "qwen3.8-max" });
+    await createResearchRun({ userId: "user-1", workspaceId: "workspace-1", question: "指挥模型生效范围", commanderModel: "qwen4-max" });
 
     const createData = prisma.researchRun.create.mock.calls[0][0].data;
-    expect(createData.commanderModel).toBe("qwen3.8-max");
+    expect(createData.commanderModel).toBe("qwen4-max");
     const configuration = createData.modelConfiguration as Record<string, unknown>;
     const { researchSkills, ...roleConfiguration } = configuration;
     expect(Object.keys(roleConfiguration)).toHaveLength(10);
     expect(researchSkills).toMatchObject({ snapshotVersion: 1, skills: expect.arrayContaining([expect.objectContaining({ skillId: "deep-research-core", version: "1.0.0" })]) });
     for (const [role, rawSelection] of Object.entries(roleConfiguration)) {
       const selection = rawSelection as { model: string; source: string; reasoningEffort: string };
-      expect(selection).toMatchObject({ model: "qwen3.8-max", source: "run_override" });
+      expect(selection).toMatchObject({ model: "qwen4-max", source: "run_override" });
       expect(selection.reasoningEffort).toBe(role === "research.synthesizer" ? "max" : "high");
     }
   });
@@ -78,7 +77,6 @@ describe("createResearchRun commander model", () => {
 describe("updateResearchWorkspace project binding", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.stubEnv("MODEL_QWEN_ENABLED", "true");
     prisma.researchWorkspace.findFirst.mockResolvedValue({ id: "workspace-1" });
     prisma.researchWorkspace.update.mockResolvedValue({ id: "workspace-1" });
   });

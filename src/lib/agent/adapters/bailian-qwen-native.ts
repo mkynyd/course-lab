@@ -29,18 +29,21 @@ import type {
 import { createProviderRound } from "@/lib/agent/provider-adapter";
 import type { ToolMetadata } from "@/lib/agent/types";
 
+import { findModelCatalogEntry } from "@/lib/chat/model-catalog";
 import { BailianQwenError } from "./bailian-qwen-adapter";
 
 const DASHSCOPE_GENERATION_PATH = "/services/aigc/multimodal-generation/generation";
 
 /**
- * 原生多模态端点上最后一个已验证支持视频理解的 wire 模型。Responses 活跃
- * 模型 qwen3.8-flash 不接受视频；这里与目录历史别名解耦，可用环境变量在
- * 账号能力变化时切换，不猜新模型名。
+ * 视频必须落在目录声明了 video 能力的活跃模型上，绝不回落到已退役别名。
+ * 运营需要临时验证其它 wire 时用 QWEN_VIDEO_WIRE_MODEL 显式覆盖。
  */
-export function qwenVideoWireModel(value = process.env.QWEN_VIDEO_WIRE_MODEL): string {
-  const trimmed = value?.trim();
-  return trimmed && trimmed.length > 0 ? trimmed : "qwen3.7-plus";
+export function qwenVideoWireModel(model: string, value = process.env.QWEN_VIDEO_WIRE_MODEL): string {
+  const override = value?.trim();
+  if (override) return override;
+  const entry = findModelCatalogEntry(model);
+  if (entry?.enabled && entry.capabilities.includes("video")) return entry.wireId;
+  throw new BailianQwenError(400, "当前模型不支持视频理解；视频能力待 Qwen3.8-Omni-Flash 接入后开放");
 }
 
 type DashScopeContentPart =
@@ -195,7 +198,7 @@ export class BailianQwenNativeAdapter implements ProviderAdapter {
         endpoint: this.endpoint,
         apiKey: this.apiKey,
         body: {
-          model: qwenVideoWireModel(),
+          model: qwenVideoWireModel(params.model),
           input: { messages: serialized.messages },
           parameters: {
             enable_thinking: params.thinkingEnabled,

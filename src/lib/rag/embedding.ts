@@ -4,13 +4,15 @@ import {
   getQueryEmbeddingCache,
   setQueryEmbeddingCache,
 } from "@/lib/cache/rag-query-embed-cache";
+import { resolveBailianEmbeddingEndpoint } from "@/lib/models/endpoints";
 
 export const EMBEDDING_MODEL = "qwen3-vl-embedding";
 export const EMBEDDING_DIM = 1024;
 const BATCH_SIZE = 10;
 const CHUNK_EMBED_CONCURRENCY = 5;
 const MAX_MEDIA_PER_FUSION = 5; // qwen3-vl-embedding limit per fusion request
-export const EMBEDDING_ENDPOINT =
+
+const LEGACY_EMBEDDING_ENDPOINT =
   "https://dashscope.aliyuncs.com/api/v1/services/embeddings/multimodal-embedding/multimodal-embedding";
 
 interface EmbeddingResult {
@@ -39,7 +41,10 @@ function getApi(apiKey: string) {
     async createMultiModalEmbedding(options): Promise<EmbeddingResult> {
       const { model, input, ...parameters } = options;
       const response = await fetch(
-        process.env.DASHSCOPE_EMBEDDING_ENDPOINT?.trim() || EMBEDDING_ENDPOINT,
+        process.env.DASHSCOPE_EMBEDDING_ENDPOINT?.trim() ||
+          (process.env.BAILIAN_WORKSPACE_ID?.trim()
+            ? resolveBailianEmbeddingEndpoint()
+            : LEGACY_EMBEDDING_ENDPOINT),
         {
           method: "POST",
           headers: {

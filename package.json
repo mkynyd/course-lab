@@ -25,7 +25,8 @@
     "diag:providers": "tsx --tsconfig scripts/tsconfig.json scripts/search-providers-smoke.ts",
     "diag:chat-inp": "tsx --tsconfig scripts/tsconfig.json scripts/report-chat-inp.ts",
     "diag:research-verify": "tsx --tsconfig scripts/tsconfig.json scripts/research-e2e-verify.ts",
-    "diag:research-e2e": "tsx --tsconfig scripts/tsconfig.json scripts/research-e2e-smoke.ts"
+    "diag:research-e2e": "tsx --tsconfig scripts/tsconfig.json scripts/research-e2e-smoke.ts",
+    "provider:doctor": "node scripts/provider-doctor.mjs"
   },
   "dependencies": {
     "@alicloud/dypnsapi20170525": "2.0.0",

@@ -1,15 +1,12 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import {
-  DEFAULT_CHAT_MODELS,
   DEFAULT_CHAT_MODEL,
-  QWEN_CHAT_MODEL,
-  QWEN_MAX_CHAT_MODEL,
   availableChatModels,
 } from "@/lib/chat/model-catalog";
 import { getProviderApiKey } from "@/lib/data/provider-access";
 
-/** Server-side model catalog: rollout switches never need to be exposed as public env vars. */
+/** 用户选择器只暴露三个百炼模型；Kimi 等内部模型永不出现在响应中。 */
 export async function GET() {
   const session = await auth();
   if (!session?.user?.id) {
@@ -17,28 +14,26 @@ export async function GET() {
   }
   let models = availableChatModels();
   const unavailableReasons: Record<string, string> = {};
-  if (!models.includes(QWEN_CHAT_MODEL)) {
-    unavailableReasons[QWEN_CHAT_MODEL] = "Qwen 模型暂未开放，请选择其他可用模型";
-  }
-  if (models.includes(QWEN_CHAT_MODEL)) {
+  if (!process.env.BAILIAN_WORKSPACE_ID?.trim()) {
+    models = [];
+    for (const model of availableChatModels()) {
+      unavailableReasons[model] = "百炼业务空间未配置，请联系管理员";
+    }
+  } else {
     try {
-      if (!process.env.BAILIAN_WORKSPACE_ID?.trim()) {
-        unavailableReasons[QWEN_CHAT_MODEL] = "Qwen 服务尚未配置百炼工作空间，请联系管理员或选择其他模型";
-        throw new Error("workspace missing");
-      }
-      // Resolve the existing central (or self-hosted) profile without leaking its key.
       await getProviderApiKey(session.user.id, "bailian");
     } catch {
-      models = DEFAULT_CHAT_MODELS;
-      unavailableReasons[QWEN_CHAT_MODEL] ??= "当前账户没有可用的 Qwen 聊天凭证，请联系管理员或选择其他模型";
+      models = [];
+      for (const model of availableChatModels()) {
+        unavailableReasons[model] = "当前账户没有可用的百炼聊天凭证，请联系管理员";
+      }
     }
   }
-
-  if (!models.includes(QWEN_MAX_CHAT_MODEL)) {
-    unavailableReasons[QWEN_MAX_CHAT_MODEL] = unavailableReasons[QWEN_CHAT_MODEL] ?? "Qwen 模型暂未开放";
-  }
+  const defaultModel = models.includes(DEFAULT_CHAT_MODEL)
+    ? DEFAULT_CHAT_MODEL
+    : models[0] ?? DEFAULT_CHAT_MODEL;
   return NextResponse.json(
-    { models, defaultModel: DEFAULT_CHAT_MODEL, unavailableReasons },
+    { models, defaultModel, unavailableReasons },
     { headers: { "Cache-Control": "no-store" } }
   );
 }

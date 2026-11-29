@@ -1,14 +1,16 @@
 import type { ProviderName } from "@/lib/agent/contracts";
 import {
   activeModelForStoredModel,
-  DEEPSEEK_CHAT_MODEL,
+  DEFAULT_CHAT_MODEL,
   isActiveChatModel,
   isKnownChatModel,
   isChatModelEnabled,
+  isUserSelectableChatModel,
   providerForChatModel,
   type CatalogModelId,
   type ChatModel,
 } from "@/lib/chat/model-catalog";
+import { modelForTask } from "@/lib/models/task-routing";
 import type { ResearchRole } from "./contracts";
 
 export interface ResearchModelSelection {
@@ -19,20 +21,26 @@ export interface ResearchModelSelection {
   source: "default" | "environment" | "run_override";
 }
 
-const DEFAULTS: Record<ResearchRole, Omit<ResearchModelSelection, "role" | "source">> = {
-  "research.planner": { provider: "deepseek", model: DEEPSEEK_CHAT_MODEL, reasoningEffort: "high" },
-  "research.worker": { provider: "deepseek", model: DEEPSEEK_CHAT_MODEL, reasoningEffort: "high" },
-  "research.source_triage": { provider: "deepseek", model: DEEPSEEK_CHAT_MODEL, reasoningEffort: "high" },
-  "research.evaluator": { provider: "deepseek", model: DEEPSEEK_CHAT_MODEL, reasoningEffort: "high" },
-  "research.claim_extractor": { provider: "deepseek", model: DEEPSEEK_CHAT_MODEL, reasoningEffort: "high" },
-  // 视觉证据只做「受约束的图表读数」，不做自由推理：复用同一活跃 DeepSeek 多模态
-  // 模型，thinking 关闭（runResearchModelStage 统一设置），每次 Run 的调用次数由
-  // visual budget 硬上限控制。
-  "research.visual_evaluator": { provider: "deepseek", model: DEEPSEEK_CHAT_MODEL, reasoningEffort: "high" },
-  "research.report_architect": { provider: "deepseek", model: DEEPSEEK_CHAT_MODEL, reasoningEffort: "high" },
-  "research.synthesizer": { provider: "deepseek", model: DEEPSEEK_CHAT_MODEL, reasoningEffort: "max" },
-  "research.verifier": { provider: "deepseek", model: DEEPSEEK_CHAT_MODEL, reasoningEffort: "high" },
-  "research.report_auditor": { provider: "deepseek", model: DEEPSEEK_CHAT_MODEL, reasoningEffort: "high" },
+const DEFAULT_FALLBACKS = [modelForTask("deep_research")] as const;
+
+/** 默认模型不可用时按供应商开关回退，保证研究链路不会静默选中已关闭的模型。 */
+function defaultResearchModel(): ChatModel {
+  return DEFAULT_FALLBACKS.find((model) => isChatModelEnabled(model)) ?? DEFAULT_CHAT_MODEL;
+}
+
+const DEFAULTS: Record<ResearchRole, { reasoningEffort: "high" | "max" }> = {
+  "research.planner": { reasoningEffort: "high" },
+  "research.worker": { reasoningEffort: "high" },
+  "research.source_triage": { reasoningEffort: "high" },
+  "research.evaluator": { reasoningEffort: "high" },
+  "research.claim_extractor": { reasoningEffort: "high" },
+  // 视觉证据只做「受约束的图表读数」，不做自由推理：复用同一活跃多模态模型，
+  // thinking 关闭（runResearchModelStage 统一设置），调用次数由 visual budget 控制。
+  "research.visual_evaluator": { reasoningEffort: "high" },
+  "research.report_architect": { reasoningEffort: "high" },
+  "research.synthesizer": { reasoningEffort: "max" },
+  "research.verifier": { reasoningEffort: "high" },
+  "research.report_auditor": { reasoningEffort: "high" },
 };
 
 const ROLES: ResearchRole[] = ["research.planner", "research.worker", "research.source_triage", "research.evaluator", "research.claim_extractor", "research.visual_evaluator", "research.report_architect", "research.synthesizer", "research.verifier", "research.report_auditor"];
@@ -52,7 +60,12 @@ export function selectResearchModel(role: ResearchRole, override?: ChatModel | n
       source: "run_override",
     };
   }
-  const fallback = DEFAULTS[role];
+  const defaultModel = defaultResearchModel();
+  const fallback = {
+    provider: providerForChatModel(defaultModel)!,
+    model: defaultModel,
+    reasoningEffort: DEFAULTS[role].reasoningEffort,
+  };
   const environmentKey = `RESEARCH_MODEL_${role.replace(/[^A-Z0-9]+/gi, "_").toUpperCase()}`;
   const configured = process.env[environmentKey]?.trim();
   if (!configured) return { role, ...fallback, source: "default" };
@@ -77,14 +90,18 @@ export function researchModelConfiguration(override?: ChatModel | null): Record<
  * 的 legacy 升级与抛错路径。
  */
 export function resolveCommanderModel(value: unknown): ChatModel | null {
-  return typeof value === "string" && isChatModelEnabled(value) ? value as ChatModel : null;
+  return typeof value === "string" && isUserSelectableChatModel(value) ? value as ChatModel : null;
 }
 
 function resolveConfiguredModel(value: string, environmentKey: string): ChatModel {
-  if (isActiveChatModel(value)) return isChatModelEnabled(value) ? value as ChatModel : DEEPSEEK_CHAT_MODEL;
+  if (isActiveChatModel(value)) return isChatModelEnabled(value) ? value as ChatModel : defaultResearchModel();
   if (isKnownChatModel(value)) {
     const model = activeModelForStoredModel(value as CatalogModelId);
-    return isChatModelEnabled(model) ? model : DEEPSEEK_CHAT_MODEL;
+    // 历史聊天模型降级映射到聊天默认（DeepSeek），研究链路不能把它当研究默认，
+    // 仍回到 Deep Research 专属模型。
+    return model !== DEFAULT_CHAT_MODEL && isChatModelEnabled(model)
+      ? model
+      : defaultResearchModel();
   }
   throw new Error(
     `${environmentKey} must name an active or known legacy chat model`

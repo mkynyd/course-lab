@@ -21,6 +21,9 @@ describe("credits", () => {
     expect(getCreditWeights("qwen3.7-plus")).toBeDefined();
     expect(getCreditWeights("qwen3.8-flash")).toBeDefined();
     expect(getCreditWeights("qwen3.8-max")).toBeDefined();
+    expect(getCreditWeights("qwen4-max")).toBeDefined();
+    expect(getCreditWeights("seed-evolving")).toBeDefined();
+    expect(getCreditWeights("seed-2.1-lite")).toBeDefined();
     expect(getCreditWeights("deepseek-flash")).toBeDefined();
     expect(getCreditWeights("deepseek-v4-flash-vision-exp")).toBeDefined();
     expect(getCreditWeights("unknown")).toBeUndefined();
@@ -114,14 +117,14 @@ describe("credits", () => {
   });
 
   it("calculates credits for qwen3.8-max with its flagship-tier flat weights", () => {
-    // hit 0.3 / miss 3 / out 12（元/百万 → 每 1K 信用点）
+    // hit 1.5 / miss 12 / out 36（元/百万 → 每 1K 信用点）
     const credits = calculateCredits("qwen3.8-max", {
       inputCacheHitTokens: 1_000,
       inputCacheMissTokens: 1_000,
       outputTokens: 1_000,
     });
-    // 300 + 3000 + 12000 = 15300 raw / 1000 = 15.3 → 16
-    expect(credits).toBe(16);
+    // 1500 + 12000 + 36000 = 49500 raw / 1000 = 49.5 → 50
+    expect(credits).toBe(50);
   });
 
   it("rounds credits up", () => {

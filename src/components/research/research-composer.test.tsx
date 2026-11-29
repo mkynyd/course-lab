@@ -14,10 +14,6 @@ vi.mock("@/components/chat/chat-input", () => ({
   },
 }));
 
-vi.mock("@/lib/hooks/use-available-models", () => ({
-  useAvailableChatModels: () => ({ availableModels: ["qwen3.8-flash", "qwen3.8-max", "deepseek-flash"], catalogError: null }),
-}));
-
 const { ResearchComposer } = await import("./research-composer");
 
 function latestChatInputProps(): ChatInputProps {
@@ -39,11 +35,11 @@ describe("ResearchComposer", () => {
     expect(screen.getByLabelText("研究强度")).toBeInTheDocument();
   });
 
-  it("passes the default commander model and server-provided catalog to ChatInput", () => {
+  it("never exposes a commander model to the composer", () => {
     render(<ResearchComposer onSend={vi.fn()} />);
     const props = latestChatInputProps();
-    expect(props.model).toBe("deepseek-flash");
-    expect(props.availableModels).toEqual(["qwen3.8-flash", "qwen3.8-max", "deepseek-flash"]);
+    expect(props.model).toBeUndefined();
+    expect(props.availableModels).toBeUndefined();
   });
 
   it("submits question, attachments and options, including the domain key only when shown", async () => {
@@ -54,7 +50,6 @@ describe("ResearchComposer", () => {
     await props.onSend("比较两种路由方法", [attachment]);
     expect(onSend).toHaveBeenCalledWith("比较两种路由方法", [attachment], {
       budgetProfile: "comprehensive",
-      commanderModel: "deepseek-flash",
       domainProfileKey: "computer_science",
     });
   });
@@ -65,7 +60,6 @@ describe("ResearchComposer", () => {
     await latestChatInputProps().onSend("问题", []);
     expect(onSend).toHaveBeenCalledWith("问题", [], {
       budgetProfile: "deep",
-      commanderModel: "deepseek-flash",
     });
   });
 

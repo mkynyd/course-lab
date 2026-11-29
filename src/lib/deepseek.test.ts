@@ -23,11 +23,13 @@ describe("non-streaming Responses calls", () => {
 
   beforeEach(() => {
     fetchMock.mockReset();
+    vi.stubEnv("BAILIAN_WORKSPACE_ID", "workspace");
     vi.stubGlobal("fetch", fetchMock);
   });
 
   afterEach(() => {
     vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
   });
 
   it("posts createTextMessage to /responses with the active model", async () => {
@@ -55,18 +57,19 @@ describe("non-streaming Responses calls", () => {
 
     expect(fetchMock).toHaveBeenCalledOnce();
     const [url, init] = fetchMock.mock.calls[0];
-    expect(url).toBe("https://api.deepseek.com/responses");
+    expect(url).toBe("https://workspace.cn-beijing.maas.aliyuncs.com/compatible-mode/v1/responses");
     expect(init?.headers).toMatchObject({
       Authorization: "Bearer sk-test",
       Accept: "application/json",
     });
     expect(JSON.parse(String(init?.body))).toEqual({
-      model: "deepseek-flash",
+      model: "deepseek-v4.1-flash-1017",
       input: [{ role: "user", content: [{ type: "input_text", text: "生成标题" }] }],
       instructions: "系统提示",
       max_output_tokens: 128,
       reasoning: { effort: "none" },
       temperature: 0.2,
+      store: false,
       stream: false,
     });
   });
@@ -130,11 +133,12 @@ describe("non-streaming Responses calls", () => {
     });
     const body = JSON.parse(String(fetchMock.mock.calls[0][1]?.body));
     expect(body).toMatchObject({
-      model: "deepseek-flash",
+      model: "deepseek-v4.1-flash-1017",
       max_output_tokens: 512,
       reasoning: { effort: "max" },
-      tools: [{ type: "function", name: "web_search", parameters: { type: "object" } }],
-      tool_choice: { type: "function", name: "web_search" },
+      tools: [{ type: "function", name: "web_usearch", parameters: { type: "object" } }],
+      tool_choice: expect.objectContaining({ type: "allowed_tools" }),
+      store: false,
       stream: false,
     });
   });

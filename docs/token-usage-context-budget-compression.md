@@ -18,7 +18,7 @@
 本次设计覆盖：
 
 - `light-ai-chat` 主业务应用
-- 三个活跃聊天模型：`deepseek-flash`（DeepSeek V4.1 Flash）、`minimax-m3.1` 和 `qwen3.8-flash`（受 `MODEL_QWEN_ENABLED` 门禁）；`deepseek-v4-flash` / `deepseek-v4-flash-vision-exp` / `deepseek-v4-pro` / `qwen3.7-plus` 为历史 ID，仅用于历史消息与账单
+- 用户可选聊天模型：`deepseek-flash`（默认主力）、`qwen3.8-flash`、`qwen4-max`；`kimi-k3.1-pro` 仅 Deep Research 内部使用，`qwen3.8-omni-flash` 预留未接入。`deepseek-v4-flash` / `deepseek-v4-pro` / `qwen3.7-plus` / `qwen3.8-max` / `minimax-m3.1` 等为历史 ID，仅用于历史消息与账单
 - 一次完整的 `/api/chat` 请求生命周期：预算检查 → 压缩 → 模型调用 → 用量记录
 
 不覆盖：

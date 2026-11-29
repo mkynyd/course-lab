@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { mapAgentRunInput, parseChatRequest } from "./request-mapper";
 
+
 const validBody = {
   message: "hello",
   model: "deepseek-flash",
@@ -32,6 +33,8 @@ describe("parseChatRequest", () => {
     await expect(parseChatRequest(request)).resolves.toEqual({
       body: {
         ...validBody,
+        selectionMode: "manual",
+        executionProfile: "balanced",
         thinkingEnabled: true,
         reasoningEffort: "high",
         webSearchActive: false,
@@ -166,6 +169,8 @@ describe("parseChatRequest", () => {
           message: "analyze selected files",
           hiddenPrompt: "full task",
           model: "qwen3.8-flash",
+          selectionMode: "manual",
+          executionProfile: "balanced",
           thinkingEnabled: true,
           reasoningEffort: "max",
           conversationId: "conversation-1",
@@ -192,6 +197,8 @@ describe("parseChatRequest", () => {
       },
       model: {
         requestedModel: "qwen3.8-flash",
+        selectionMode: "manual",
+        executionProfile: "balanced",
         thinkingEnabled: true,
         reasoningEffort: "max",
       },

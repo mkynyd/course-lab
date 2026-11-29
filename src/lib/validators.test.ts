@@ -4,6 +4,7 @@ import {
   registerSchema,
   resetPasswordSchema,
   sendMessageSchema,
+  sendMessageSchemaWithModelPolicy,
   verifyCodeSchema,
   verifySendSchema,
 } from "@/lib/validators";
@@ -87,19 +88,12 @@ describe("sendMessageSchema", () => {
     expect(sendMessageSchema.safeParse({ message: "hello", reasoningEffort: "medium" }).success).toBe(false);
   });
 
-  it("defaults to DeepSeek while rejecting explicitly disabled Qwen", () => {
-    const previous = process.env.MODEL_QWEN_ENABLED;
-    try {
-      process.env.MODEL_QWEN_ENABLED = "true";
-      expect(sendMessageSchema.parse({ message: "hello" }).model).toBe("deepseek-flash");
-      process.env.MODEL_QWEN_ENABLED = "false";
-      expect(sendMessageSchema.parse({ message: "hello" }).model).toBe("deepseek-flash");
-      expect(() => sendMessageSchema.parse({ message: "hello", model: "qwen3.8-flash" })).toThrow("Qwen 模型暂未开放");
-      expect(() => sendMessageSchema.parse({ message: "hello", model: "qwen3.8-max" })).toThrow("Qwen 模型暂未开放");
-    } finally {
-      if (previous === undefined) delete process.env.MODEL_QWEN_ENABLED;
-      else process.env.MODEL_QWEN_ENABLED = previous;
-    }
+  it("defaults to DeepSeek and only allows the three public models", () => {
+    expect(sendMessageSchema.parse({ message: "hello" }).model).toBe("deepseek-flash");
+    expect(sendMessageSchemaWithModelPolicy.parse({ message: "hello", model: "qwen3.8-flash" }).model).toBe("qwen3.8-flash");
+    expect(sendMessageSchemaWithModelPolicy.parse({ message: "hello", model: "qwen4-max" }).model).toBe("qwen4-max");
+    expect(() => sendMessageSchemaWithModelPolicy.parse({ message: "hello", model: "qwen3.8-max" })).toThrow();
+    expect(() => sendMessageSchemaWithModelPolicy.parse({ message: "hello", model: "kimi-k3.1-pro" })).toThrow();
   });
   it("defaults project chat requests to thinking mode", () => {
     expect(
@@ -117,31 +111,8 @@ describe("sendMessageSchema", () => {
     expect(sendMessageSchema.safeParse({ message: "分析图片资料", model }).success).toBe(false);
   });
 
-  it("rejects Qwen until its server-side rollout is enabled", () => {
-    const previous = process.env.MODEL_QWEN_ENABLED;
-    process.env.MODEL_QWEN_ENABLED = "false";
-    try {
-      expect(() => sendMessageSchema.parse({
-        message: "分析视频内容",
-        model: "qwen3.8-flash",
-      })).toThrow("Qwen 模型暂未开放");
-    } finally {
-      if (previous === undefined) delete process.env.MODEL_QWEN_ENABLED;
-      else process.env.MODEL_QWEN_ENABLED = previous;
-    }
-  });
-
-  it("accepts Qwen after the rollout is enabled", () => {
-    const previous = process.env.MODEL_QWEN_ENABLED;
-    process.env.MODEL_QWEN_ENABLED = "true";
-    try {
-      expect(sendMessageSchema.parse({
-        message: "分析图片内容",
-        model: "qwen3.8-flash",
-      })).toMatchObject({ model: "qwen3.8-flash" });
-    } finally {
-      if (previous === undefined) delete process.env.MODEL_QWEN_ENABLED;
-      else process.env.MODEL_QWEN_ENABLED = previous;
-    }
+  it("accepts every user-selectable Qwen model without a rollout flag", () => {
+    expect(sendMessageSchema.parse({ message: "分析图片内容", model: "qwen3.8-flash" })).toMatchObject({ model: "qwen3.8-flash" });
+    expect(sendMessageSchema.parse({ message: "深入分析课件", model: "qwen4-max" })).toMatchObject({ model: "qwen4-max" });
   });
 });

@@ -33,8 +33,8 @@ export async function POST(request: Request) {
 
   let apiKey: string;
   try {
-    const { getProviderApiKey } = await import("@/lib/data/provider-access");
-    apiKey = await getProviderApiKey(session.user.id, "deepseek");
+    const { getTextCompletionAccess } = await import("@/lib/models/text-access");
+    apiKey = (await getTextCompletionAccess(session.user.id)).apiKey;
   } catch {
     return NextResponse.json({ error: "API Key 未配置" }, { status: 503 });
   }

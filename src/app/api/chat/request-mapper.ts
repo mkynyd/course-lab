@@ -6,7 +6,7 @@ import {
 } from "@/lib/files/file-upload-policy";
 import { isPdfLike, repairPdfBuffer } from "@/lib/files/pdf-integrity";
 import type { ServerFileAttachment } from "@/lib/chat/router";
-import { sendMessageSchema, type SendMessageInput } from "@/lib/validators";
+import { sendMessageSchema, sendMessageSchemaWithModelPolicy, type SendMessageInput } from "@/lib/validators";
 import type { AgentRunInput } from "@/lib/agent/contracts";
 
 export interface ParsedChatRequest {
@@ -35,6 +35,8 @@ export function mapAgentRunInput(input: {
     },
     model: {
       requestedModel: body.model,
+      selectionMode: body.selectionMode,
+      executionProfile: body.executionProfile,
       thinkingEnabled: body.thinkingEnabled,
       reasoningEffort: body.reasoningEffort,
     },
@@ -58,7 +60,7 @@ async function parseMessageBody(value: unknown, resolveModel?: ResolveChatModel)
     const context = sendMessageSchema.omit({ model: true }).parse(value);
     value = { ...context, model: await resolveModel(context) };
   }
-  const parsed = sendMessageSchema.safeParse(value);
+  const parsed = sendMessageSchemaWithModelPolicy.safeParse(value);
   if (!parsed.success) {
     throw new Error(JSON.stringify(parsed.error.flatten().fieldErrors));
   }

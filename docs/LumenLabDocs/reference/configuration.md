@@ -17,8 +17,7 @@
 | `REGISTRATION_SYNC_SECRET` | 必需 | — | 注册码同步请求校验密钥，与管理端使用同一值 |
 | `REGISTRATION_SYNC_PRIVATE_KEY_BASE64` | 必需 | — | Base64 编码的 RSA 私钥 PEM，用于解密注册码同步快照 |
 | `DEEPSEEK_BASE_URL` | 必需 | `https://api.deepseek.com` | DeepSeek API 基础地址 |
-| `MODEL_QWEN_ENABLED` | 可选 | `false` | Qwen Flash/Max 开关；仅 `true` 时允许调用。关闭时学习识别/提取改用 DeepSeek，学习解析保留待人工核对，Research 已存 Qwen 路由回退 DeepSeek |
-| `BAILIAN_WORKSPACE_ID` | Qwen 启用时必需 | — | 百炼工作空间 ID，用于构造 Qwen DashScope 区域端点；不包含 API Key |
+| `BAILIAN_WORKSPACE_ID` | 必需 | — | 百炼业务空间 ID，用于构造聊天 Responses 与 Embedding 端点；不包含 API Key |
 | `QINIU_ACCESS_KEY` | 必需 | — | 七牛云 Access Key |
 | `QINIU_SECRET_KEY` | 必需 | — | 七牛云 Secret Key，仅服务端使用 |
 | `QINIU_BUCKET` | 必需 | `course-ai-lab` | 七牛云存储空间名 |
@@ -88,7 +87,7 @@
 - 当前学习入口为 `/learning`，学习接口为 `/api/study/*`，由独立 Study Worker 处理。旧 `LEARNING_LOOP_ROLLOUT` 已移除。
 - `STUDY_OFFICE_BINARY` 指向主机 LibreOffice 的 `soffice`，用于学习模块 Word/PPT/ODT/ODP 扫描预览；默认命令为 `soffice`。图片/PDF 使用随构建收录的 Sharp、PDF.js 和 canvas 依赖。
 - `DOCX_EXPORT_ENGINE` 默认走 Pandoc；显式 `legacy` 使用 JS 备用导出。Pandoc 不存在时自动回退 JS，其他转换错误直接报告。两条路径均嵌入 Noto Sans SC 中文字体。
-- `CHROMIUM_EXECUTABLE_PATH` 为 PDF 打印和图表渲染提供 Chromium 路径。学习模型和 Qwen 的回退关系见上表 `MODEL_QWEN_ENABLED`。
+- `CHROMIUM_EXECUTABLE_PATH` 为 PDF 打印和图表渲染提供 Chromium 路径。学习模型分工见 [任务路由](../architecture/task-router.md)。
 - `ALIYUN_SMS_SIGN_NAME`、`ALIYUN_SMS_TEMPLATE_CODE_REGISTER`、`ALIYUN_SMS_TEMPLATE_CODE_BIND_IDENTITY` 及 Alibaba Credential chain 用于短信验证码，`SES_TEMPLATE_BIND_IDENTITY` 用于邮箱绑定。短信要求可用的共享 Redis。
 
 ### Agent 与联网
@@ -98,7 +97,7 @@
 - `AGENT_RUNTIME_MODE=new` 启用确定性工具前奏、Skill 状态事件与统一 Tool loop。Provider continuation 由 Adapter 根据 Responses 原生 function call/output items 处理，不再需要独立 continuation 开关。
 - 旧变量 `AGENT_ORCHESTRATOR_ENABLED` 只用于迁移兼容；两者同时存在时 `AGENT_RUNTIME_MODE` 优先。新部署不要再配置旧变量。
 - `AGENT_PROVIDER_ADAPTER` 默认是 `responses`，`legacy` 为同一实现的兼容别名。`pi` / `pi-ai` 不支持当前活跃模型，命中时会抛出配置错误而不是静默降级。
-- `MODEL_QWEN_ENABLED=true` 且配置 `BAILIAN_WORKSPACE_ID` 后，已获得 Bailian 凭据的用户可选择 `qwen3.8-flash`。Qwen 走百炼 compatible-mode Responses，图片用 data URL，视频委托 DashScope 原生端点并使用上传到七牛后的短期受限链接；视频临时对象会在请求结束或取消后删除。它只提供文本、图片/视频理解，不提供图片或视频生成。
+- 配置 `BAILIAN_WORKSPACE_ID` 且当前账号有百炼凭据后，用户可选择 `deepseek-flash`、`qwen3.8-flash`、`qwen4-max` 三款公开模型。它们统一走百炼 compatible-mode Responses，图片用 data URL；视频只在目录声明视频能力的模型中委托 DashScope 原生端点，未知模型明确拒绝，不会回落到已退役的 `qwen3.7-plus`。
 - 新普通会话和项目默认使用 `deepseek-flash`。
 - DeepSeek 侧当前只有一个活跃模型 `deepseek-flash`（DeepSeek V4.1 Flash）：历史 `deepseek-v4-flash`、`deepseek-v4-flash-vision-exp`、`deepseek-v4-pro` 已由官方下线并路由到该模型，平台保留其 ID 只用于历史消息与历史账单展示。
 - `AGENT_DEBUG_EVENTS=1` 会把 router candidates、confidence、stop reason 等调试事件写入 SSE，生产环境默认关闭。

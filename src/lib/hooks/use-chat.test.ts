@@ -171,7 +171,7 @@ describe("useChat conversation URL sync", () => {
     ["minimax-m3.1", "deepseek-flash"],
     ["deepseek-v4-pro", "deepseek-flash"],
     ["qwen3.7-plus", "qwen3.8-flash"],
-  ])("restores %s and resets an ordinary new chat to DeepSeek", async (saved, expected) => {
+  ])("restores %s and resets an ordinary new chat to the default", async (saved, expected) => {
     stubChatFetch();
     const { result } = renderHook(() => useChat({ initialConversationId: "existing", model: saved }), { wrapper: createWrapper() });
     await waitFor(() => expect(result.current.modelBlockedReason).toBeUndefined());

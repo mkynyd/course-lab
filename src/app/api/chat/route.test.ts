@@ -58,6 +58,7 @@ vi.mock("@/lib/db", () => ({
     },
     user: { findUnique: mocks.userFindUnique, update: mocks.userUpdate },
     tokenUsage: { create: mocks.tokenUsageCreate },
+    modelUsageRecord: { create: vi.fn(async () => ({})) },
     toolExecution: {
       create: mocks.toolExecutionCreate,
       update: mocks.toolExecutionUpdate,
@@ -100,6 +101,24 @@ vi.mock("@/lib/deepseek", () => ({
 
 // Route tests exercise Runtime/Policy/persistence with controlled provider results.
 // Wire serialization and fetch/SSE are covered by responses-adapters.test.ts.
+vi.mock("@/lib/agent/adapters/volcengine-adapter", async (importOriginal) => {
+  const original = await importOriginal<typeof import("@/lib/agent/adapters/volcengine-adapter")>();
+  return { ...original, VolcengineAdapter: class extends original.VolcengineAdapter {
+    async stream(params: import("@/lib/agent/provider-adapter").AdapterStreamParams) {
+      return mocks.deepseekStream(params);
+    }
+  } };
+});
+
+vi.mock("@/lib/agent/adapters/bailian-qwen-adapter", async (importOriginal) => {
+  const original = await importOriginal<typeof import("@/lib/agent/adapters/bailian-qwen-adapter")>();
+  return { ...original, BailianQwenAdapter: class extends original.BailianQwenAdapter {
+    async stream(params: import("@/lib/agent/provider-adapter").AdapterStreamParams) {
+      return mocks.deepseekStream(params);
+    }
+  } };
+});
+
 vi.mock("@/lib/agent/adapters/deepseek-adapter", async (importOriginal) => {
   const original = await importOriginal<typeof import("@/lib/agent/adapters/deepseek-adapter")>();
   return { ...original, DeepSeekAdapter: class extends original.DeepSeekAdapter {
@@ -120,6 +139,7 @@ import { accumulateAndSave, POST } from "@/app/api/chat/route";
 
 describe("POST /api/chat", () => {
   beforeEach(() => {
+    vi.stubEnv("BAILIAN_WORKSPACE_ID", "workspace");
     vi.clearAllMocks();
     mocks.deepseekStream.mockReset();
     mocks.completeChat.mockReset();
@@ -975,7 +995,7 @@ describe("Streaming tool loop", () => {
       expect(systemText).not.toContain("<tool_calls>");
       expect(systemText).not.toContain("严格使用如下 XML 格式");
       expect(request.tools).toContainEqual(
-        expect.objectContaining({ name: "project_ufiles_dlist" })
+        expect.objectContaining({ name: "project_files.list" })
       );
     } finally {
       if (originalFlag === undefined) {

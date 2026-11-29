@@ -235,7 +235,7 @@ describe("SettingsPanel account usage", () => {
     expect(
       screen.getByRole("heading", { name: "模型分布" })
     ).toBeInTheDocument();
-    expect(screen.getAllByText("DeepSeek · 深度").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("DeepSeek V4 Pro").length).toBeGreaterThan(0);
     expect(
       screen.getByRole("heading", { name: "最近请求" })
     ).toBeInTheDocument();

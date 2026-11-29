@@ -1,5 +1,6 @@
 import type { ReasoningEffortLevel } from "@/lib/chat/model-catalog";
 import type { ProjectType } from "@/components/chat/quick-task-bar";
+import type { ExecutionProfile } from "@/lib/models/router";
 
 export interface ChatRequestInput {
   clientRunKey?: string;
@@ -7,6 +8,8 @@ export interface ChatRequestInput {
   message: string;
   hiddenPrompt?: string;
   model: string;
+  selectionMode: "auto" | "manual";
+  executionProfile: ExecutionProfile;
   thinkingEnabled: boolean;
   reasoningEffort: ReasoningEffortLevel;
   projectId?: string;
@@ -25,6 +28,8 @@ export function buildChatRequestBody(input: ChatRequestInput): ChatRequestInput 
     conversationId: input.conversationId,
     message: input.message,
     model: input.model,
+    selectionMode: input.selectionMode,
+    executionProfile: input.executionProfile,
     thinkingEnabled: input.thinkingEnabled,
     reasoningEffort: input.reasoningEffort,
   };

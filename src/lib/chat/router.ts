@@ -98,7 +98,7 @@ export function routeModel(
   attachments: Array<Pick<FileAttachment | ServerFileAttachment, "name" | "mimeType">>,
   options: { requestedModel?: string } = {}
 ): {
-  provider: "deepseek" | "bailian";
+  provider: "volcengine" | "deepseek" | "bailian";
   shouldLock: boolean;
 } {
   if (options.requestedModel) {

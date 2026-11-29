@@ -4,6 +4,7 @@ import { useId, useState } from "react";
 import { Check, ChevronDown, Gauge, Layers, Paperclip } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { DEFAULT_CHAT_MODELS, MODEL_CATALOG_ENTRIES, providerForChatModel, type ModelCatalogEntry, type ReasoningEffortLevel } from "@/lib/chat/model-catalog";
+import type { ExecutionProfile } from "@/lib/models/router";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -19,6 +20,10 @@ import { ReasoningControls } from "@/components/chat/reasoning-controls";
 interface ModelSelectorProps {
   model: string;
   onChange: (model: string) => void;
+  selectionMode?: "auto" | "manual";
+  onSelectionModeChange?: (mode: "auto" | "manual") => void;
+  executionProfile?: ExecutionProfile;
+  onExecutionProfileChange?: (profile: ExecutionProfile) => void;
   reasoningEffort?: ReasoningEffortLevel;
   onReasoningEffortChange?: (effort: ReasoningEffortLevel) => void;
   disabled?: boolean;
@@ -91,9 +96,41 @@ function ModelDetail({ entry }: { entry: ModelCatalogEntry }) {
   );
 }
 
+function ModeDetail({ profile }: { profile: ExecutionProfile }) {
+  const copy: Record<ExecutionProfile, { title: string; description: string; budget: string }> = {
+    fast: { title: "快速", description: "优先响应速度与经济性，按需规划、必要检索与验证。", budget: "经济" },
+    balanced: { title: "均衡", description: "在质量、速度与成本之间动态平衡，自主调度子任务与检索。", budget: "性价比" },
+    deep: { title: "深度", description: "优先任务质量与完整性，充分规划、检索与交叉验证。", budget: "质量优先" },
+  };
+  const current = copy[profile];
+  return (
+    <div className="flex flex-col gap-3 px-2 pb-2 pt-1">
+      <div className="shrink-0">
+        <p className="text-sm font-medium text-[var(--color-text-primary)]">自动 · {current.title}</p>
+        <p className="text-xs text-[var(--color-text-tertiary)]">LumenLab Execution Profile</p>
+      </div>
+      <p className="text-sm leading-relaxed text-[var(--color-text-secondary)]">{current.description}</p>
+      <dl className="flex shrink-0 flex-col gap-1.5 text-sm">
+        <div className="flex h-5 items-center justify-between gap-3">
+          <dt className="text-[var(--color-text-tertiary)]">预算倾向</dt>
+          <dd className="text-[var(--color-text-primary)]">{current.budget}</dd>
+        </div>
+        <div className="flex h-5 items-center justify-between gap-3">
+          <dt className="text-[var(--color-text-tertiary)]">模型</dt>
+          <dd className="text-[var(--color-text-primary)]">按任务动态路由</dd>
+        </div>
+      </dl>
+    </div>
+  );
+}
+
 export function ModelSelector({
   model,
   onChange,
+  selectionMode = "manual",
+  onSelectionModeChange,
+  executionProfile = "balanced",
+  onExecutionProfileChange,
   reasoningEffort = "max",
   onReasoningEffortChange,
   disabled = false,
@@ -106,14 +143,20 @@ export function ModelSelector({
 }: ModelSelectorProps) {
   const models = MODELS.filter((item) => availableModels.includes(item.value));
   const current = models.find((item) => item.value === model) ?? MODELS.find((item) => item.value === model);
-  const triggerLabel = current?.label ?? model;
+  const auto = selectionMode === "auto";
+  const profileLabel = { fast: "快速", balanced: "均衡", deep: "深度" }[executionProfile];
+  const triggerLabel = auto ? `自动 · ${profileLabel}` : current?.label ?? model;
   // 移动端单行坞空间有限：DeepSeek 只显示版本名，避免模型名挤掉输入区。
   const mobileTriggerLabel =
     providerForChatModel(current?.value ?? model) === "deepseek" &&
     triggerLabel.startsWith("DeepSeek ")
       ? triggerLabel.slice("DeepSeek ".length)
       : triggerLabel;
-  const hasReasoningModelPicker = Boolean(onReasoningEffortChange && providerForChatModel(model) === "deepseek");
+  // 思考滑杆与模型列表统一由 ReasoningControls 承载：只要声明了推理能力，
+  // 就不再额外渲染一遍 ToggleGroup，避免同一模型出现两份单选。
+  const hasReasoningModelPicker = Boolean(
+    onReasoningEffortChange && (auto || catalogEntry(model)?.capabilities.includes("reasoning"))
+  );
   const [desktopOpen, setDesktopOpen] = useState(false);
   const [mobileOpenState, setMobileOpenState] = useState(false);
   const mobileOpen = mobileDialogOpen ?? mobileOpenState;
@@ -123,7 +166,7 @@ export function ModelSelector({
   }
   const [detailsOpen, setDetailsOpen] = useState(false);
   const detailsId = useId();
-  const detailEntry = catalogEntry(current?.value ?? "");
+  const detailEntry = auto ? undefined : catalogEntry(current?.value ?? "");
 
   const triggerClassName = cn(
     "h-9 shrink-0 rounded-full bg-transparent px-2 text-[13px] font-normal text-[var(--color-text-secondary)] transition-[background-color,color,transform] hover:bg-[var(--color-interaction-hover)] hover:text-[var(--color-text-primary)] active:scale-[0.97] focus-visible:bg-[var(--color-interaction-active)] focus-visible:text-[var(--color-text-primary)]",
@@ -154,11 +197,25 @@ export function ModelSelector({
           aria-label="模型与思考深度"
           className="chat-composer-popover w-[19rem] max-h-[var(--radix-popover-content-available-height)] max-w-[calc(100vw-1.5rem)] overflow-y-auto rounded-[16px] border border-[var(--color-border-light)] p-2.5"
         >
+          {!auto && onSelectionModeChange && (
+            <button
+              type="button"
+              onClick={() => onSelectionModeChange("auto")}
+              className="mb-1 flex h-10 w-full items-center justify-between rounded-[10px] px-2.5 text-[13px] text-[var(--color-text-secondary)] hover:bg-[var(--color-interaction-hover)]"
+            >
+              自动
+              <span className="text-xs text-[var(--color-text-tertiary)]">按任务路由</span>
+            </button>
+          )}
           {!hasReasoningModelPicker && (
               <ToggleGroup
                 type="single"
                 value={current?.value ?? ""}
-                onValueChange={(value) => { if (value) onChange(value); }}
+                onValueChange={(value) => {
+                  if (!value) return;
+                  onSelectionModeChange?.("manual");
+                  onChange(value);
+                }}
                 aria-label="模型"
                 orientation="vertical"
                 spacing={1}
@@ -181,14 +238,17 @@ export function ModelSelector({
               <ReasoningControls
                 model={model}
                 models={models}
-                onModelChange={onChange}
+                onModelChange={(next) => { onSelectionModeChange?.("manual"); onChange(next); }}
                 value={reasoningEffort}
                 onChange={onReasoningEffortChange}
                 disabled={disabled}
+                autoMode={auto}
+                profile={executionProfile}
+                onProfileChange={onExecutionProfileChange}
               />
             </div>
           )}
-          {detailEntry && (
+          {(auto || detailEntry) && (
             <div className="mt-1">
               <button
                 type="button"
@@ -197,7 +257,7 @@ export function ModelSelector({
                 onClick={() => setDetailsOpen((open) => !open)}
                 className="flex h-9 w-full items-center justify-between rounded-[var(--radius-md)] px-2 text-xs text-[var(--color-text-secondary)] hover:bg-[var(--color-interaction-hover)] focus-visible:bg-[var(--color-interaction-active)] focus-visible:outline-none"
               >
-                模型详情
+                {auto ? "模式详情" : "模型详情"}
                 <ChevronDown className={cn("size-4 transition-transform motion-reduce:transition-none", detailsOpen && "rotate-180")} aria-hidden />
               </button>
               <div
@@ -208,7 +268,7 @@ export function ModelSelector({
                 className="chat-model-details"
               >
                 <div className="min-h-0 overflow-hidden" data-testid="model-detail-card">
-                  <ModelDetail entry={detailEntry} />
+                  {auto ? <ModeDetail profile={executionProfile} /> : detailEntry ? <ModelDetail entry={detailEntry} /> : null}
                 </div>
               </div>
             </div>
@@ -239,6 +299,20 @@ export function ModelSelector({
         <DialogHeader className="px-4 pb-1 pr-10 pt-2">
           <DialogTitle className="text-[15px] font-semibold">模型与思考</DialogTitle>
         </DialogHeader>
+        {onSelectionModeChange && (
+          <button
+            type="button"
+            onClick={() => onSelectionModeChange("auto")}
+            className={cn(
+              "mx-3 flex min-h-11 w-[calc(100%-1.5rem)] items-center justify-between gap-3 rounded-[var(--radius-md)] px-3 text-left hover:bg-[var(--color-interaction-hover)]",
+              auto ? "bg-[var(--color-interaction-active)] text-[var(--color-text-primary)]" : "text-[var(--color-text-secondary)]"
+            )}
+            aria-pressed={auto}
+          >
+            <span className="text-sm">自动 · {profileLabel}</span>
+            {auto && <Check className="size-4 shrink-0" strokeWidth={2} />}
+          </button>
+        )}
         {!hasReasoningModelPicker && (
         <div className="grid gap-1 px-3">
           {models.map((item) => {
@@ -252,7 +326,7 @@ export function ModelSelector({
                   active ? "bg-[var(--color-interaction-active)] text-[var(--color-text-primary)]" : "text-[var(--color-text-secondary)]"
                 )}
                 aria-pressed={active}
-                onClick={() => onChange(item.value)}
+                onClick={() => { onSelectionModeChange?.("manual"); onChange(item.value); }}
               >
                 <span className="truncate text-sm">{item.label}</span>
                 {active && <Check className="size-4 shrink-0" strokeWidth={2} />}
@@ -266,10 +340,13 @@ export function ModelSelector({
             <ReasoningControls
               model={model}
               models={models}
-              onModelChange={onChange}
+              onModelChange={(next) => { onSelectionModeChange?.("manual"); onChange(next); }}
               value={reasoningEffort}
               onChange={onReasoningEffortChange}
               disabled={disabled}
+              autoMode={auto}
+              profile={executionProfile}
+              onProfileChange={onExecutionProfileChange}
             />
           </div>
         )}

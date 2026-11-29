@@ -3,6 +3,7 @@ import {
   attachmentsToContentParts,
   buildDeepSeekResponsesBody,
   buildQwenResponsesBody,
+  buildVolcengineResponsesBody,
   messagesToInputItems,
   toResponsesFunctionTool,
   toResponsesToolName,
@@ -306,19 +307,35 @@ describe("buildQwenResponsesBody", () => {
       { role: "assistant", content: [{ type: "tool_use", id: "c1", name: "test", input: {} }] },
     ] }))).toThrow(/缺少对应结果/);
   });
-  it("maps reasoning effort with medium as the default and never sends previous_response_id", () => {
+  it("maps reasoning effort through the catalog instead of downgrading every model", () => {
     const off = buildQwenResponsesBody(baseInput({ thinkingEnabled: false }));
     expect(off.reasoning).toEqual({ effort: "none" });
 
     const def = buildQwenResponsesBody(
       baseInput({ thinkingEnabled: true, reasoningEffort: "high" })
     );
-    expect(def.reasoning).toEqual({ effort: "medium" });
+    expect(def.reasoning).toEqual({ effort: "high" });
 
     const max = buildQwenResponsesBody(
+      baseInput({ model: "qwen3.8-flash", thinkingEnabled: true, reasoningEffort: "max" })
+    );
+    expect(max.reasoning).toEqual({ effort: "xhigh" });
+
+    // 未知模型保持原值，不猜测供应商档位。
+    const unknown = buildQwenResponsesBody(
       baseInput({ thinkingEnabled: true, reasoningEffort: "max" })
     );
-    expect(max.reasoning).toEqual({ effort: "high" });
+    expect(unknown.reasoning).toEqual({ effort: "max" });
+
+    const deepseek = buildQwenResponsesBody(
+      baseInput({ model: "deepseek-v4.1-flash-1017", thinkingEnabled: true, reasoningEffort: "max" })
+    );
+    expect(deepseek.reasoning).toEqual({ effort: "max" });
+
+    const kimi = buildQwenResponsesBody(
+      baseInput({ model: "kimi-k3.1-pro", thinkingEnabled: true, reasoningEffort: "max" })
+    );
+    expect(kimi.reasoning).toEqual({ effort: "max" });
 
     expect(def).not.toHaveProperty("previous_response_id");
     expect(def.store).toBe(false);
@@ -326,5 +343,25 @@ describe("buildQwenResponsesBody", () => {
 
   it("rejects Qwen video before sending an undocumented wire item", () => {
     expect(() => buildQwenResponsesBody(baseInput({ attachments: [attachment("clip.mp4", "video/mp4")] }))).toThrow(/视频理解请选择 Qwen/);
+  });
+});
+
+describe("buildVolcengineResponsesBody", () => {
+  it("is stateless, maps reasoning, and never leaks provider state", () => {
+    const body = buildVolcengineResponsesBody({
+      ...baseInput({ thinkingEnabled: true, reasoningEffort: "max" }),
+      serviceTier: "flex",
+    });
+    expect(body.store).toBe(false);
+    expect(body.reasoning).toEqual({ effort: "max" });
+    expect(body.service_tier).toBe("flex");
+    expect(body).not.toHaveProperty("previous_response_id");
+    expect(body).not.toHaveProperty("conversation");
+  });
+
+  it("sends reasoning none when thinking is off and omits default service tier", () => {
+    const body = buildVolcengineResponsesBody({ ...baseInput({ thinkingEnabled: false }), serviceTier: "default" });
+    expect(body.reasoning).toEqual({ effort: "none" });
+    expect(body).not.toHaveProperty("service_tier");
   });
 });

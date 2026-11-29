@@ -27,7 +27,7 @@ function events(values: unknown[]) {
 }
 
 describe("research model stage contracts", () => {
-  beforeEach(() => { vi.clearAllMocks(); vi.stubEnv("MODEL_QWEN_ENABLED", "true"); });
+  beforeEach(() => { vi.clearAllMocks(); });
 
   it("parses only the persisted final message and excludes generic project media", async () => {
     vi.mocked(runAgentRuntime).mockResolvedValue({
@@ -75,7 +75,7 @@ describe("research model stage contracts", () => {
     expect(result).toMatchObject({
       value: null,
       attempted: true,
-      model: "deepseek-flash",
+      model: "kimi-k3.1-pro",
     });
     expect(prisma.message.findUnique).not.toHaveBeenCalled();
   });
@@ -89,7 +89,7 @@ describe("research model stage contracts", () => {
         conversationId: "conversation-1",
         messageId: "message-1",
         provider: "bailian",
-        model: "qwen3.8-max",
+        model: "qwen4-max",
         usage: null,
         sources: [],
       }),
@@ -98,14 +98,14 @@ describe("research model stage contracts", () => {
       content: '{"status":"resolved"}',
     } as never);
 
-    const result = await runResearchModelStage<{ status: string }>({ ...stageInput, modelOverride: "qwen3.8-max" });
+    const result = await runResearchModelStage<{ status: string }>({ ...stageInput, modelOverride: "qwen4-max" });
 
     expect(runAgentRuntime).toHaveBeenCalledWith(
       expect.objectContaining({
-        model: expect.objectContaining({ requestedModel: "qwen3.8-max", reasoningEffort: "high" }),
+        model: expect.objectContaining({ requestedModel: "qwen4-max", reasoningEffort: "high" }),
       })
     );
-    expect(result.model).toBe("qwen3.8-max");
+    expect(result.model).toBe("qwen4-max");
   });
 
   it("extracts bounded JSON from a fenced model response", () => {

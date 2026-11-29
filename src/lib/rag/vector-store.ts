@@ -9,8 +9,8 @@ import { prisma } from "@/lib/db";
 import { Prisma } from "@/generated/prisma/client";
 import crypto from "crypto";
 import { createTextMessage } from "@/lib/deepseek";
-import { DEEPSEEK_CHAT_MODEL } from "@/lib/chat/model-catalog";
-import { getProviderApiKey } from "@/lib/data/provider-access";
+import { modelForTask } from "@/lib/models/task-routing";
+import { getTextCompletionAccess } from "@/lib/models/text-access";
 import {
   matchProjectIndex,
   refreshProjectIndex,
@@ -590,7 +590,7 @@ export async function selectFilesWithDeepSeek(params: {
 
   let apiKey: string;
   try {
-    apiKey = await getProviderApiKey(params.userId, "deepseek");
+    apiKey = (await getTextCompletionAccess(params.userId)).apiKey;
   } catch {
     const result = await fallback();
     await setFileSelectCache(params.projectId, params.query, result);
@@ -621,7 +621,7 @@ export async function selectFilesWithDeepSeek(params: {
 
   try {
     const output = await createTextMessage(apiKey, {
-      model: DEEPSEEK_CHAT_MODEL,
+      model: modelForTask("background"),
       maxTokens: 1200,
       temperature: 0,
       system:

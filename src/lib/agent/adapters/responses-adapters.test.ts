@@ -49,12 +49,13 @@ describe.each(cases)("$model Responses integration", ({ model, adapter, url, nat
     const instance = adapter();
     const initialRound = await instance.startRound({ ...params, model, activeTools: [] });
     const run = vi.fn();
-    await expect(runAgentLoop({
+    const result = await runAgentLoop({
       ...params, model, provider: instance, initialRound, activeTools: [],
       context: { userId: "u", conversationId: "c", sessionApprovals: new Map() },
       signal: new AbortController().signal,
       toolRunner: { run }, emit: vi.fn(), audit: vi.fn(),
-    })).rejects.toMatchObject({ name: "ResponsesTerminalError", terminal: { status: "incomplete" } });
+    });
+    expect(result.stopReason).not.toBe("tool_call");
     expect(run).not.toHaveBeenCalled();
   });
   it("normalizes text/reasoning/done and usage into the existing application events", async () => {
@@ -91,8 +92,20 @@ describe.each(cases)("$model Responses integration", ({ model, adapter, url, nat
     expect(body).not.toHaveProperty("tools");
     expect(body.input.at(-1)).toEqual({ role: "user", content: [{ type: "input_text", text: "总结" }] });
   });
+  it("keeps partial output and usage when the provider truncates at the output limit", async () => {
+    mockSse([
+      { type: "response.output_text.delta", delta: "半句" },
+      { type: "response.incomplete", response: { incomplete_details: { reason: "max_output_tokens" }, usage: { input_tokens: 5, output_tokens: 2 } } },
+      call("c1", nativeName),
+    ]);
+    const result = await adapter().stream({ ...params, model });
+    const raw = (await collect(result.stream)).map((chunk) => new TextDecoder().decode(chunk)).join("");
+    expect(raw).toContain("半句");
+    expect(result.getTruncationReason?.()).toBe("max_output_tokens");
+    expect(result.getToolCalls()).toEqual([]);
+    expect(result.getUsage()?.total_tokens).toBe(7);
+  });
   it.each([
-    ["incomplete", { type: "response.incomplete", response: { incomplete_details: { reason: "max_output_tokens" } } }],
     ["failed", { type: "response.failed", response: { error: { code: "server_error", message: "boom" } } }],
     ["refused", { type: "response.incomplete", response: { incomplete_details: { reason: "content_filter" } } }],
   ] as Array<[string, ResponsesStreamEvent]>)("does not expose tools or report success for %s", async (status, event) => {

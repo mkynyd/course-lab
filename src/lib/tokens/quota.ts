@@ -1,5 +1,7 @@
 import { prisma } from "@/lib/db";
 import { calculateCredits } from "./credits";
+import { buildModelUsageLedgerRecord, type UsageSource } from "@/lib/models/usage-ledger";
+import type { ServiceTier } from "@/lib/chat/model-catalog";
 
 const CYCLE_DAYS = 30;
 
@@ -40,8 +42,21 @@ export type RecordTokenUsageInput = {
   inputCacheMissTokens: number;
   outputTokens: number;
   totalTokens: number;
-  /** 请求开始时间；DeepSeek 峰谷计费档按它冻结，缺省按低谷计价 */
+  /** 请求开始时间；DeepSeek/方舟峰谷计费档按它冻结，缺省按低谷计价 */
   requestStartedAt?: Date;
+  projectId?: string;
+  agentExecutionId?: string;
+  taskRunId?: string;
+  taskNodeId?: string;
+  callRole?: "main" | "sub_agent" | "vision" | "verifier" | "auxiliary" | "embedding" | "rerank";
+  providerModelId?: string;
+  serviceTier?: ServiceTier;
+  reasoningTokens?: number;
+  latencyMs?: number;
+  usageSource?: UsageSource;
+  providerRequestId?: string;
+  /** Frozen ModelBinding for this continuous Agent Loop. */
+  modelBinding?: unknown;
 };
 
 /**
@@ -69,6 +84,13 @@ export async function recordTokenUsage(input: RecordTokenUsageInput) {
   const cycleStartedAt = resetCycle ? new Date() : user.cycleStartedAt;
   const creditsUsed = resetCycle ? 0 : user.creditsUsed;
 
+  const ledger = buildModelUsageLedgerRecord({
+    ...input,
+    uncachedInputTokens: input.inputCacheMissTokens,
+    cachedInputTokens: input.inputCacheHitTokens,
+    at: requestStartedAt ?? new Date(),
+  });
+
   const [usage] = await prisma.$transaction([
     prisma.tokenUsage.create({
       data: {
@@ -83,6 +105,7 @@ export async function recordTokenUsage(input: RecordTokenUsageInput) {
         creditsUsed: creditsUsed + credits,
       },
     }),
+    prisma.modelUsageRecord.create({ data: ledger }),
   ]);
 
   return usage;

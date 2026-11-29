@@ -33,7 +33,19 @@ export interface HeadingBlock extends BaseBlock {
   preserveMarkdown?: boolean;
 }
 export interface TableBlock extends BaseBlock { type: "table"; markdown: string; caption?: string; }
-export interface FormulaBlock extends BaseBlock { type: "formula"; content: string; }
+export interface FormulaBlock extends BaseBlock {
+  type: "formula";
+  content: string;
+  /** MathML markup when the source provides it (OMML / FODP formula). */
+  mathml?: string;
+  /** Present only when a real LaTeX conversion exists; never guessed. */
+  latex?: string;
+  /** How the formula was obtained, for object-level confidence. */
+  source?: "omml" | "mathml" | "ole_embedded" | "vision";
+  progId?: string;
+  /** Set when the object could not be decoded and was preserved as a marker. */
+  unparsedReason?: string;
+}
 export interface ImageBlock extends BaseBlock {
   type: "image";
   assetId: string;

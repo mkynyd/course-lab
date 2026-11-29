@@ -3,8 +3,8 @@ import { z } from "zod";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { createTextMessage } from "@/lib/deepseek";
-import { DEEPSEEK_CHAT_MODEL } from "@/lib/chat/model-catalog";
-import { getProviderApiKey } from "@/lib/data/provider-access";
+import { modelForTask } from "@/lib/models/task-routing";
+import { getTextCompletionAccess } from "@/lib/models/text-access";
 
 const generateQuickActionSchema = z.object({
   description: z.string().min(2).max(2000),
@@ -62,9 +62,9 @@ export async function POST(
     prompt: parsed.data.description.trim(),
   };
   try {
-    const apiKey = await getProviderApiKey(session.user.id, "deepseek");
+    const apiKey = (await getTextCompletionAccess(session.user.id)).apiKey;
     const output = await createTextMessage(apiKey, {
-      model: DEEPSEEK_CHAT_MODEL,
+      model: modelForTask("background"),
       temperature: 0.2,
       maxTokens: 1000,
       system:

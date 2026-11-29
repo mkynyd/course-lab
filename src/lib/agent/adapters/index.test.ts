@@ -9,9 +9,9 @@ import { BailianQwenAdapter } from "./bailian-qwen-adapter";
 afterEach(() => vi.unstubAllEnvs());
 
 describe("createProviderAdapter", () => {
-  it("blocks Qwen at the adapter factory when its flag is disabled", () => {
-    vi.stubEnv("MODEL_QWEN_ENABLED", "false");
-    expect(() => createProviderAdapter("bailian", "test")).toThrow("Qwen 模型暂未开放");
+  it("refuses to build a Bailian adapter without a workspace", () => {
+    vi.stubEnv("BAILIAN_WORKSPACE_ID", "");
+    expect(() => createProviderAdapter("bailian", "test")).toThrow("百炼工作空间");
   });
   it.each(["deepseek", "bailian"] as const)("can pause %s without falling back to an unverified protocol", (provider) => {
     vi.stubEnv(`AGENT_RESPONSES_${provider.toUpperCase()}_ENABLED`, "false");
@@ -36,8 +36,6 @@ describe("createProviderAdapter", () => {
 
   it("always selects the Responses adapter for Qwen", () => {
     const previous = process.env.BAILIAN_WORKSPACE_ID;
-    const previousFlag = process.env.MODEL_QWEN_ENABLED;
-    process.env.MODEL_QWEN_ENABLED = "true";
     process.env.BAILIAN_WORKSPACE_ID = "workspace-for-test";
     try {
       expect(createProviderAdapter("bailian", "ba-test", "legacy")).toBeInstanceOf(
@@ -46,8 +44,6 @@ describe("createProviderAdapter", () => {
     } finally {
       if (previous === undefined) delete process.env.BAILIAN_WORKSPACE_ID;
       else process.env.BAILIAN_WORKSPACE_ID = previous;
-      if (previousFlag === undefined) delete process.env.MODEL_QWEN_ENABLED;
-      else process.env.MODEL_QWEN_ENABLED = previousFlag;
     }
   });
 });

@@ -41,6 +41,10 @@ interface ChatInputProps {
   blockedReason?: string;
   model?: string;
   onModelChange?: (model: string) => void;
+  selectionMode?: "auto" | "manual";
+  onSelectionModeChange?: (mode: "auto" | "manual") => void;
+  executionProfile?: import("@/lib/models/router").ExecutionProfile;
+  onExecutionProfileChange?: (profile: import("@/lib/models/router").ExecutionProfile) => void;
   reasoningEffort?: ReasoningEffortLevel;
   onReasoningEffortChange?: (effort: ReasoningEffortLevel) => void;
   availableModels?: readonly string[];
@@ -139,6 +143,10 @@ export function ChatInput({
   blockedReason,
   model,
   onModelChange,
+  selectionMode,
+  onSelectionModeChange,
+  executionProfile,
+  onExecutionProfileChange,
   reasoningEffort,
   onReasoningEffortChange,
   availableModels,
@@ -595,6 +603,10 @@ export function ChatInput({
               <ModelSelector
                 model={model}
                 onChange={onModelChange}
+                selectionMode={selectionMode}
+                onSelectionModeChange={onSelectionModeChange}
+                executionProfile={executionProfile}
+                onExecutionProfileChange={onExecutionProfileChange}
                 reasoningEffort={reasoningEffort}
                 onReasoningEffortChange={onReasoningEffortChange}
                 availableModels={availableModels}

@@ -1,7 +1,8 @@
 import { createHash, randomUUID } from "node:crypto";
 import { Prisma, type PaperFormattingTask } from "@/generated/prisma/client";
 import { prisma } from "@/lib/db";
-import { availableChatModels, DEFAULT_CHAT_MODEL, MODEL_BILLING_VERSION, providerForChatModel } from "@/lib/chat/model-catalog";
+import { MODEL_BILLING_VERSION, providerForChatModel } from "@/lib/chat/model-catalog";
+import { modelForTask } from "@/lib/models/task-routing";
 import { getProviderApiKey } from "@/lib/data/provider-access";
 import { parseAgentCheckpoint } from "@/lib/agent/executions/agent-execution-store";
 import { uploadObjectBuffer, readStoredObject, type StorageProvider } from "@/lib/storage/object-storage";
@@ -10,14 +11,16 @@ import { formattingSourceHash } from "./formatting-import";
 import { assertFormattingTemplate, formattingTemplateAvailability } from "./formatting-template";
 import { ACTIVE_FORMATTING_STAGES, FormattingError, formattingSubmissionSchema, formattingSourceType, MAX_FORMATTING_SOURCE_BYTES, FORMATTING_STAGE_LABELS, type FormattingStage } from "./formatting-contracts";
 
+const FORMATTING_MODEL = modelForTask("artifact_generation");
+
 export const json = (value: unknown): Prisma.InputJsonValue => JSON.parse(JSON.stringify(value));
 
 export function formattingCheckpoint(taskId: string) {
-  return parseAgentCheckpoint({ version: 2, round: 0, items: [], model: { provider: providerForChatModel(DEFAULT_CHAT_MODEL)!, name: DEFAULT_CHAT_MODEL }, skill: { id: null, version: null }, rag: { sourceIds: [], selectedFileIds: [] }, allowedToolIds: [], request: { message: "后台论文排版", model: DEFAULT_CHAT_MODEL, thinkingEnabled: false, reasoningEffort: "high", webSearchActive: false, skillOff: true, isQuickTask: false, materialScope: "none", executionKind: "paper-formatting", formattingTaskId: taskId } });
+  return parseAgentCheckpoint({ version: 2, round: 0, items: [], model: { provider: providerForChatModel(FORMATTING_MODEL)!, name: FORMATTING_MODEL }, skill: { id: null, version: null }, rag: { sourceIds: [], selectedFileIds: [] }, allowedToolIds: [], request: { message: "后台论文排版", model: FORMATTING_MODEL, thinkingEnabled: false, reasoningEffort: "high", webSearchActive: false, skillOff: true, isQuickTask: false, materialScope: "none", executionKind: "paper-formatting", formattingTaskId: taskId } });
 }
 
 async function createFormattingExecution(tx: Prisma.TransactionClient, input: { userId: string; taskId: string; attempt: number; title: string }) {
-  const conversation = await tx.conversation.create({ data: { userId: input.userId, title: input.title, kind: "paper-system", model: DEFAULT_CHAT_MODEL, thinkingEnabled: false } });
+  const conversation = await tx.conversation.create({ data: { userId: input.userId, title: input.title, kind: "paper-system", model: FORMATTING_MODEL, thinkingEnabled: false } });
   const userMessage = await tx.message.create({ data: { conversationId: conversation.id, role: "user", content: "后台论文排版" } });
   const assistantMessage = await tx.message.create({ data: { conversationId: conversation.id, role: "assistant", content: "" } });
   return tx.agentExecution.create({ data: { userId: input.userId, conversationId: conversation.id, userMessageId: userMessage.id, assistantMessageId: assistantMessage.id, clientRunKey: `paper:${input.taskId}:${input.attempt}`, requestHash: input.taskId, checkpoint: json(formattingCheckpoint(input.taskId)) } });
@@ -35,8 +38,8 @@ export async function submitFormattingTask(input: { userId: string; filename: st
     return existing;
   }
   if (process.env.PAPER_FORMATTING_ENABLED !== "true" || process.env.AGENT_DURABLE_EXECUTION_ENABLED !== "true") throw new FormattingError("FORMATTING_DISABLED", "后台排版暂未开放。", 503);
-  if (!availableChatModels().includes(DEFAULT_CHAT_MODEL)) throw new FormattingError("MODEL_UNAVAILABLE", "排版模型暂不可用，请稍后重试。", 503);
-  await getProviderApiKey(input.userId, providerForChatModel(DEFAULT_CHAT_MODEL)!);
+  if (!FORMATTING_MODEL) throw new FormattingError("MODEL_UNAVAILABLE", "排版模型暂不可用，请稍后重试。", 503);
+  await getProviderApiKey(input.userId, providerForChatModel(FORMATTING_MODEL)!);
   const variant = await prisma.templateVariant.findUnique({ where: { id: submission.templateVariantId } });
   if (!variant) throw new FormattingError("TEMPLATE_NOT_FOUND", "模板不存在。", 404);
   const manifest = assertFormattingTemplate(variant, submission.metadata);
@@ -50,7 +53,7 @@ export async function submitFormattingTask(input: { userId: string; filename: st
       if (JSON.stringify(currentManifest) !== JSON.stringify(manifest)) throw new FormattingError("TEMPLATE_CHANGED", "模板版本刚刚更新，请刷新后提交。", 409);
       const taskId = randomUUID();
       const execution = await createFormattingExecution(tx, { userId: input.userId, taskId, attempt: 1, title: submission.metadata.title });
-      return tx.paperFormattingTask.create({ data: { id: taskId, userId: input.userId, requestKey: submission.requestKey, requestHash, originalName: input.filename.slice(0, 255), sourceType, sourceHash, sourceProvider: original.provider, sourceObjectKey: original.key, templateVariantId: variant.id, templateSnapshot: json(manifest), actualModel: DEFAULT_CHAT_MODEL, billingVersion: MODEL_BILLING_VERSION, metadata: json(submission.metadata), executionId: execution.id } });
+      return tx.paperFormattingTask.create({ data: { id: taskId, userId: input.userId, requestKey: submission.requestKey, requestHash, originalName: input.filename.slice(0, 255), sourceType, sourceHash, sourceProvider: original.provider, sourceObjectKey: original.key, templateVariantId: variant.id, templateSnapshot: json(manifest), actualModel: FORMATTING_MODEL, billingVersion: MODEL_BILLING_VERSION, metadata: json(submission.metadata), executionId: execution.id } });
     });
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {

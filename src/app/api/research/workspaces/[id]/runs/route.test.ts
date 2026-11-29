@@ -48,14 +48,14 @@ describe("POST /api/research/workspaces/[id]/runs", () => {
   });
 
   it("accepts an active catalog commander model and passes it to the service", async () => {
-    const response = await post({ question: "研究问题", commanderModel: "qwen3.8-max" });
+    const response = await post({ question: "研究问题", commanderModel: "qwen4-max" });
 
     expect(response.status).toBe(201);
     expect(mocks.createResearchRun).toHaveBeenCalledWith({
       userId: "user-1",
       workspaceId: "workspace-1",
       question: "研究问题",
-      commanderModel: "qwen3.8-max",
+      commanderModel: "qwen4-max",
     });
   });
 

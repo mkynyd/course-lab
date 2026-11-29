@@ -3,16 +3,16 @@ import { routeModel } from "@/lib/chat/router";
 
 describe("routeModel", () => {
   it("no longer force-locks a provider for vision-requiring attachments", () => {
-    // 任务 05：图片能力通用，无显式选择时不写锁，默认 DeepSeek。
+    // 任务 05：图片能力通用，无显式选择时不写锁，默认百炼 Qwen。
     expect(routeModel(null, [{ name: "photo.png", mimeType: "image/png" }])).toEqual({
-      provider: "deepseek",
+      provider: "bailian",
       shouldLock: false,
     });
   });
 
-  it("routes a retired model preference to DeepSeek without forcing a lock", () => {
+  it("routes a retired model preference to the default without forcing a lock", () => {
     expect(routeModel(null, [], { requestedModel: "minimax-m3.1" })).toEqual({
-      provider: "deepseek",
+      provider: "bailian",
       shouldLock: false,
     });
   });
@@ -31,7 +31,7 @@ describe("routeModel", () => {
         { requestedModel: "deepseek-flash" }
       )
     ).toEqual({
-      provider: "deepseek",
+      provider: "bailian",
       shouldLock: false,
     });
   });

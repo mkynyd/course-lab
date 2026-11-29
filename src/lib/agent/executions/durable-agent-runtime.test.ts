@@ -1,4 +1,6 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+afterEach(() => vi.unstubAllEnvs());
 
 const mediaMocks = vi.hoisted(() => ({
   loadExecutionAttachmentRefs: vi.fn().mockResolvedValue([]),
@@ -519,7 +521,7 @@ describe("durable Agent runtime bridge", () => {
 
     expect(initial).toMatchObject({
       version: 2,
-      model: { provider: "deepseek", name: "deepseek-flash" },
+      model: { provider: "bailian", name: "deepseek-flash" },
       rag: { selectedFileIds: ["file-1"] },
       request: { message: "Start" },
       items: [
@@ -713,7 +715,7 @@ describe("durable Agent runtime bridge", () => {
     expect(upgraded).toMatchObject({
       version: 2,
       model: {
-        provider: "deepseek",
+        provider: "bailian",
         name: "deepseek-flash",
       },
       request: { model: "deepseek-flash" },
@@ -735,13 +737,13 @@ describe("durable Agent runtime bridge", () => {
       model: { provider: "minimax", name },
     });
 
-    expect(upgraded.model).toEqual({ provider: "deepseek", name: "deepseek-flash" });
+    expect(upgraded.model).toEqual({ provider: "bailian", name: "deepseek-flash" });
     expect(upgraded.items).toHaveLength(previous.messages.length);
   });
 
   it("maps new active models to providers through the catalog", () => {
     const cases = [
-      ["deepseek-flash", "deepseek"],
+      ["qwen3.8-flash", "bailian"],
       ["qwen3.8-flash", "bailian"],
     ] as const;
     for (const [requestedModel, provider] of cases) {
@@ -809,7 +811,8 @@ describe("durable Agent runtime bridge", () => {
     expect(JSON.stringify(captured.value?.durable?.continuationMessages)).toContain(
       "artifact-1"
     );
-    expect(JSON.stringify(captured.value?.durable?.continuationMessages)).not.toContain(
+    // 新检查点（百炼）保留原生 tool_use/tool_result 对，供 Responses 续接。
+    expect(JSON.stringify(captured.value?.durable?.continuationMessages)).toContain(
       "tool_use"
     );
     expect(captured.value?.durable?.completedToolCalls).toEqual([

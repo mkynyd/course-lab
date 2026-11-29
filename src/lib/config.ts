@@ -22,3 +22,16 @@
 export const USER_API_KEYS_ENABLED =
   process.env.USER_API_KEYS_ENABLED === "1" ||
   process.env.USER_API_KEYS_ENABLED === "true";
+
+/**
+ * Read provider keys straight from `.env` before any database lookup.
+ *
+ * Single-tenant self-hosting should keep this on and put
+ * `VOLCENGINE_API_KEY` / `BAILIAN_API_KEY` / `DEEPSEEK_API_KEY` /
+ * `MINERU_API_KEY` in `.env`, which skips the regadmin CredentialProfile
+ * sync entirely. Multi-tenant deployments set `PROVIDER_KEYS_FROM_ENV=0`
+ * so per-user credentials stay authoritative.
+ */
+export const PROVIDER_KEYS_FROM_ENV =
+  process.env.PROVIDER_KEYS_FROM_ENV !== "0" &&
+  process.env.PROVIDER_KEYS_FROM_ENV !== "false";

@@ -51,10 +51,10 @@ npx tsx --env-file=.env scripts/seed-dev-access.ts
 
 | 能力 | 需要的 provider |
 |---|---|
-| DeepSeek 文字聊天 | `deepseek` |
+| 全部聊天模型（DeepSeek / Qwen3.8 Flash / Qwen4 Max） | `bailian` + `BAILIAN_WORKSPACE_ID` |
 | PDF、Office/WPS/iWork 与 `/tools` PDF 转 Markdown | `mineru` |
 | 向量检索 | `bailian`，缺失时降级为关键词检索 |
-| Qwen3.8-Flash 聊天 | `bailian` + `MODEL_QWEN_ENABLED=true` + `BAILIAN_WORKSPACE_ID` |
+| Deep Research（Kimi K3.1 Pro，内部） | 同上，无独立 Key；仅研究工作流可调用 |
 
 ### 3. 启动
 

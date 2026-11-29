@@ -6,7 +6,9 @@ describe("buildChatRequestBody", () => {
     const body = buildChatRequestBody({
       clientRunKey: "019fb0b8-0c05-7893-8911-7101206d2644",
       message: "继续任务",
-      model: "deepseek-v4-pro",
+      model: "deepseek-flash",
+      selectionMode: "manual",
+      executionProfile: "balanced",
       thinkingEnabled: true,
       reasoningEffort: "high",
     });
@@ -19,7 +21,9 @@ describe("buildChatRequestBody", () => {
     const body = buildChatRequestBody({
       message: "快捷任务：总结要点",
       hiddenPrompt: "请总结项目资料要点",
-      model: "deepseek-v4-pro",
+      model: "deepseek-flash",
+      selectionMode: "manual",
+      executionProfile: "balanced",
       thinkingEnabled: true,
       reasoningEffort: "max",
       projectId: "proj-123",
@@ -31,7 +35,9 @@ describe("buildChatRequestBody", () => {
   it("非快捷任务不包含 isQuickTask", () => {
     const body = buildChatRequestBody({
       message: "你好",
-      model: "deepseek-v4-pro",
+      model: "deepseek-flash",
+      selectionMode: "manual",
+      executionProfile: "balanced",
       thinkingEnabled: true,
       reasoningEffort: "max",
     });

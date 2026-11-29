@@ -33,6 +33,8 @@ export interface AdapterStreamResult {
   getRawContent: () => string;
   /** Unsanitized raw reasoning text for adapter-owned fallback parsing. */
   getRawReasoning: () => string;
+  /** Set when the provider stopped early and partial output is intentionally kept. */
+  getTruncationReason?: () => string | null;
 }
 
 export interface AdapterStreamParams {

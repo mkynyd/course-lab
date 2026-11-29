@@ -135,7 +135,7 @@
 
 - 描述：返回当前部署和当前账号实际可用的聊天模型。Qwen 只有在灰度开关、百炼工作空间和用户凭据都可用时才会出现。
 - 认证：需登录。
-- 响应：`{ models: ['qwen3.8-flash'?, 'qwen3.8-max'?, 'deepseek-flash'], defaultModel, unavailableReasons }`；`models` 只包含活跃模型，历史模型 ID 只出现在历史消息与账单中。
+- 响应：`{ models: ['deepseek-flash', 'qwen3.8-flash', 'qwen4-max'], defaultModel, unavailableReasons }`；只返回三款用户可选模型，`kimi-k3.1-pro` 与预留的 `qwen3.8-omni-flash` 永不出现；历史模型 ID 只出现在历史消息与账单中。
 
 ### `POST /api/chat`
 

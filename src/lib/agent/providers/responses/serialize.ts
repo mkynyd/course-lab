@@ -18,7 +18,7 @@
  * - EOF without a terminal event throws `ResponsesStreamInterruptedError`;
  *   a truncated stream is never reported as success.
  */
-import type { ReasoningEffortLevel } from "@/lib/chat/model-catalog";
+import { providerReasoningEffort, type ReasoningEffortLevel } from "@/lib/chat/model-catalog";
 import type { AdapterUsage } from "@/lib/agent/provider-adapter";
 import { sanitizeModelText } from "@/lib/agent/tool-call-parser";
 import { isTextAttachment, type ServerFileAttachment } from "@/lib/chat/router";
@@ -785,6 +785,32 @@ export function buildDeepSeekResponsesBody(
   return body;
 }
 
+
+/**
+ * Volcengine Ark Responses is OpenAI-compatible for text, tools, structured
+ * output and multimodal parts. We keep it stateless (`store: false`) so task
+ * continuity always comes from LumenLab checkpoints, never provider-private
+ * response state. Ark reasoning accepts none/low/high/max; the economy and
+ * standard deployments share model weights.
+ */
+export function buildVolcengineResponsesBody(
+  input: BuildResponsesBodyInput & { serviceTier?: "default" | "auto" | "flex" }
+): ResponsesRequestBody {
+  const body = baseBody(input);
+  body.store = false;
+  body.reasoning = {
+    effort: input.thinkingEnabled ? input.reasoningEffort : "none",
+  };
+  if (input.temperature !== undefined) body.temperature = input.temperature;
+  if (input.topP !== undefined) body.top_p = input.topP;
+  if (input.toolChoice) body.tool_choice = input.toolChoice;
+  if (input.serviceTier && input.serviceTier !== "default") {
+    body.service_tier = input.serviceTier;
+  }
+  encodeFunctionNames(body);
+  return body;
+}
+
 /**
  * Qwen Bailian compatible-mode. `previous_response_id` is never sent: the
  * first migration replays local items explicitly instead of depending on
@@ -798,7 +824,7 @@ export function buildQwenResponsesBody(
   body.store = false;
   body.reasoning = {
     effort: input.thinkingEnabled
-      ? mapNonNoneEffort(input.reasoningEffort)
+      ? (providerReasoningEffort(input.model, input.reasoningEffort) as ResponsesReasoningEffort)
       : "none",
   };
   if (input.temperature !== undefined) body.temperature = input.temperature;
@@ -852,6 +878,3 @@ export function buildQwenResponsesBody(
  * The existing Qwen presets retain the provider's
  * documented default (`medium`); explicit `max` maps to `high`.
  */
-function mapNonNoneEffort(effort: ReasoningEffortLevel): ResponsesReasoningEffort {
-  return effort === "max" ? "high" : "medium";
-}

@@ -1,4 +1,4 @@
-import type { AgentCompletion, AgentUsage } from "../contracts";
+import type { AgentCompletion, AgentUsage, ProviderName } from "../contracts";
 import type { ProviderStreamEvent } from "../providers/provider-event-stream";
 import type { AgentEvent } from "../types";
 import { calculateCredits, UnknownModelCreditError } from "@/lib/tokens";
@@ -7,7 +7,7 @@ export interface AgentRunMetrics {
   runId: string;
   status: AgentCompletion["status"] | "failed";
   success: boolean;
-  provider: "deepseek" | "minimax" | "bailian";
+  provider: ProviderName;
   model: string;
   totalDurationMs: number;
   firstTokenMs: number | null;
@@ -34,7 +34,7 @@ export interface AgentRunMetrics {
 export class AgentRunMetricsCollector {
   private readonly startedAt: number;
   private model: string;
-  private provider: "deepseek" | "minimax" | "bailian";
+  private provider: ProviderName;
   private firstTokenAt: number | null = null;
   private readonly monotonicStart = performance.now();
   private firstIntelligentUIPreviewMs: number | null = null;
@@ -56,7 +56,7 @@ export class AgentRunMetricsCollector {
     private readonly identity: {
       runId: string;
       model: string;
-      provider: "deepseek" | "minimax" | "bailian";
+      provider: ProviderName;
       startedAt?: number;
     }
   ) {
@@ -65,7 +65,7 @@ export class AgentRunMetricsCollector {
     this.provider = identity.provider;
   }
 
-  setRoute(input: { model: string; provider: "deepseek" | "minimax" | "bailian" }) {
+  setRoute(input: { model: string; provider: ProviderName }) {
     this.model = input.model;
     this.provider = input.provider;
   }

@@ -11,16 +11,15 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { DEFAULT_CHAT_MODEL } from "@/lib/chat/model-catalog";
 import type { FileAttachment } from "@/lib/chat/router";
-import { useAvailableChatModels } from "@/lib/hooks/use-available-models";
 import { listResearchDomainProfiles } from "@/lib/research/domain-profile";
 
 export type ResearchBudgetProfile = "quick" | "deep" | "comprehensive";
 
 export interface ResearchComposerOptions {
   budgetProfile: ResearchBudgetProfile;
-  commanderModel: string;
+  /** 研究模型由后端固定为 Deep Research 专属配置，不接受用户选择。 */
+  commanderModel?: string;
   domainProfileKey?: string;
 }
 
@@ -35,7 +34,6 @@ interface ResearchComposerProps {
   disabled?: boolean;
   initialBudgetProfile?: ResearchBudgetProfile;
   initialDomainProfileKey?: string;
-  initialModel?: string;
   contextHint?: string;
 }
 
@@ -46,7 +44,7 @@ const BUDGET_OPTIONS: Array<{ value: ResearchBudgetProfile; label: string }> = [
 ];
 
 /**
- * 聊天式研究输入：领域 / 强度选择 + ChatInput（附件 + 指挥模型选择）。
+ * 聊天式研究输入：领域 / 强度选择 + ChatInput（附件）；研究模型由后端固定为 Deep Research 专属配置。
  * 文本与附件草稿由 ChatInput 托管；onSend 返回 false 时保留草稿。
  */
 export function ResearchComposer({
@@ -56,13 +54,10 @@ export function ResearchComposer({
   disabled = false,
   initialBudgetProfile = "deep",
   initialDomainProfileKey = "general",
-  initialModel = DEFAULT_CHAT_MODEL,
   contextHint,
 }: ResearchComposerProps) {
   const [budgetProfile, setBudgetProfile] = useState<ResearchBudgetProfile>(initialBudgetProfile);
   const [domainProfileKey, setDomainProfileKey] = useState(initialDomainProfileKey);
-  const [commanderModel, setCommanderModel] = useState(initialModel);
-  const { availableModels } = useAvailableChatModels();
   const containerRef = useRef<HTMLDivElement | null>(null);
   const domainProfiles = listResearchDomainProfiles();
 
@@ -114,14 +109,10 @@ export function ResearchComposer({
         onSend={(message, attachments) =>
           onSend(message, attachments, {
             budgetProfile,
-            commanderModel,
             ...(showDomainSelect ? { domainProfileKey } : {}),
           })
         }
         disabled={disabled}
-        model={commanderModel}
-        onModelChange={setCommanderModel}
-        availableModels={availableModels ?? undefined}
         contextHint={contextHint}
         placeholder="输入研究问题"
       />

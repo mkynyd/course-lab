@@ -79,7 +79,7 @@ describe("BailianQwenNativeAdapter（视频兼容路径）", () => {
       endpoint: "https://workspace.example.cn-beijing.maas.aliyuncs.com/api/v1/services/aigc/multimodal-generation/generation",
       apiKey: "ba-test",
       body: {
-        model: "qwen3.7-plus",
+        model: "qwen3.8-flash",
         parameters: {
           enable_thinking: true,
           preserve_thinking: true,

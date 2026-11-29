@@ -2,6 +2,8 @@ import crypto from "crypto";
 import path from "path";
 import type { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/db";
+import { failDocumentParseRun, persistDocumentStructure, startDocumentParseRun } from "@/lib/files/document-structure";
+import { dispatchJob } from "@/lib/jobs/dispatcher";
 import { getProviderApiKey } from "@/lib/data/provider-access";
 import { createDocumentChunks } from "@/lib/rag/vector-store";
 import {
@@ -20,10 +22,7 @@ import type { ParsedImageAsset } from "@/lib/parse/mineru-result";
 import { DocumentPipeline } from "@/lib/document-pipeline/pipeline";
 import type { PipelineResult } from "@/lib/document-pipeline/pipeline";
 import type { ParseInput } from "@/lib/document-pipeline/types";
-import {
-  runFileParseJob,
-  enqueueFileParseJobs,
-} from "@/lib/document-pipeline/job-runner";
+import { runFileParseJob } from "@/lib/document-pipeline/job-runner";
 import type { JobContext, ParseStage } from "@/lib/document-pipeline/job-runner";
 import { computeContentFingerprint } from "@/lib/files/content-fingerprint";
 
@@ -42,9 +41,15 @@ export async function runParseStages(
     return current;
   };
 
-  await updateStage(file, "uploading", {
+  const parseRunId = crypto.randomUUID();
+  await updateStage(file.id, "uploading", {
     parseStartedAt: new Date().toISOString(),
-    parseRunId: crypto.randomUUID(),
+    parseRunId,
+  });
+  await startDocumentParseRun({
+    id: parseRunId,
+    fileAssetId: file.id,
+    userId: ctx.userId,
   });
 
   try {
@@ -80,7 +85,7 @@ export async function runParseStages(
       parsingStageLabel: PARSING_STAGES.complete,
     };
 
-    await updateStage(file, "writing", completedMetadata);
+    await updateStage(file.id, "writing", completedMetadata);
 
     const currentFingerprint = computeContentFingerprint(content);
     await prisma.fileAsset.update({
@@ -90,8 +95,16 @@ export async function runParseStages(
         contentFingerprint: currentFingerprint,
         status: result.status,
         enhancementStatus: file.enhancedContent ? "stale" : "none",
-        processingMetadata: mergeMetadata(file.processingMetadata, completedMetadata),
+        processingMetadata: mergeMetadata(freshMetadata(await readProcessingMetadata(file.id)), completedMetadata),
       },
+    });
+    await persistDocumentStructure({
+      parseRunId,
+      fileAssetId: file.id,
+      userId: ctx.userId,
+      blocks: result.blocks,
+      metadata: result.metadata,
+      status: result.status === "parsed" ? "completed" : "partial",
     });
     // Stage: chunk_index
     attempt("chunk_index");
@@ -121,7 +134,7 @@ export async function runParseStages(
       await prisma.fileAsset.update({
         where: { id: file.id },
         data: {
-          processingMetadata: mergeMetadata(file.processingMetadata, {
+          processingMetadata: mergeMetadata(freshMetadata(await readProcessingMetadata(file.id)), {
             ...result.metadata,
             chunkWarning: "解析内容已保存，但检索分块创建失败",
           }),
@@ -153,7 +166,7 @@ export async function runParseStages(
       await prisma.fileAsset.update({
         where: { id: file.id },
         data: {
-          processingMetadata: mergeMetadata(file.processingMetadata, {
+          processingMetadata: mergeMetadata(freshMetadata(await readProcessingMetadata(file.id)), {
             embeddingStatus,
           }),
         },
@@ -172,13 +185,14 @@ export async function runParseStages(
       where: { id: file.id },
       data: {
         status: "failed",
-        processingMetadata: mergeMetadata(file.processingMetadata, {
+        processingMetadata: mergeMetadata(freshMetadata(await readProcessingMetadata(file.id)), {
           parsingStage: "failed",
           parseError: message,
           failedAt: new Date().toISOString(),
         }),
       },
     });
+    await failDocumentParseRun({ id: parseRunId, errorMessage: message });
     throw error;
   }
 }
@@ -201,16 +215,33 @@ function mergeMetadata(current: unknown, next: Record<string, unknown>): Prisma.
   } as Prisma.InputJsonObject;
 }
 
+async function readProcessingMetadata(fileAssetId: string): Promise<unknown> {
+  const current = await prisma.fileAsset.findUnique({
+    where: { id: fileAssetId },
+    select: { processingMetadata: true },
+  });
+  return current?.processingMetadata ?? null;
+}
+
+function freshMetadata(value: unknown): Record<string, unknown> {
+  return value && typeof value === "object" && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : {};
+}
+
 async function updateStage(
-  file: { id: string; processingMetadata: unknown },
+  fileAssetId: string,
   stage: keyof typeof PARSING_STAGES,
   extra: Record<string, unknown> = {}
 ) {
+  // Always merge against the latest row. Using the stale upload snapshot here
+  // is what previously dropped parseReport and later stage metadata.
+  const latest = freshMetadata(await readProcessingMetadata(fileAssetId));
   await prisma.fileAsset.update({
-    where: { id: file.id },
+    where: { id: fileAssetId },
     data: {
       status: stage === "complete" ? "parsed" : "parsing",
-      processingMetadata: mergeMetadata(file.processingMetadata, {
+      processingMetadata: mergeMetadata(latest, {
         parsingStage: stage,
         parsingStageLabel: PARSING_STAGES[stage],
         ...extra,
@@ -389,7 +420,7 @@ async function runDocumentPipelineForFile(
     },
   };
 
-  await updateStage(file, "model", { parser: "document-pipeline" });
+  await updateStage(file.id, "model", { parser: "document-pipeline" });
 
   const pipeline = new DocumentPipeline();
   return pipeline.run(input, (stage, progress) => {
@@ -400,7 +431,7 @@ async function runDocumentPipelineForFile(
           ? "complete"
           : stage;
     if (normalizedStage in PARSING_STAGES) {
-      void updateStage(file, normalizedStage as keyof typeof PARSING_STAGES, {
+      void updateStage(file.id, normalizedStage as keyof typeof PARSING_STAGES, {
         ...(progress ? { current: progress.current, total: progress.total } : {}),
       });
     }
@@ -538,5 +569,5 @@ export function startFileParseBatch(input: {
   userId: string;
   fileIds: string[];
 }) {
-  void enqueueFileParseJobs(input.fileIds, input.userId);
+  void dispatchJob({ kind: "document.parse", fileIds: input.fileIds, userId: input.userId });
 }

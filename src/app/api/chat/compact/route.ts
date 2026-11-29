@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/db";
-import { getProviderApiKey } from "@/lib/data/provider-access";
+import { getTextCompletionAccess } from "@/lib/models/text-access";
 import { ProviderAccessError } from "@/lib/provider-access";
 import {
   compressHistory,
@@ -56,7 +56,7 @@ export async function POST(request: NextRequest) {
 
   let apiKey: string;
   try {
-    apiKey = await getProviderApiKey(userId, "deepseek");
+    apiKey = (await getTextCompletionAccess(userId)).apiKey;
   } catch (error) {
     return NextResponse.json(
       {

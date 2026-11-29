@@ -30,6 +30,9 @@ vi.mock("@/lib/db", () => ({
     tokenUsage: {
       create: (...args: unknown[]) => mockTokenUsageCreate(...args),
     },
+    modelUsageRecord: {
+      create: vi.fn(async () => ({ id: "ledger-1" })),
+    },
     $transaction: vi.fn(async (ops: unknown[]) => {
       return Promise.all(ops as Array<Promise<unknown>>);
     }),

@@ -10,7 +10,7 @@ import { resolveStoredChatModel } from "./chat-model-preference";
 beforeEach(() => vi.resetAllMocks());
 
 describe("request model inheritance", () => {
-  it("defaults a new ordinary chat to DeepSeek without querying or rewriting history", async () => {
+  it("defaults a new ordinary chat to the configured default without querying or rewriting history", async () => {
     await expect(resolveStoredChatModel("owner", {})).resolves.toBe("deepseek-flash");
     expect(mocks.conversation).not.toHaveBeenCalled();
     expect(mocks.project).not.toHaveBeenCalled();
@@ -23,6 +23,8 @@ describe("request model inheritance", () => {
     ["deepseek-v4-flash", "deepseek-flash"],
     ["deepseek-v4-pro", "deepseek-flash"],
     ["deepseek-flash", "deepseek-flash"],
+    ["qwen3.8-max", "qwen4-max"],
+    ["seed-evolving", "deepseek-flash"],
     ["qwen3.7-plus", "qwen3.8-flash"],
     ["unknown", "unknown"],
   ])("preserves or upgrades saved conversation %s", async (saved, expected) => {

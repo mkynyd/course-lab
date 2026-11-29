@@ -10,7 +10,7 @@ export interface ResearchLaunchInput {
   question: string;
   attachments: FileAttachment[];
   budgetProfile: ResearchBudgetProfile;
-  commanderModel: string;
+  commanderModel?: string;
   domainProfileKey?: string;
 }
 

@@ -1,7 +1,5 @@
 import {
   buildDeepSeekResponsesBody,
-  fromResponsesToolName,
-  toResponsesToolName,
 } from "@/lib/agent/providers/responses/serialize";
 import { prepareResponsesMessages, responsesModel, responsesOutputBudget, streamResponsesAdapter } from "@/lib/agent/providers/responses/adapter-stream";
 
@@ -21,14 +19,7 @@ import type { DeepSeekContentBlock, DeepSeekMessage } from "@/lib/deepseek";
 import { sanitizeModelText } from "@/lib/agent/tool-call-parser";
 import type { ToolMetadata } from "@/lib/agent/types";
 import "@/lib/tools/registry";
-
-const NATIVE_TOOL_NAMES: Record<string, string> = {
-  "web.search": "web_search",
-};
-
-const INTERNAL_TOOL_NAMES = Object.fromEntries(
-  Object.entries(NATIVE_TOOL_NAMES).map(([toolId, nativeName]) => [nativeName, toolId])
-) as Record<string, string>;
+import { fromNativeToolName, toNativeToolName } from "./responses-tool-names";
 
 export class DeepSeekAdapter implements ProviderAdapter {
   readonly provider = "deepseek";
@@ -61,12 +52,12 @@ export class DeepSeekAdapter implements ProviderAdapter {
       ...params,
       messages,
       tools: params.activeTools.map((tool) => ({
-        name: this.toNativeToolName(tool.toolId),
+        name: toNativeToolName(tool.toolId),
         description: tool.description,
         input_schema: tool.inputSchema,
       })),
     });
-    return createProviderRound(result, (name) => this.fromNativeToolName(name), messages);
+    return createProviderRound(result, fromNativeToolName, messages);
   }
 
   async continueRound(params: ProviderContinuationInput): Promise<ProviderRound> {
@@ -83,14 +74,6 @@ export class DeepSeekAdapter implements ProviderAdapter {
     });
   }
 
-  private toNativeToolName(toolId: string) {
-    return NATIVE_TOOL_NAMES[toolId] ?? toResponsesToolName(toolId);
-  }
-
-  private fromNativeToolName(name: string) {
-    return INTERNAL_TOOL_NAMES[name] ?? fromResponsesToolName(name);
-  }
-
   private buildContinuationMessages(
     params: ProviderContinuationInput
   ): DeepSeekMessage[] {
@@ -104,7 +87,7 @@ export class DeepSeekAdapter implements ProviderAdapter {
       assistantContent.push({
         type: "tool_use",
         id: call.id,
-        name: this.toNativeToolName(call.name),
+        name: toNativeToolName(call.name),
         input: call.input,
       });
     }

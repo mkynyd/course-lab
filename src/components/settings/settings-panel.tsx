@@ -1,5 +1,7 @@
 "use client";
 
+import { chatModelLabel } from "@/lib/chat/model-catalog";
+
 import Link from "next/link";
 import { IdentitySettings } from "./identity-settings";
 import { FeedbackWidget } from "@/components/feedback/feedback-widget";
@@ -509,15 +511,7 @@ type AccountUsageResponse = {
 };
 
 function usageModelLabel(model: string) {
-  if (model === "deepseek-flash") return "DeepSeek · 快速";
-  if (model === "deepseek-v4-flash-vision-exp") return "DeepSeek · 快速";
-  if (model === "deepseek-v4-flash") return "DeepSeek · 快速";
-  if (model === "deepseek-v4-pro") return "DeepSeek · 深度";
-  if (model === "minimax-m3" || model === "minimax-m3.1") return "MiniMax";
-  if (model === "qwen3.8-flash") return "Qwen · 快速";
-  if (model === "qwen3.8-max") return "Qwen · 旗舰";
-  if (model === "qwen3.7-plus") return "Qwen";
-  return model;
+  return chatModelLabel(model);
 }
 
 function formatUsageDate(iso: string) {

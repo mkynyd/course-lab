@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { UISurface } from "@/lib/chat/intelligent-ui/catalog";
 import { useChat } from "@/lib/hooks/use-chat";
 import { useWebSearch } from "@/lib/hooks/use-web-search";
@@ -9,6 +9,7 @@ import { ChatInput } from "@/components/chat/chat-input";
 import { VirtualMessageList } from "@/components/chat/virtual-message-list";
 import { onNewChat } from "@/lib/chat/new-chat-event";
 import { TokenUsageBar } from "@/components/chat/token-usage-bar";
+import { ModelUsageDisclosure } from "@/components/chat/model-usage-disclosure";
 import { ContextBudgetWarning } from "@/components/chat/context-budget-warning";
 import { AlertCircle } from "lucide-react";
 import type { AgentSource } from "@/lib/agent/sources";
@@ -52,10 +53,15 @@ export function ChatArea({
     error,
     usage,
     model,
+    selectionMode,
+    executionProfile,
+    activeExecution,
     availableModels,
     modelBlockedReason,
     reasoningEffort,
     setModel,
+    setSelectionMode,
+    setExecutionProfile,
     setReasoningEffort,
     sendMessage,
     abort,
@@ -72,6 +78,13 @@ export function ChatArea({
       ...(m.backgroundExecutionId ? { isStreaming: true, streamingSource: "background" as const } : {}),
     })),
   });
+  // Manual model switches remember the last reasoning choice per model.
+  const reasoningByModel = useRef<Record<string, "low" | "high" | "max">>({});
+  const handleModelChange = useCallback((next: string) => {
+    reasoningByModel.current[model] = reasoningEffort;
+    setModel(next);
+    setReasoningEffort(reasoningByModel.current[next] ?? "high");
+  }, [model, reasoningEffort, setModel, setReasoningEffort]);
   const [inputValue, setInputValue] = useState("");
   const onIntelligentDraft = useCallback((text: string) => {
     setInputValue((current) => current.trim() ? `${current}\n${text}` : text);
@@ -145,7 +158,11 @@ export function ChatArea({
       attachments={attachments}
       onAttachmentsChange={setAttachments}
       model={model}
-      onModelChange={setModel}
+      onModelChange={handleModelChange}
+      selectionMode={selectionMode}
+      onSelectionModeChange={setSelectionMode}
+      executionProfile={executionProfile}
+      onExecutionProfileChange={setExecutionProfile}
       availableModels={availableModels}
       reasoningEffort={reasoningEffort}
       onReasoningEffortChange={setReasoningEffort}
@@ -202,6 +219,17 @@ export function ChatArea({
           onIntelligentDraft={onIntelligentDraft}
           onSkillFollowUp={handleSkillFollowUp}
         />
+      )}
+
+      {activeExecution && agentSession.modelAdapter && !isStreaming && (
+        <div className="px-4 pb-1">
+          <ModelUsageDisclosure
+            mode={activeExecution.selectionMode}
+            profile={activeExecution.executionProfile}
+            actualProvider={agentSession.modelAdapter.provider}
+            actualModel={agentSession.modelAdapter.model}
+          />
+        </div>
       )}
 
       {/* Token 用量条（移动端底部显示） */}

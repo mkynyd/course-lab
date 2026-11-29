@@ -1,5 +1,5 @@
 import { completeChat, type DeepSeekMessage } from "@/lib/deepseek";
-import { DEEPSEEK_CHAT_MODEL } from "@/lib/chat/model-catalog";
+import { modelForTask } from "@/lib/models/task-routing";
 
 export type ChatMessage = Pick<DeepSeekMessage, "role" | "content">;
 
@@ -79,7 +79,7 @@ export async function compressHistory(
     : DEFAULT_SUMMARY_PROMPT;
 
   const result = await completeChat(options.apiKey, {
-    model: DEEPSEEK_CHAT_MODEL,
+    model: modelForTask("background"),
     messages: [
       { role: "system", content: system } as DeepSeekMessage,
       { role: "user", content: formatted } as DeepSeekMessage,

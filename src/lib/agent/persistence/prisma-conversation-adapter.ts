@@ -187,6 +187,7 @@ export class PrismaConversationAdapter implements ConversationPersistence {
   createAssistantMessage(input: {
     conversationId: string;
     sources: import("../sources").AgentSource[];
+    metadata?: Record<string, unknown>;
   }) {
     return prisma.message.create({
       data: {
@@ -194,6 +195,7 @@ export class PrismaConversationAdapter implements ConversationPersistence {
         role: "assistant",
         content: "",
         sources: input.sources as unknown as Prisma.InputJsonValue,
+        ...(input.metadata ? { metadata: input.metadata as Prisma.InputJsonValue } : {}),
       },
       select: { id: true },
     });

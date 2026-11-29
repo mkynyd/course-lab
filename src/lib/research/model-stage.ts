@@ -48,7 +48,7 @@ export async function runResearchModelStage<T>(input: ResearchModelStageInput): 
       // unselected project images merely because their names match the stage prompt.
       conversation: { id: input.conversationId },
       prompt: { message: input.prompt, attachments: input.attachments ?? [] },
-      model: { requestedModel: selection.model, thinkingEnabled: false, reasoningEffort: selection.reasoningEffort },
+      model: { requestedModel: selection.model, thinkingEnabled: false, reasoningEffort: selection.reasoningEffort, usageScope: "deep_research" },
       capabilities: { webSearchActive: false, skillOff: true, selectedFileIds: [], isQuickTask: false, mode: "general" },
       // 阶段 prompt 自包含：禁止把执行会话的完整历史（历次阶段 prompt + JSON
       // 输出）重放进每次调用。生产实测历史重发占阶段调用 token 的 80%+。

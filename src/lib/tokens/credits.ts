@@ -70,12 +70,37 @@ export const CREDIT_WEIGHTS: Record<string, CreditWeights> = {
     miss: 0.8,
     out: 2.7,
   },
-  // Qwen3.8-Max：旗舰档按 Qwen 系旗舰档位计价（元/百万 tokens：
-  // 命中 0.3 / 未命中 3 / 输出 12），缓存命中按输入价 10%。
+  // Qwen3.8-Max：2026-11-29 官方北京价（元/百万 tokens：
+  // 命中 1.5 / 未命中 12 / 输出 36）。
   "qwen3.8-max": {
-    hit: 0.3,
-    miss: 3,
-    out: 12,
+    hit: 1.5,
+    miss: 12,
+    out: 36,
+  },
+  // Qwen4-Max：2026-11-29 官方北京价（命中 0.5 / 未命中 10 / 输出 30）。
+  "qwen4-max": {
+    hit: 0.5,
+    miss: 10,
+    out: 30,
+  },
+  // Kimi K3.1 Pro：2026-11-29 百炼北京价（元/百万 tokens：命中 1.3 /
+  // 未命中 13 / 输出 68）。仅 Deep Research 内部调用，费用计入研究预算。
+  "kimi-k3.1-pro": {
+    hit: 1.3,
+    miss: 13,
+    out: 68,
+  },
+  // Seed-Evolving：6 / 1.2 / 30。
+  "seed-evolving": {
+    hit: 1.2,
+    miss: 6,
+    out: 30,
+  },
+  // Seed 2.1 Lite：0.8 / 0.16 / 2.7。
+  "seed-2.1-lite": {
+    hit: 0.16,
+    miss: 0.8,
+    out: 2.7,
   },
 };
 

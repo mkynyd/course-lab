@@ -53,7 +53,7 @@ export async function processStudyJob() {
       }
       const base = Math.floor(completed / payload.items.length * 100);
       await progress(`第${completed + 1}/${payload.items.length}题：识别题干、公式与关联插图`, base);
-      const ocr = item.prompt.trim() ? { markdown: item.prompt, complete: true, missing: [] } : await studyModelJson({ userId: candidate.userId, provider: "bailian", images, signal: controller.signal, schema: ocrSchema,
+      const ocr = item.prompt.trim() ? { markdown: item.prompt, complete: true, missing: [] } : await studyModelJson({ userId: candidate.userId, provider: "bailian", task: "ocr", images, signal: controller.signal, schema: ocrSchema,
         prompt: "依次读取题干、续题、插图和共享材料。逐字转为markdown，公式使用$内联公式$或$$块公式$$。保留全部选项、长文、表格、数字、图中标签和关系，不概括或省略，不补写被遮挡内容。用图注关联插图。只返回markdown、complete、missing；无法完整读取则complete=false，并列出缺失。" });
       await progress("检查题目完整性", Math.min(99, base + 1));
       if (!ocr.complete || ocr.missing.length) {

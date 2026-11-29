@@ -1,6 +1,6 @@
 import type { AgentSource } from "./sources";
 import type { AgentEvent as OperationalAgentEvent } from "./types";
-import type { AgentUsage } from "./contracts";
+import type { AgentUsage, ProviderName } from "./contracts";
 import type { UIGroup } from "@/lib/chat/intelligent-ui/catalog";
 
 /**
@@ -10,7 +10,7 @@ import type { UIGroup } from "@/lib/chat/intelligent-ui/catalog";
  */
 export type AgentRuntimeEvent =
   | OperationalAgentEvent
-  | { type: "model_started"; provider: "deepseek" | "minimax" | "bailian"; model: string }
+  | { type: "model_started"; provider: ProviderName; model: string }
   | { type: "text_delta"; text: string }
   | { type: "reasoning_delta"; text: string }
   | { type: "usage"; usage: AgentUsage }

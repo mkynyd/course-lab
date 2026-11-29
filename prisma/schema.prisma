@@ -355,6 +355,7 @@ model FileAsset {
   chunks    DocumentChunk[]
   resources FileAssetResource[]
   parseJob  FileParseJob?
+  parseRuns DocumentParseRun[]
 
   @@index([userId])
   @@index([projectId])
@@ -2116,4 +2117,217 @@ model BankQuestion {
 
   @@unique([paperId, ordinal])
   @@index([contentHash])
+}
+
+// P1 Usage Ledger：每次真实模型调用一条成本记录，价格版本冻结，历史成本
+// 不因后续调价被覆盖。与业务表的归属字段只存 ID，不建立跨模块外键，
+// 避免 Task Runtime/Workspace 尚未落地时扩大耦合。
+model ModelUsageRecord {
+  id                    String   @id @default(cuid())
+  userId                String
+  projectId             String?
+  conversationId        String?
+  agentExecutionId      String?
+  taskRunId             String?
+  taskNodeId            String?
+  callRole              String   @default("main")
+  provider              String
+  logicalModelId        String
+  providerModelId       String
+  endpointId            String?
+  serviceTier           String   @default("standard")
+  pricingVersion        String
+  currency              String   @default("CNY")
+  uncachedInputTokens   Int      @default(0)
+  cachedInputTokens     Int      @default(0)
+  outputTokens          Int      @default(0)
+  reasoningTokens       Int      @default(0)
+  totalTokens           Int      @default(0)
+  costMicros            Int?
+  latencyMs             Int?
+  status                String   @default("completed")
+  usageSource           String   @default("unknown")
+  providerRequestId     String?
+  modelBinding          Json?
+  createdAt             DateTime @default(now())
+
+  @@index([userId, createdAt])
+  @@index([logicalModelId, createdAt])
+  @@index([agentExecutionId])
+  @@index([projectId, createdAt])
+  @@index([pricingVersion])
+}
+
+// P1 Document Intelligence：每次解析运行一份可审计记录。页/对象结构与
+// 解析质量报告必须独立持久化，后续 embedding/增强写入不得覆盖。
+model DocumentParseRun {
+  id           String   @id @default(cuid())
+  fileAssetId  String
+  userId       String
+  status       String   @default("running") // running, completed, failed, partial
+  parser       String?
+  pipelineVersion String?
+  pageCount    Int      @default(0)
+  objectCount  Int      @default(0)
+  formulaCount Int      @default(0)
+  imageCount   Int      @default(0)
+  tableCount   Int      @default(0)
+  charCount    Int      @default(0)
+  parseReport  Json?
+  warnings     Json?
+  errorMessage String?
+  metadata     Json?
+  startedAt    DateTime @default(now())
+  completedAt  DateTime?
+  fileAsset    FileAsset @relation(fields: [fileAssetId], references: [id], onDelete: Cascade)
+  pages        DocumentPage[]
+  objects      DocumentObject[]
+
+  @@index([fileAssetId, startedAt])
+  @@index([userId, startedAt])
+  @@index([status])
+}
+
+model DocumentPage {
+  id          String   @id @default(cuid())
+  parseRunId  String
+  fileAssetId String
+  pageNumber  Int
+  pageLabel   String?
+  charCount   Int      @default(0)
+  blockCount  Int      @default(0)
+  metadata    Json?
+  createdAt   DateTime @default(now())
+  parseRun    DocumentParseRun @relation(fields: [parseRunId], references: [id], onDelete: Cascade)
+  objects     DocumentObject[]
+
+  @@unique([parseRunId, pageNumber])
+  @@index([fileAssetId, pageNumber])
+}
+
+model DocumentObject {
+  id          String   @id @default(cuid())
+  parseRunId  String
+  pageId      String?
+  fileAssetId String
+  objectType  String   // text, heading, table, formula, image, code
+  ordinal     Int
+  blockId     String?
+  locator     Json?
+  contentHash String?
+  text        String?
+  metadata    Json?
+  createdAt   DateTime @default(now())
+  parseRun    DocumentParseRun @relation(fields: [parseRunId], references: [id], onDelete: Cascade)
+  page        DocumentPage?    @relation(fields: [pageId], references: [id], onDelete: Cascade)
+
+  @@unique([parseRunId, ordinal])
+  @@index([fileAssetId, objectType])
+  @@index([pageId])
+}
+
+// P3-P6：知识覆盖、证据、任务图与制品构建的事实表。全部按用户/任务可追溯，
+// 不保存供应商密钥、完整 prompt 或未鉴权资源引用。
+model KnowledgeCoverage {
+  id         String   @id @default(cuid())
+  userId     String
+  projectId  String?
+  taskId     String?
+  fileAssetId String
+  parseRunId String?
+  query      String
+  level      String   // none | mentioned | described | detailed | complete
+  verdict    String   // material_absent | retrieval_miss | covered
+  evidenceIds Json?
+  metadata   Json?
+  createdAt  DateTime @default(now())
+
+  @@index([fileAssetId, createdAt])
+  @@index([taskId])
+  @@index([userId, createdAt])
+}
+
+model EvidenceRecord {
+  id          String   @id @default(cuid())
+  userId      String
+  projectId   String?
+  taskId      String?
+  fileAssetId String
+  parseRunId  String?
+  pageNumber  Int?
+  objectId    String?
+  query       String
+  excerpt     String
+  locator     Json?
+  createdAt   DateTime @default(now())
+
+  @@index([fileAssetId, createdAt])
+  @@index([taskId])
+}
+
+model TaskGraphRun {
+  id          String   @id @default(cuid())
+  userId      String
+  projectId   String?
+  title       String
+  goal        String
+  status      String   @default("pending") // pending | running | completed | failed | cancelled
+  plan        Json?
+  result      Json?
+  error       String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([userId, status, createdAt])
+}
+
+model TaskGraphNode {
+  id          String   @id @default(cuid())
+  taskRunId   String
+  nodeKey     String
+  kind        String
+  title       String
+  status      String   @default("pending")
+  dependsOn   Json?
+  modelBinding Json?
+  budgetMicros Int?
+  attempt     Int      @default(0)
+  result      Json?
+  error       String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([taskRunId, nodeKey])
+  @@index([taskRunId, status])
+}
+
+model ArtifactBuild {
+  id         String   @id @default(cuid())
+  userId     String
+  projectId  String?
+  taskId     String?
+  kind       String   // pdf | docx | pptx | latex-pdf | markdown
+  status     String   @default("pending") // pending | running | completed | failed
+  spec       Json?
+  outputPath String?
+  manifest   Json?
+  error      String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([userId, status, createdAt])
+}
+
+model ArtifactVersion {
+  id        String   @id @default(cuid())
+  buildId   String
+  version   Int
+  path      String
+  sha256    String
+  bytes     Int
+  mimeType  String
+  createdAt DateTime @default(now())
+
+  @@unique([buildId, version])
+  @@index([buildId])
 }

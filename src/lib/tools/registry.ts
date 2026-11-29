@@ -23,6 +23,9 @@ import { listArtifacts } from "./artifacts/list";
 import { webSearch } from "./web/search";
 import { webFetch } from "./web/fetch";
 import { ragSearch } from "./knowledge/project-rag";
+import { runKnowledgeOperation } from "@/lib/knowledge/service";
+import { buildArtifact } from "@/lib/artifacts/runtime/build-service";
+import { verifyArtifact } from "@/lib/verification/artifact-verifier";
 import { arxivSearch } from "./arxiv/search";
 import { arxivRead } from "./arxiv/abstract";
 import { arxivFetch } from "./arxiv/fetch";
@@ -245,6 +248,226 @@ const TOOLS: ToolMetadata[] = [
     allowedSkillIds: [],
     auditLevel: "minimal",
     requiredScopes: ["project.read"],
+  },
+  {
+    toolId: "document.toc",
+    name: "文档目录",
+    description: "按页列出已解析文档的页数、对象数、字符数与空页原因。",
+    inputSchema: {
+      type: "object",
+      properties: {
+        file: { type: "string", description: "文件 id 或原始文件名；跨文件检索时省略" },
+        projectId: { type: "string" },
+        taskId: { type: "string", description: "长任务 id；提供时写入覆盖与证据台账" },
+        fromPage: { type: "integer" }, toPage: { type: "integer" }, maxChars: { type: "integer" }
+      },
+      required: ['file'],
+    },
+    outputSchema: { type: "object" },
+    riskLevel: "L1",
+    isReadOnly: true,
+    hasExternalSideEffect: false,
+    isReversible: true,
+    containsSensitiveData: false,
+    requiresNetwork: false,
+    estimatedCost: "free",
+    defaultApprovalMode: "auto",
+    allowedSkillIds: [],
+    auditLevel: "minimal",
+    requiredScopes: ["project.read"],
+  },
+  {
+    toolId: "document.read",
+    name: "按页读取",
+    description: "按页或对象序号读取原文；maxChars 为硬性字符预算，超出时 truncated=true。",
+    inputSchema: {
+      type: "object",
+      properties: {
+        file: { type: "string", description: "文件 id 或原始文件名；跨文件检索时省略" },
+        projectId: { type: "string" },
+        taskId: { type: "string", description: "长任务 id；提供时写入覆盖与证据台账" },
+        fromPage: { type: "integer" }, toPage: { type: "integer" },
+        fromOrdinal: { type: "integer" }, toOrdinal: { type: "integer" },
+        maxChars: { type: "integer" }
+      },
+      required: ['file'],
+    },
+    outputSchema: { type: "object" },
+    riskLevel: "L1",
+    isReadOnly: true,
+    hasExternalSideEffect: false,
+    isReversible: true,
+    containsSensitiveData: false,
+    requiresNetwork: false,
+    estimatedCost: "free",
+    defaultApprovalMode: "auto",
+    allowedSkillIds: [],
+    auditLevel: "minimal",
+    requiredScopes: ["project.read"],
+  },
+  {
+    toolId: "document.search",
+    name: "结构内检索",
+    description: "在页/对象级别检索并返回页码、对象 id 与摘录；省略 file 时检索整个项目。",
+    inputSchema: {
+      type: "object",
+      properties: {
+        file: { type: "string", description: "文件 id 或原始文件名；跨文件检索时省略" },
+        projectId: { type: "string" },
+        taskId: { type: "string", description: "长任务 id；提供时写入覆盖与证据台账" },
+        query: { type: "string" }, limit: { type: "integer" }
+      },
+      required: ['query'],
+    },
+    outputSchema: { type: "object" },
+    riskLevel: "L1",
+    isReadOnly: true,
+    hasExternalSideEffect: false,
+    isReversible: true,
+    containsSensitiveData: false,
+    requiresNetwork: false,
+    estimatedCost: "free",
+    defaultApprovalMode: "auto",
+    allowedSkillIds: [],
+    auditLevel: "minimal",
+    requiredScopes: ["project.read"],
+  },
+  {
+    toolId: "document.locate",
+    name: "定位对象",
+    description: "按 objectId、blockId 或 ordinal 定位对象及其所在页。",
+    inputSchema: {
+      type: "object",
+      properties: {
+        file: { type: "string", description: "文件 id 或原始文件名；跨文件检索时省略" },
+        projectId: { type: "string" },
+        taskId: { type: "string", description: "长任务 id；提供时写入覆盖与证据台账" },
+        objectId: { type: "string" }, blockId: { type: "string" }, ordinal: { type: "integer" }
+      },
+    },
+    outputSchema: { type: "object" },
+    riskLevel: "L1",
+    isReadOnly: true,
+    hasExternalSideEffect: false,
+    isReversible: true,
+    containsSensitiveData: false,
+    requiresNetwork: false,
+    estimatedCost: "free",
+    defaultApprovalMode: "auto",
+    allowedSkillIds: [],
+    auditLevel: "minimal",
+    requiredScopes: ["project.read"],
+  },
+  {
+    toolId: "document.objects",
+    name: "对象清单",
+    description: "按类型统计并抽样列出文本、标题、公式、图片、表格等对象。",
+    inputSchema: {
+      type: "object",
+      properties: {
+        file: { type: "string", description: "文件 id 或原始文件名；跨文件检索时省略" },
+        projectId: { type: "string" },
+        taskId: { type: "string", description: "长任务 id；提供时写入覆盖与证据台账" },
+        objectType: { type: "string" }, limit: { type: "integer" }
+      },
+    },
+    outputSchema: { type: "object" },
+    riskLevel: "L1",
+    isReadOnly: true,
+    hasExternalSideEffect: false,
+    isReversible: true,
+    containsSensitiveData: false,
+    requiresNetwork: false,
+    estimatedCost: "free",
+    defaultApprovalMode: "auto",
+    allowedSkillIds: [],
+    auditLevel: "minimal",
+    requiredScopes: ["project.read"],
+  },
+  {
+    toolId: "document.condition",
+    name: "结构条件查询",
+    description: "按类型、文本包含、最小长度、页码或空页筛选对象/页。",
+    inputSchema: {
+      type: "object",
+      properties: {
+        file: { type: "string", description: "文件 id 或原始文件名；跨文件检索时省略" },
+        projectId: { type: "string" },
+        taskId: { type: "string", description: "长任务 id；提供时写入覆盖与证据台账" },
+        objectType: { type: "string" }, textIncludes: { type: "string" }, minChars: { type: "integer" },
+        emptyPage: { type: "boolean" }, fromPage: { type: "integer" }
+      },
+    },
+    outputSchema: { type: "object" },
+    riskLevel: "L1",
+    isReadOnly: true,
+    hasExternalSideEffect: false,
+    isReversible: true,
+    containsSensitiveData: false,
+    requiresNetwork: false,
+    estimatedCost: "free",
+    defaultApprovalMode: "auto",
+    allowedSkillIds: [],
+    auditLevel: "minimal",
+    requiredScopes: ["project.read"],
+  },
+  {
+    toolId: "artifact.build",
+    name: "构建产物",
+    description: "按结构化内容或 LaTeX 源构建 PDF/DOCX/PPTX，构建后立即独立验证；验证不通过则不记录为可交付产物。",
+    inputSchema: {
+      type: "object",
+      properties: {
+        kind: { type: "string", enum: ["latex-pdf", "docx", "pptx"] },
+        title: { type: "string" },
+        subtitle: { type: "string" },
+        sections: { type: "array", items: { type: "object" } },
+        latexSource: { type: "string", description: "kind=latex-pdf 时的完整 .tex 源" },
+        requirement: { type: "object", description: "minPages / minChars / expectedSections / requiredTerms" },
+        projectId: { type: "string" },
+        taskId: { type: "string" },
+        timeoutMs: { type: "integer" }
+      },
+      required: ['kind', 'title'],
+    },
+    outputSchema: { type: "object" },
+    riskLevel: "L2",
+    isReadOnly: false,
+    hasExternalSideEffect: false,
+    isReversible: true,
+    containsSensitiveData: false,
+    requiresNetwork: false,
+    estimatedCost: "free",
+    defaultApprovalMode: "auto",
+    allowedSkillIds: [],
+    auditLevel: "standard",
+    requiredScopes: ["artifact.write"],
+  },
+  {
+    toolId: "artifact.verify",
+    name: "验证产物",
+    description: "独立读取产物字节，检查页数、可提取文本、空页、占位内容与预期章节；返回 findings 与修复动作。",
+    inputSchema: {
+      type: "object",
+      properties: {
+        path: { type: "string", description: "产物绝对路径" },
+        kind: { type: "string", enum: ["pdf", "latex-pdf", "docx", "pptx", "xlsx", "markdown"] },
+        requirement: { type: "object" }
+      },
+      required: ['path', 'kind'],
+    },
+    outputSchema: { type: "object" },
+    riskLevel: "L2",
+    isReadOnly: false,
+    hasExternalSideEffect: false,
+    isReversible: true,
+    containsSensitiveData: false,
+    requiresNetwork: false,
+    estimatedCost: "free",
+    defaultApprovalMode: "auto",
+    allowedSkillIds: [],
+    auditLevel: "standard",
+    requiredScopes: ["artifact.write"],
   },
   {
     toolId: "web.search",
@@ -838,6 +1061,68 @@ export function registerBuiltinTools(): void {
       args.maxResults ? Number(args.maxResults) : 5
     );
   });
+
+  const knowledgeHandler = (operation: Parameters<typeof runKnowledgeOperation>[0]["request"]["operation"]) =>
+    async (ctx: { userId: string; projectId?: string | null }, args: Record<string, unknown>) =>
+      runKnowledgeOperation({
+        userId: ctx.userId,
+        request: {
+          operation,
+          file: args.file ? String(args.file) : undefined,
+          projectId: String(args.projectId ?? ctx.projectId ?? "") || undefined,
+          taskId: args.taskId ? String(args.taskId) : undefined,
+          fromPage: numberArg(args.fromPage),
+          toPage: numberArg(args.toPage),
+          fromOrdinal: numberArg(args.fromOrdinal),
+          toOrdinal: numberArg(args.toOrdinal),
+          maxChars: numberArg(args.maxChars),
+          query: args.query ? String(args.query) : undefined,
+          limit: numberArg(args.limit),
+          objectId: args.objectId ? String(args.objectId) : undefined,
+          blockId: args.blockId ? String(args.blockId) : undefined,
+          ordinal: numberArg(args.ordinal),
+          objectType: args.objectType ? String(args.objectType) : undefined,
+          textIncludes: args.textIncludes ? String(args.textIncludes) : undefined,
+          minChars: numberArg(args.minChars),
+          emptyPage: typeof args.emptyPage === "boolean" ? args.emptyPage : undefined,
+        },
+      });
+  registerToolHandler("document.toc", knowledgeHandler("document.toc"));
+  registerToolHandler("document.read", knowledgeHandler("document.read"));
+  registerToolHandler("document.search", knowledgeHandler("document.search"));
+  registerToolHandler("document.locate", knowledgeHandler("document.locate"));
+  registerToolHandler("document.objects", knowledgeHandler("document.objects"));
+  registerToolHandler("document.condition", knowledgeHandler("document.condition"));
+
+  registerToolHandler("artifact.build", async (ctx, args) => {
+    const requirement = typeof args.requirement === "object" && args.requirement !== null
+      ? (args.requirement as { minPages?: number; minChars?: number; expectedSections?: string[]; requiredTerms?: string[] })
+      : undefined;
+    const outcome = await buildArtifact({
+      userId: ctx.userId,
+      projectId: args.projectId ? String(args.projectId) : ctx.projectId,
+      taskId: args.taskId ? String(args.taskId) : undefined,
+      kind: String(args.kind) as "latex-pdf" | "docx" | "pptx",
+      spec: {
+        title: String(args.title ?? "未命名产物"),
+        subtitle: args.subtitle ? String(args.subtitle) : undefined,
+        sections: Array.isArray(args.sections) ? (args.sections as never[]) : [],
+      },
+      latexSource: args.latexSource ? String(args.latexSource) : undefined,
+      requirement,
+      timeoutMs: numberArg(args.timeoutMs),
+    });
+    return outcome as unknown as Record<string, unknown>;
+  });
+  registerToolHandler("artifact.verify", async (_ctx, args) => {
+    return (await verifyArtifact({
+      path: String(args.path ?? ""),
+      kind: String(args.kind ?? "pdf") as "pdf" | "latex-pdf" | "docx" | "pptx" | "xlsx" | "markdown",
+      requirement: typeof args.requirement === "object" && args.requirement !== null
+        ? (args.requirement as { minPages?: number; minChars?: number; expectedSections?: string[]; requiredTerms?: string[] })
+        : undefined,
+    })) as unknown as Record<string, unknown>;
+  });
   registerToolHandler("web.search", async (ctx, args) => {
     return webSearch(ctx, String(args.query ?? ""), {
       maxResults: args.maxResults ? Number(args.maxResults) : undefined,
@@ -932,3 +1217,8 @@ export function registerBuiltinTools(): void {
 
 // 模块副作用注册：导入即生效
 registerBuiltinTools();
+
+function numberArg(value: unknown): number | undefined {
+  const num = typeof value === "string" ? Number(value) : typeof value === "number" ? value : Number.NaN;
+  return Number.isFinite(num) ? num : undefined;
+}

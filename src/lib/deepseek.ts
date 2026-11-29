@@ -1,5 +1,7 @@
 import {
   buildDeepSeekResponsesBody,
+  buildQwenResponsesBody,
+  buildVolcengineResponsesBody,
   mapResponsesUsage,
 } from "@/lib/agent/providers/responses/serialize";
 import {
@@ -14,10 +16,51 @@ import type {
   ResponsesToolChoice,
 } from "@/lib/agent/providers/responses/types";
 import { sanitizeModelText } from "@/lib/agent/tool-call-parser";
-import { DEEPSEEK_CHAT_MODEL, type ReasoningEffortLevel } from "@/lib/chat/model-catalog";
+import { DEFAULT_CHAT_MODEL, getModelCatalogEntry, type ReasoningEffortLevel } from "@/lib/chat/model-catalog";
+import {
+  resolveResponsesBaseUrl,
+  type ResponsesProvider,
+} from "@/lib/models/endpoints";
 
-const DEEPSEEK_RESPONSES_BASE_URL = "https://api.deepseek.com";
-const ACTIVE_DEEPSEEK_MODEL = DEEPSEEK_CHAT_MODEL;
+const ACTIVE_DEEPSEEK_MODEL = DEFAULT_CHAT_MODEL;
+
+/**
+ * One-shot calls follow the model catalog's provider, so after the Ark
+ * migration they hit Ark with an Ark key instead of the retired direct
+ * DeepSeek endpoint. Unknown/legacy ids keep the compatibility route.
+ */
+function resolveOneShotRoute(model: string): {
+  provider: ResponsesProvider;
+  wireModel: string;
+} {
+  const entry = getModelCatalogEntry(model);
+  // 历史别名/未知 ID 先升级到当前活跃逻辑模型，供应商与密钥必须跟着升级后的
+  // 模型走；否则会出现「百炼 key 打到 DeepSeek 域名」的错配。
+  if (!entry?.enabled) {
+    const active = mapDeepSeekModel(model);
+    const activeEntry = getModelCatalogEntry(active);
+    if (activeEntry?.enabled && activeEntry.provider !== "minimax") {
+      return {
+        provider: activeEntry.provider === "volcengine" ? "volcengine" : activeEntry.provider === "bailian" ? "bailian" : "deepseek",
+        wireModel: activeEntry.wireId,
+      };
+    }
+    return { provider: "deepseek", wireModel: active };
+  }
+  return {
+    provider: entry.provider === "volcengine" ? "volcengine" : entry.provider === "bailian" ? "bailian" : "deepseek",
+    wireModel: entry.wireId,
+  };
+}
+
+function buildOneShotBody(
+  provider: ResponsesProvider,
+  input: Parameters<typeof buildDeepSeekResponsesBody>[0]
+) {
+  if (provider === "volcengine") return buildVolcengineResponsesBody(input);
+  if (provider === "bailian") return buildQwenResponsesBody(input);
+  return buildDeepSeekResponsesBody(input);
+}
 
 export type DeepSeekContentBlock =
   | { type: "text"; text: string }
@@ -169,14 +212,15 @@ function responsesToolChoice(
   return choice.type;
 }
 
-async function postDeepSeekResponse(
+async function postOneShotResponse(
   apiKey: string,
-  body: Parameters<typeof postResponses>[0]["body"]
+  route: ReturnType<typeof resolveOneShotRoute>,
+  input: Parameters<typeof buildDeepSeekResponsesBody>[0]
 ) {
   return postResponses({
-    baseUrl: DEEPSEEK_RESPONSES_BASE_URL,
+    baseUrl: resolveResponsesBaseUrl(route.provider),
     apiKey,
-    body,
+    body: buildOneShotBody(route.provider, { ...input, model: route.wireModel }),
     timeoutMs: 120_000,
   });
 }
@@ -194,21 +238,20 @@ export async function createTextMessage(
 ): Promise<string> {
   try {
     const thinkingType = (options.thinking as { type?: string } | undefined)?.type;
-    const response = await postDeepSeekResponse(
-      apiKey,
-      buildDeepSeekResponsesBody({
-        model: mapDeepSeekModel(options.model || ACTIVE_DEEPSEEK_MODEL),
-        messages: [
-          { role: "system", content: options.system },
-          { role: "user", content: options.prompt },
-        ],
-        thinkingEnabled:
-          thinkingType === "enabled" || thinkingType === "adaptive",
-        reasoningEffort: "high",
-        maxOutputTokens: options.maxTokens || 4096,
-        temperature: options.temperature ?? 0.3,
-      })
-    );
+    const model = options.model || ACTIVE_DEEPSEEK_MODEL;
+    const route = resolveOneShotRoute(model);
+    const response = await postOneShotResponse(apiKey, route, {
+      model: route.wireModel,
+      messages: [
+        { role: "system", content: options.system },
+        { role: "user", content: options.prompt },
+      ],
+      thinkingEnabled:
+        thinkingType === "enabled" || thinkingType === "adaptive",
+      reasoningEffort: "high",
+      maxOutputTokens: options.maxTokens || 4096,
+      temperature: options.temperature ?? 0.3,
+    });
     return requireCompletedResponse(response);
   } catch (error) {
     throw toDeepSeekError(error);
@@ -230,18 +273,16 @@ export async function completeChat(
   rawContentBlocks?: unknown[];
 }> {
   try {
-    const response = await postDeepSeekResponse(
-      apiKey,
-      buildDeepSeekResponsesBody({
-        model: mapDeepSeekModel(params.model),
-        messages: params.messages,
-        thinkingEnabled: params.thinking?.type === "enabled",
-        reasoningEffort: params.reasoning_effort ?? "high",
-        maxOutputTokens: params.max_tokens || 4096,
-        tools: params.tools,
-        toolChoice: responsesToolChoice(params.tool_choice),
-      })
-    );
+    const route = resolveOneShotRoute(params.model);
+    const response = await postOneShotResponse(apiKey, route, {
+      model: route.wireModel,
+      messages: params.messages,
+      thinkingEnabled: params.thinking?.type === "enabled",
+      reasoningEffort: params.reasoning_effort ?? "high",
+      maxOutputTokens: params.max_tokens || 4096,
+      tools: params.tools,
+      toolChoice: responsesToolChoice(params.tool_choice),
+    });
     const content = sanitizeModelText(requireCompletedResponse(response));
     const reasoningContent = sanitizeModelText(responseReasoning(response));
     const usage = response.usage ? mapResponsesUsage(response.usage) : null;

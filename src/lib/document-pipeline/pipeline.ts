@@ -9,6 +9,7 @@ import type {
 import { renderDocumentToMarkdown } from "./renderer";
 import { TextLocalParser } from "./parsers/text-local-parser";
 import { MinerUParser } from "./parsers/mineru-parser";
+import { LocalOfficeParser } from "./parsers/office-local-parser";
 import { extensionOf, MAX_MINERU_FILE_BYTES } from "./parsers/utils";
 import { buildParseQualityReport } from "./quality-checker";
 
@@ -25,6 +26,7 @@ export class DocumentPipeline {
   // 原始资源（FileAssetResource），由最终多模态模型按引用消费。
   private parsers: DocumentParser[] = [
     new TextLocalParser(),
+    new LocalOfficeParser(),
     new MinerUParser(),
   ];
 

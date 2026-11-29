@@ -147,3 +147,28 @@ _Avoid_: Direct AI overwrite, compilation output
 
 The Registry is the imported catalogue of school/degree/year/format records and executable Template Packs. A Paper locks a Binding Version to a pinned upstream snapshot and Adapter so future template updates do not silently alter old papers.
 _Avoid_: Latest GitHub checkout, recommendation level as runtime health
+
+## Provider and Logical Model
+
+A Provider is a production generation supplier: `volcengine` (火山方舟) or `bailian` (阿里云百炼). A Logical Model is the stable user-visible identity (for example `deepseek-flash`); a Deployment is the concrete native model, endpoint, revision and service tier used for one call.
+_Avoid_: Using model names as capability proof, presenting an economy deployment as a different user model
+
+## ModelBinding
+
+The frozen provider/model/endpoint/protocol/service-tier/reasoning state for one continuous Agent Loop. It survives peak/off-peak price changes and only changes at a declared safe routing boundary or a recorded recovery boundary.
+_Avoid_: Per-round model switching, reusing `previous_response_id` across providers
+
+## Execution Profile
+
+The automatic-mode preference (`fast`, `balanced`, `deep`) controlling main-model choice, planning, subtasks, retrieval, verification and budget. It is not the same field as a manual model's `reasoningLevel`.
+_Avoid_: Treating the shared slider as one backend value
+
+## Usage Ledger
+
+The append-only record of actual model calls, including attribution, token classes, cost version, latency, finish reason, retries and provider request ID. Unknown usage is marked unknown, never zero.
+_Avoid_: Using the latest price to rewrite historical cost
+
+## Document Parse Run, Page and Object
+
+A Parse Run is one parser execution over a File Asset. Pages and Objects are the persisted structural units derived from that run, carrying locators, extraction status and quality signals. A successful file status is not proof that every page or object was persisted.
+_Avoid_: Flat chunk text as the only document structure, silently empty pages

@@ -11,7 +11,7 @@ it("clears the accepted prompt after the empty-chat composer unmounts and preser
   let stream!: ReadableStreamDefaultController<Uint8Array>;
   vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
     if (String(input) === "/api/chat") return new Promise<Response>((resolve) => { accept = resolve; });
-    return Response.json({ models: ["deepseek-flash"] });
+    return Response.json({ models: ["deepseek-flash", "qwen3.8-flash", "qwen4-max"] });
   }));
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   const wrapper = ({ children }: { children: ReactNode }) => createElement(QueryClientProvider, { client }, children);

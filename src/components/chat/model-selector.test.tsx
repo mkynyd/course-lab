@@ -37,10 +37,11 @@ describe("ModelSelector", () => {
     await user.click(screen.getByRole("radio", { name: /Qwen3\.8-Flash/ }));
 
     expect(screen.getByRole("dialog")).toBeVisible();
-    expect(screen.getByRole("radio", { name: /Qwen3\.8-Flash/ })).toBeChecked();
     expect(desktopTrigger).toHaveTextContent("Qwen3.8-Flash");
-    expect(screen.queryByRole("slider")).not.toBeInTheDocument();
-    expect(screen.getByRole("radio", { name: "深度" })).toBeChecked();
+    // 选择后模型列表收起，重新展开确认选中态。
+    await user.click(screen.getByRole("button", { name: /切换模型/ }));
+    expect(screen.getByRole("radio", { name: /Qwen3\.8-Flash/ })).toBeChecked();
+    expect(screen.getByRole("slider", { name: "思考深度" })).toHaveAttribute("aria-valuetext", "最高");
   });
 
   it("shows the catalog-backed model detail and a three-stop reasoning slider on desktop", async () => {
@@ -80,7 +81,7 @@ describe("ModelSelector", () => {
     const user = userEvent.setup();
     render(
       <ModelSelector
-        model="deepseek-v4-pro"
+        model="qwen3.8-flash"
         onChange={vi.fn()}
         onReasoningEffortChange={vi.fn()}
       />
@@ -93,10 +94,10 @@ describe("ModelSelector", () => {
 
     expect(screen.getByRole("dialog")).toHaveTextContent("模型与思考");
     await user.click(screen.getByRole("button", { name: /切换模型/ }));
-    const deepseekOption = screen.getByRole("radio", {
-      name: /DeepSeek V4\.1 Flash/,
+    const qwenOption = screen.getByRole("radio", {
+      name: /Qwen3\.8-Flash/,
     });
-    expect(deepseekOption).toHaveTextContent("DeepSeek V4.1 Flash");
+    expect(qwenOption).toHaveTextContent("Qwen3.8-Flash");
     expect(screen.queryByText("最大输出")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "模型详情" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Close" })).toBeInTheDocument();

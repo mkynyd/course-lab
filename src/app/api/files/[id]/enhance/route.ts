@@ -2,9 +2,10 @@ import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { createTextMessage, DeepSeekError } from "@/lib/deepseek";
-import { DEEPSEEK_CHAT_MODEL } from "@/lib/chat/model-catalog";
+import { modelForTask } from "@/lib/models/task-routing";
 import type { Prisma } from "@/generated/prisma/client";
 import { getProviderApiKey } from "@/lib/data/provider-access";
+import { getTextCompletionAccess } from "@/lib/models/text-access";
 import { ProviderAccessError } from "@/lib/provider-access";
 import { computeContentFingerprint } from "@/lib/files/content-fingerprint";
 import { createDocumentChunks } from "@/lib/rag/vector-store";
@@ -65,7 +66,7 @@ export async function POST(
 
   let apiKey: string;
   try {
-    apiKey = await getProviderApiKey(userId, "deepseek");
+    apiKey = (await getTextCompletionAccess(userId)).apiKey;
   } catch (error) {
     return NextResponse.json(
       {
@@ -87,7 +88,7 @@ export async function POST(
     const enhancedContent = await createTextMessage(
       apiKey,
       {
-        model: DEEPSEEK_CHAT_MODEL,
+        model: modelForTask("background"),
         system: ENHANCE_PROMPT,
         prompt: file.textContent,
         maxTokens: 8192,
@@ -104,7 +105,7 @@ export async function POST(
         contentFingerprint: currentFingerprint,
         processingMetadata: metadataWith(file.processingMetadata, {
           enhancedAt,
-          enhancedByModel: DEEPSEEK_CHAT_MODEL,
+          enhancedByModel: modelForTask("background"),
           enhanceWarnings: [],
         }),
       },

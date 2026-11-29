@@ -1,30 +1,41 @@
 # 任务路由
 
-> 面向开发者与自托管维护者，介绍 LumenLab 如何选择 DeepSeek V4.1 Flash 或 Qwen3.8，以及 Tool / Skill 在不同模型上的分发策略。
+> 面向开发者与自托管维护者，介绍 LumenLab 如何按任务选择百炼模型，以及 Tool / Skill 在不同模型上的分发策略。
 
-## 模型路由入口
+## 单一事实源
 
-模型选择规则集中在 `src/lib/chat/router.ts` 的 `routeModel()`，调用者已经收敛到 `AgentRuntime`，而不是 HTTP Route：
+- 模型目录：`src/lib/chat/model-catalog.ts`（逻辑 ID、wire ID、能力、上下文/输出上限、场景、可选权限、推理档映射、生命周期）。
+- 能力投影：`src/lib/models/registry.ts`（Deployment 与 `isProviderAllowed`，只允许 `bailian`）。
+- 任务路由：`src/lib/models/task-routing.ts`（`TASK_ROUTES`、`modelForTask`、`reasoningEffortForTask`）。
+- 执行档路由：`src/lib/models/router.ts`（`fast` / `balanced` / `deep` 的初始候选由 `quick_chat` / `general_chat` / `complex_agent` 派生）。
+- 计价与用量：`src/lib/models/pricing.ts`、`src/lib/models/usage-ledger.ts`、`src/lib/tokens/credits.ts`。
 
-1. **Preflight 校验**：`src/lib/agent/runtime.ts` 在创建新对话前按同一套规则判定目标 provider，并校验该用户是否有可用 API Key；缺少密钥直接返回 `403`，不会创建空对话。
-2. **对话内路由**：后续消息按同一函数解析；`conversation.modelLock` 只作为旧会话的只读兼容，新会话不再写锁。
+业务模块不得硬编码模型 ID；需要模型时从任务表取。
 
-`src/app/api/chat/route.ts` 不感知具体模型、模型锁或凭证，只负责鉴权、限流、请求映射、调用 `AgentRuntime.run()` 和返回 SSE。`GET /api/chat/models` 依据服务端灰度开关、百炼工作空间和当前用户凭据返回实际可选模型，前端不直接读取发布开关。
+## 模型分工
 
-## 路由规则（按优先级）
-
-| 优先级 | 条件 | 结果 | 是否写入 modelLock |
+| 逻辑 ID | wire ID | 角色 | 主要任务 |
 |---|---|---|---|
-| 1 | 用户显式选择某活跃模型 | 该模型的 provider | 否 |
-| 2 | `conversation.modelLock === "qwen"`（旧会话） | Bailian Qwen | 否（只读兼容） |
-| 默认 | 以上都不满足 | 默认模型所在 provider | 否 |
+| `deepseek-flash` | `deepseek-v4.1-flash-1017` | 默认主力 | 通用对话、深度思考、数学推理、编程、专业课问答、RAG、LaTeX 生成与修复、学习主解与裁决 |
+| `qwen3.8-flash` | `qwen3.8-flash` | 快速/轻量 | 快速对话、OCR、公式识别、基础视觉、自动标题、意图识别、后台任务 |
+| `qwen4-max` | `qwen4-max` | 旗舰 | 复杂图表、课件分析、长文档、复杂 Agent、PDF/Word/PPT 成果物生成与质量验收、学习第二解 |
+| `kimi-k3.1-pro` | `kimi-k3.1-pro` | Deep Research 专属 | 研究计划、取证、评估、综合、核验；`internalOnly`，不进选择器、不接受用户参数 |
+| `qwen3.8-omni-flash` | `qwen3.8-omni-flash` | 预留 | 音视频课程理解与实时多模态；`enabled:false`，暂不接入 |
 
-说明：
+## 用户选择与系统调度
 
-- 新普通会话和项目默认使用 `deepseek-flash`。存量 MiniMax 偏好和执行检查点在新调用前回退到 DeepSeek，历史消息和账单保留原模型。
-- 活跃模型均能读图，附件类型不改变模型路由。
-- 旧会话保存的模型在发起新回合时按目录升级：`deepseek-v4-flash`、`deepseek-v4-flash-vision-exp`、`deepseek-v4-pro` → `deepseek-flash`，`qwen3.7-plus` → `qwen3.8-flash`；未知 ID 原样保留并明确失败。
-- 未启用 `MODEL_QWEN_ENABLED`、未配置 `BAILIAN_WORKSPACE_ID` 或当前账号缺少 Bailian 凭据时，Qwen 不会出现在模型目录中，直接提交该模型也会被服务端拒绝。
+1. 用户选择器只提供三款公开模型；`GET /api/chat/models` 也只返回它们，Kimi 与 Omni 永不出现。
+2. 手动选择只绑定主 Agent（`ModelBinding` 在一个连续 Agent Loop 内冻结）；后台任务（标题、意图、压缩、RAG 索引、论文排版、学习双解）始终走任务表，用户选择不覆盖。
+3. 自动模式按 Execution Profile 选初始候选：快速 → Qwen3.8 Flash，均衡 → DeepSeek，深度 → Qwen4 Max；运行中不逐轮切模。
+4. 历史 ID 在发起新请求前升级：`deepseek-v4-*` / `minimax-*` → `deepseek-flash`，`qwen3.7-plus` → `qwen3.8-flash`，`qwen3.8-max` → `qwen4-max`；未知 ID 明确失败。
+
+## 场景强制
+
+`AgentRuntime` 的 `model.usageScope` 缺省为 `chat`；`routeModel()` 会校验目录里的 `usageScopes`。Deep Research 阶段显式传 `deep_research`，论文排版传 `background`。Kimi 在任何其他场景都会被拒绝，既不能由 HTTP 请求指定（schema 只接受三款公开模型），也不能被内部调用误用。
+
+## 推理档位
+
+用户选择（low / high / max）经目录的 `reasoningEffort` 映射到供应商值后发送：DeepSeek `max → max`、Qwen `max → xhigh`、Kimi `max → max`；序列化层不再统一降档。目录之外的模型原样透传并明确记录。
 
 ## Preflight API Key 校验
 
@@ -70,8 +81,8 @@
 
 ### Qwen3.8-Flash
 
-- `BailianQwenAdapter` 使用百炼 compatible-mode Responses，文本增量、reasoning、usage 和 Tool call 都规范化为 Runtime 内部事件。
-- 图片使用 data URL；视频附件由 `src/lib/agent/adapters/bailian-qwen-native.ts` 委托 DashScope 原生端点处理。
+- `BailianQwenAdapter` 使用百炼 compatible-mode Responses，文本增量、reasoning、usage 和 Tool call 都规范化为 Runtime 内部事件；DeepSeek V4.1 Flash、Qwen3.8 Flash、Qwen4 Max、Kimi 共用这条路径。
+- 图片使用 data URL；视频附件只在目录声明 `video` 能力的活跃模型上由 `src/lib/agent/adapters/bailian-qwen-native.ts` 委托 DashScope 原生端点处理，其它模型返回明确错误，不回落到已退役的 `qwen3.7-plus`。
 
 ### Provider Adapter 选择
 
@@ -86,8 +97,8 @@
 ### 百炼 Embedding
 
 - RAG 入口在 `src/lib/rag/embedding.ts`，调用 `embedQuery()` 把查询文本转成 1024 维向量。
-- Qwen 聊天与向量检索都使用 `bailian` provider 凭据，但调用不同端点：聊天由 `BailianQwenAdapter` 发往工作空间端点，embedding 使用独立的向量接口。
-- embedding 失败时系统降级为纯关键词检索，不会阻塞普通对话；Qwen 聊天不可用时则从服务端模型目录隐藏。
+- 聊天与向量检索都使用 `bailian` provider 凭据，但调用不同端点：聊天由 `BailianQwenAdapter` 发往工作空间 `/compatible-mode/v1`，embedding 使用独立的向量接口。
+- embedding 失败时系统降级为纯关键词检索，不会阻塞普通对话；百炼聊天凭据不可用时，三款公开模型从服务端模型目录隐藏并返回原因。
 
 ## 相关文档
 

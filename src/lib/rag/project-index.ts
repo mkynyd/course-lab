@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/db";
 import { createTextMessage } from "@/lib/deepseek";
-import { DEEPSEEK_CHAT_MODEL } from "@/lib/chat/model-catalog";
-import { getProviderApiKey } from "@/lib/data/provider-access";
+import { modelForTask } from "@/lib/models/task-routing";
+import { getTextCompletionAccess } from "@/lib/models/text-access";
 export { FILE_CATEGORIES, type FileCategory } from "@/lib/file-categories";
 import { invalidateFileSelectCache } from "@/lib/cache/rag-file-select-cache";
 import { getEffectiveFileContent } from "@/lib/files/content-fingerprint";
@@ -241,14 +241,14 @@ export async function generateFileIndexMetadata(input: {
 
   let apiKey: string;
   try {
-    apiKey = await getProviderApiKey(input.userId, "deepseek");
+    apiKey = (await getTextCompletionAccess(input.userId)).apiKey;
   } catch {
     return fallback;
   }
 
   try {
     const output = await createTextMessage(apiKey, {
-      model: DEEPSEEK_CHAT_MODEL,
+      model: modelForTask("background"),
       maxTokens: 500,
       temperature: 0,
       system: "你是课程资料索引器。只能输出 JSON，不要输出解释。",

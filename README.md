@@ -143,7 +143,7 @@ Agent 事件以 `event: agent` 行的形式注入到 `/api/chat` 的 SSE 流。
 
 - `skill_activated` / `skill_suggested` / `skill_deactivated` — Skill 状态变化。
 - `web_access_enabled` — 当前请求启用联网。
-- `model_adapter_selected` — 当前使用的模型 provider（DeepSeek / Bailian Qwen）。
+- `model_adapter_selected` — 当前实际使用的 provider（统一为百炼 Responses；旧 DeepSeek 仅迁移兼容）。
 - `approval_required` — 历史任务兼容事件，新工具调用通过服务端校验后自动执行。
 - `tool_started` / `tool_completed` / `tool_failed` — 工具执行生命周期。
 
@@ -155,10 +155,11 @@ Agent 事件以 `event: agent` 行的形式注入到 `/api/chat` 的 SSE 流。
 
 ### 多模型流式对话
 
-- 新普通会话和新项目默认使用 DeepSeek V4.1 Flash（`deepseek-flash`）。已有会话保留自身选择，已有项目的新对话继承项目默认；历史模型在发起新请求时升级到同供应商的活跃模型，历史账单不改写。
-- 活跃模型包括 DeepSeek V4.1 Flash（`deepseek-flash`）、Qwen3.8-Flash 和 Qwen3.8-Max，均支持文本与图片输入。DeepSeek 已把 V4 Flash、V4 Flash Vision Exp 与 V4 Pro 统一路由到 V4.1 Flash，平台侧只保留 `deepseek-flash` 用于新请求，历史 ID 仅用于历史消息与账单。Qwen 需启用 `MODEL_QWEN_ENABLED`、配置百炼工作空间，并为目标账号提供有效聊天凭证。不可用或请求失败时显示原因，保留当前选择、草稿和附件，由用户手动选择其他模型。
-- 三个聊天适配器使用 Responses，平台管理历史、工具策略校验和调用结果；原生图片在当前工具回合间保留。
-- PDF/DOCX 聊天输入先提取正文，扫描 PDF 转为有数量上限的页图；Qwen 视频附件走独立的 DashScope 兼容路径。独立文档解析保留。聊天图片附件会持久化并在历史回合中重新鉴权渲染，支持缩略图网格与大图查看器。
+- 新普通会话默认「自动 · 均衡」；手动模式新对话仍默认 DeepSeek V4.1 Flash（`deepseek-flash`）。已有会话保留自身选择，已有项目的新对话继承项目默认；历史模型在发起新请求时升级到活跃模型，历史账单不改写。
+- 生产生成式供应商统一为阿里云百炼（OpenAI 兼容 Responses API），配置 `BAILIAN_WORKSPACE_ID` 与百炼 Key 即可。用户选择器只提供 DeepSeek V4.1 Flash（`deepseek-flash`，默认主力）、Qwen3.8 Flash（`qwen3.8-flash`，快速/OCR/标题/意图）与 Qwen4 Max（`qwen4-max`，旗舰/长文档/复杂 Agent/成果物）。`kimi-k3.1-pro` 仅限 Deep Research 内部调用，不出现在选择器、也不接受请求参数指定；`qwen3.8-omni-flash` 预留未接入。任务分工集中在 `src/lib/models/task-routing.ts`，用户手动选择不会覆盖标题、意图、索引、论文排版等后台任务路由。
+- 自动模式三档为快速 / 均衡 / 深度（Execution Profile），手动模式三档为所选模型的推理强度。一个连续 Agent Loop 冻结 ModelBinding，不因峰谷价格逐轮切模；手动主模型不被静默替换。每次主调用写 `ModelUsageRecord`，价格版本与峰谷档按请求开始时间冻结，无价格时标记 unknown。
+- 活跃聊天模型统一使用百炼 Responses，平台管理历史、工具策略校验和调用结果；原生图片在当前工具回合间保留。
+- PDF/DOCX 聊天输入先提取正文，扫描 PDF 转为有数量上限的页图；视频附件只在目录声明视频能力的活跃模型上走 DashScope 原生端点，未知模型明确拒绝，不会回落到退役模型。独立文档解析保留。聊天图片附件会持久化并在历史回合中重新鉴权渲染，支持缩略图网格与大图查看器。
 - `AGENT_PROVIDER_ADAPTER=responses` 为默认配置，`legacy` 为兼容别名；旧 Pi POC 不用于当前活跃模型。各供应商可独立暂停，暂停后请求返回 503。
 - SSE 流式输出，Markdown / KaTeX / Mermaid / 代码高亮实时渲染。
 - 集中式 API Key 管理：用户不需要自行申请 Key，由管理员通过注册码体系统一配置。
@@ -200,7 +201,7 @@ Agent 事件以 `event: agent` 行的形式注入到 `/api/chat` 的 SSE 流。
 | 语言 | TypeScript 5, React 19 |
 | 数据库 | PostgreSQL 16 + pgvector 0.8 |
 | ORM | Prisma 7.8 |
-| AI 调用 | ProviderAdapter：DeepSeek / Bailian Qwen 两家 Responses 原生 Function Calling |
+| AI 调用 | ProviderAdapter：阿里云百炼 Responses 兼容 Function Calling（单一生产供应商）；旧 DeepSeek / 火山仅历史兼容 |
 | 缓存 | Redis 7 + TanStack Query + React `cache()` |
 | 认证 | NextAuth.js v5 (Credentials Provider, JWT) |
 | 样式 | Tailwind CSS 4 |
@@ -260,7 +261,7 @@ src/
 │   │   ├── runtime-events.ts           # 结构化 Runtime 事件
 │   │   ├── runtime-mode.ts             # legacy / shadow / new 显式策略
 │   │   ├── context/                    # 项目/文件归属与视觉上下文组装
-│   │   ├── adapters/                   # Provider Adapter（DeepSeek / Bailian Qwen，Responses 原生）
+│   │   ├── adapters/                   # Provider Adapter（百炼 Responses 兼容；旧 DeepSeek / 火山迁移兼容）
 │   │   ├── providers/                  # Provider delta/usage 规范化
 │   │   ├── loop/agent-loop.ts          # 唯一模型工具循环
 │   │   ├── tools/tool-runner.ts        # Policy/审批/执行/审计状态机
@@ -361,7 +362,7 @@ src/
          → AgentRuntime.run(AgentRunInput)
          → ContextAssembler + ConversationPersistence
          → Skill Router / RAG / 确定性 prelude
-         → ProviderAdapter（DeepSeek / Bailian Qwen 均走 Responses 原生 Function Calling）
+         → ProviderAdapter（百炼 Responses 兼容 Function Calling）
          → Agent Loop（规范化调用、Policy、ToolRunner、continuation）
          → 结构化 AgentEvent
          → SSE Adapter（保持既有 data/event 格式与响应头）
@@ -395,7 +396,7 @@ Runtime prelude 规划工具，或 ProviderAdapter 规范化模型 tool_use
 | 客户端状态 | TanStack Query | 30s stale, 5min GC, 精确失效 |
 | 请求去重 | React `cache()` 数据层 | 单次 request 内 DB 查询去重 |
 | 应用缓存 | Redis + 内存降级 | 滑动窗口限流, 导出缓存 1h TTL |
-| 外部 API | DeepSeek KV；Bailian Qwen 用量统计 | 缓存实验默认关闭 |
+| 外部 API | 百炼上下文缓存与用量统计 | 缓存实验默认关闭 |
 
 ### Agent 数据模型
 
@@ -467,11 +468,10 @@ cp .env.example .env
 | `CHAT_INTELLIGENT_UI_ENABLED` | 持久聊天的交互式回答试用开关，默认 `0` |
 | `CHAT_INTELLIGENT_UI_RENDER` | 显示已校验的交互内容，默认 `1`。设为 `0` 时显示文字正文 |
 | `AGENT_PROVIDER_ADAPTER` | 默认 `responses`；兼容 `legacy` 别名，拒绝旧 `pi` / `pi-ai` 配置 |
-| `AGENT_RESPONSES_DEEPSEEK_ENABLED` / `AGENT_RESPONSES_BAILIAN_ENABLED` | 默认启用；设为 `false` 暂停对应供应商并返回 503，不自动切换协议 |
-| `MODEL_QWEN_ENABLED` | Qwen3.8-Flash 开放开关，示例默认 `false`；设为 `true` 前须验证目标账号的实际聊天权限，只有 Embedding 权限不足以开放默认聊天 |
+| `AGENT_RESPONSES_BAILIAN_ENABLED` | 默认启用；设为 `false` 暂停百炼并返回 503，不自动切换协议 |
 | `ANYSEARCH_API_KEY` | 平台级联网搜索基础设施密钥（仅服务端读取）。`web.search` 优先走 AnySearch，再回退 Bing RSS 与 DuckDuckGo；留空则跳过 AnySearch，本地开发仍可搜索 |
 | `SCIVERSE_API_TOKEN` | 平台级学术检索基础设施密钥（仅服务端读取）。`sciverse.search` / `sciverse.semantic_search` / `sciverse.read` / `sciverse.paper_relations` / `sciverse.resource` 直连 Sciverse API（`sciverse.search` 的高层 filterIntent 由服务器按 `/meta-catalog` 校验后编译，目录不可用时降级为基础检索）；留空则这些工具返回 `SCIVERSE_NOT_CONFIGURED`，不影响其他工具 |
-| `BAILIAN_WORKSPACE_ID` | 启用 Qwen 聊天时必填 |
+| `BAILIAN_WORKSPACE_ID` | 百炼业务空间 ID，聊天与 Embedding 必填 |
 | `QINIU_ACCESS_KEY` / `QINIU_SECRET_KEY` | 七牛云 Kodo 密钥（生产必填） |
 | `QINIU_BUCKET` | Kodo 空间名 |
 | `AUTH_URL` | 生产环境填写实际访问域名，如 `https://app.example.com` |

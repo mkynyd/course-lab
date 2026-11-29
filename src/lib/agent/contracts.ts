@@ -1,3 +1,4 @@
+import type { ModelBinding } from "@/lib/models/affinity";
 import type { ServerFileAttachment } from "@/lib/chat/router";
 import type { MediaRef } from "./context/media-ref";
 import type { DeepSeekMessage } from "@/lib/deepseek";
@@ -8,7 +9,7 @@ import type { AgentRuntimeEvent } from "./runtime-events";
 import type { AgentRuntimeMode } from "./runtime-mode";
 import type { UISurface } from "@/lib/chat/intelligent-ui/catalog";
 
-export type ProviderName = "deepseek" | "minimax" | "bailian";
+export type ProviderName = "volcengine" | "deepseek" | "minimax" | "bailian";
 /**
  * 目录已知的全部模型 ID（活跃 + 历史别名）。
  * 新请求在 sendMessageSchema 层已限定为活跃模型；历史别名保留给
@@ -35,8 +36,15 @@ export interface AgentRunInput {
   };
   model: {
     requestedModel: AgentModel;
+    /** P1 混合交互：auto = 执行模式路由；manual = 锁定主 Agent 逻辑模型。 */
+    selectionMode?: "auto" | "manual";
+    executionProfile?: "fast" | "balanced" | "deep";
     thinkingEnabled: boolean;
     reasoningEffort: ReasoningEffortLevel;
+    /** 调用场景，用于强制内部模型（如 Kimi）不溢出到普通业务；缺省 chat。 */
+    usageScope?: "chat" | "background" | "deep_research";
+    /** 本次请求的模型绑定（在安全边界创建，运行中不变）。 */
+    binding?: import("@/lib/models/affinity").ModelBinding;
   };
   capabilities: {
     webSearchActive: boolean;
@@ -91,6 +99,8 @@ export interface AgentCompletion {
   provider: ProviderName;
   model: AgentModel;
   usage: AgentUsage | null;
+  /** Frozen binding for this continuous loop; persisted by callers. */
+  modelBinding?: ModelBinding;
   sources: AgentSource[];
   intelligentUI?: { surface: UISurface; round: number };
 }

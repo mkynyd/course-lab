@@ -6,10 +6,10 @@ import { Check, ChevronDown } from "lucide-react";
 import { Slider as SliderPrimitive } from "radix-ui";
 import {
   chatModelLabel,
-  providerForChatModel,
   REASONING_EFFORT_LEVELS,
   type ReasoningEffortLevel,
 } from "@/lib/chat/model-catalog";
+import { EXECUTION_PROFILES, type ExecutionProfile } from "@/lib/models/router";
 import { Button } from "@/components/ui/button";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { cn } from "@/lib/utils";
@@ -21,6 +21,11 @@ const EFFORT_LABELS: Record<ReasoningEffortLevel, string> = {
 };
 
 const LAST_EFFORT_INDEX = REASONING_EFFORT_LEVELS.length - 1;
+const PROFILE_LABELS: Record<ExecutionProfile, string> = {
+  fast: "快速",
+  balanced: "均衡",
+  deep: "深度",
+};
 const EFFORT_SPRING = { stiffness: 480, damping: 38, mass: 0.8, restDelta: 0.001, restSpeed: 0.01 };
 
 export function ReasoningControls({
@@ -30,6 +35,9 @@ export function ReasoningControls({
   value,
   onChange,
   disabled,
+  autoMode = false,
+  profile = "balanced",
+  onProfileChange,
 }: {
   model?: string;
   models?: readonly { value: string; label: string }[];
@@ -37,11 +45,16 @@ export function ReasoningControls({
   value: ReasoningEffortLevel;
   onChange: (value: ReasoningEffortLevel) => void;
   disabled?: boolean;
+  autoMode?: boolean;
+  profile?: ExecutionProfile;
+  onProfileChange?: (profile: ExecutionProfile) => void;
 }) {
   const modelsId = useId();
   const [modelsOpen, setModelsOpen] = useState(false);
   const modelLabel = model ? chatModelLabel(model) : undefined;
-  const selectedIndex = REASONING_EFFORT_LEVELS.indexOf(value);
+  const selectedIndex = autoMode
+    ? EXECUTION_PROFILES.indexOf(profile)
+    : REASONING_EFFORT_LEVELS.indexOf(value);
   const reducedMotion = useReducedMotion();
   const position = useSpring(selectedIndex, EFFORT_SPRING);
   const sliderStyle: MotionStyle & { "--effort-position": MotionValue<number> } = { "--effort-position": position };
@@ -101,38 +114,31 @@ export function ReasoningControls({
     const index = commit && !disabled ? Math.round(pointerPosition(event.clientX, gesture)) : selectedIndex;
     if (reducedMotion) position.jump(index);
     else position.set(index);
-    if (index !== selectedIndex) onChange(REASONING_EFFORT_LEVELS[index]);
+    if (index === selectedIndex) return;
+    if (autoMode) {
+      const next = EXECUTION_PROFILES[index];
+      if (next && onProfileChange) onProfileChange(next);
+      return;
+    }
+    const next = REASONING_EFFORT_LEVELS[index];
+    if (next) onChange(next);
   }
 
 
-  if (model && providerForChatModel(model) !== "deepseek") {
-    return (
-      <ToggleGroup
-        type="single"
-        value={value === "max" ? "max" : "high"}
-        onValueChange={(next) => {
-          if (next === "high" || next === "max") onChange(next);
-        }}
-        disabled={disabled}
-        spacing={1}
-        aria-label="思考深度"
-        className="grid w-full grid-cols-2 rounded-full bg-[var(--color-panel-muted)] p-1"
-      >
-        <ToggleGroupItem value="high" className="h-9 rounded-full text-xs">快速</ToggleGroupItem>
-        <ToggleGroupItem value="max" className="h-9 rounded-full text-xs">深度</ToggleGroupItem>
-      </ToggleGroup>
-    );
-  }
-
-  const canChooseModel = Boolean(onModelChange && models?.length);
-  const levelLabel = EFFORT_LABELS[value];
+  const canChooseModel = !autoMode && Boolean(onModelChange && models?.length);
+  const levelLabel = autoMode ? PROFILE_LABELS[profile] : EFFORT_LABELS[value];
   return (
     <motion.div
       className="chat-reasoning-slider w-full px-0 pb-1 pt-1"
       style={sliderStyle}
     >
       <div className="flex w-full min-w-0 flex-col items-center gap-1.5">
-        {canChooseModel ? (
+        {autoMode ? (
+          <span className="flex max-w-full items-center gap-1.5 truncate text-[15px] text-[var(--color-text-secondary)]">
+            <span className="font-medium text-[var(--color-text-primary)]">自动</span>
+            <span className="chat-reasoning-effort-label">{levelLabel}</span>
+          </span>
+        ) : canChooseModel ? (
           <Button
             type="button"
             variant="ghost"
@@ -203,7 +209,7 @@ export function ReasoningControls({
         <div aria-hidden className="chat-reasoning-slider-track relative h-full w-full rounded-full border border-[var(--color-border-light)] bg-[var(--color-surface)]">
           <span className="chat-reasoning-slider-range absolute bottom-[0.375rem] left-[0.3125rem] top-[0.375rem] rounded-l-full bg-[var(--effort-color)]" />
           <span className="pointer-events-none absolute inset-y-0 inset-x-[1.3125rem] flex items-center justify-between">
-            {REASONING_EFFORT_LEVELS.map((effort) => (
+            {(autoMode ? EXECUTION_PROFILES : REASONING_EFFORT_LEVELS).map((effort) => (
               <span key={effort} className="chat-reasoning-slider-mark size-1.5 rounded-full bg-[var(--color-text-tertiary)]/45" />
             ))}
           </span>
@@ -219,6 +225,11 @@ export function ReasoningControls({
           step={1}
           disabled={disabled}
           onValueChange={([index]) => {
+            if (autoMode) {
+              const next = EXECUTION_PROFILES[index];
+              if (next && onProfileChange) onProfileChange(next);
+              return;
+            }
             const next = REASONING_EFFORT_LEVELS[index];
             if (next) onChange(next);
           }}
@@ -226,8 +237,8 @@ export function ReasoningControls({
         >
           <SliderPrimitive.Thumb
             ref={keyboardThumb}
-            aria-label="思考深度"
-            aria-valuetext={EFFORT_LABELS[value]}
+            aria-label={autoMode ? "执行模式" : "思考深度"}
+            aria-valuetext={levelLabel}
             className="block size-10"
           />
         </SliderPrimitive.Root>

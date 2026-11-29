@@ -73,7 +73,7 @@ describe("compression", () => {
       expect(mockedCompleteChat).not.toHaveBeenCalled();
     });
 
-    it("calls DeepSeek V4 Flash and returns summary", async () => {
+    it("calls the active default model and returns summary", async () => {
       mockedCompleteChat.mockResolvedValueOnce({
         content: "摘要内容",
         usage: null,
@@ -98,7 +98,7 @@ describe("compression", () => {
       expect(mockedCompleteChat).toHaveBeenCalledWith(
         "key",
         expect.objectContaining({
-          model: "deepseek-flash",
+          model: "qwen3.8-flash",
           messages: expect.arrayContaining([
             expect.objectContaining({ role: "system" }),
             expect.objectContaining({ role: "user" }),

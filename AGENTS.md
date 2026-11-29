@@ -27,6 +27,16 @@ REPOSITORY_INDEX.md
 2. 该模块与哪些文件有依赖关系
 3. 有哪些现有模式（如 Anthropic SDK 统一调用、SSE 流式 tee 分流、归属校验链路）必须保持一致
 
+## 模型供应商约束（2026-11-29）
+
+- 生产生成式模型只允许火山方舟（`volcengine`）与阿里云百炼（`bailian`）。两者复用现有 OpenAI 兼容 Responses Client、SSE 解析、工具执行器和 Agent Loop；Adapter 只做配置与差异适配，不新增 SDK 或第二套协议栈。
+- 旧 DeepSeek/MiniMax Adapter 仅作迁移兼容，不得配置为生产自动路由目标。
+- 模型 ID、上下文、最大输出、推理档位映射、服务等级和价格不得散落硬编码；统一走 `src/lib/models/registry.ts` 与 `pricing.ts`。
+- 一个连续 Agent Loop 必须冻结 ModelBinding；不得因峰谷价格逐轮切换模型或供应商。只在新的用户请求、独立子 Agent、独立 TaskNode、完成阶段、Checkpoint 重规划或已验证恢复边界重路由。
+- 手动选择只锁定主 Agent 逻辑模型；不得静默替换为另一个逻辑模型。子任务、视觉、Embedding、Reranker 和验证可自主路由。
+- 每次真实模型调用写 Usage Ledger；无价格时标记 unknown，不得按零成本。历史记录保留原价格版本。
+- Provider 凭证只保存在服务端；不得进入前端、日志、Workspace、模型上下文或仓库。
+
 ## 完成工作后
 
 **每次完成构建或修改后**，必须更新 `REPOSITORY_INDEX.md`（该文件已加入 `.gitignore`，仅本地维护，不要提交到 Git）：
@@ -187,9 +197,3 @@ README主要内容为：
 部署
 贡献
 ```
-
-
-
-## 测试账号
-
-@ LOCALTEST.md

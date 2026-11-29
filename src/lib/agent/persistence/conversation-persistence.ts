@@ -105,6 +105,7 @@ export interface ConversationPersistence {
     cacheHitTokens: number | null;
     cacheMissTokens: number | null;
     sources: AgentSource[];
+    metadata?: Record<string, unknown>;
   }): Promise<void>;
   deleteMessage(messageId: string): Promise<void>;
   updateTitle(input: {

@@ -18,10 +18,10 @@ function context() {
 }
 
 describe("formatting fence", () => {
-  it("uses matching DeepSeek model and provider in new formatting checkpoints", () => {
+  it("uses matching default model and provider in new formatting checkpoints", () => {
     const checkpoint = formattingCheckpoint("task-1");
-    expect(checkpoint.model).toMatchObject({ provider: "deepseek", name: "deepseek-flash" });
-    expect(checkpoint.request?.model).toBe("deepseek-flash");
+    expect(checkpoint.model).toMatchObject({ provider: "bailian", name: "qwen4-max" });
+    expect(checkpoint.request?.model).toBe("qwen4-max");
   });
   it("binds the lease instant instead of relying on the database session time zone", async () => {
     const queryRaw = vi.fn().mockResolvedValue([{ id: "exec-1" }]);

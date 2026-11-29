@@ -16,7 +16,7 @@ describe("Qwen Responses adapter", () => {
     const round = await adapter.startRound({ ...params, model: "qwen3.8-flash", activeTools: [], attachments: [image] });
     await collect(round.events);
     expect(requests[0].url).toBe("https://workspace.cn-beijing.maas.aliyuncs.com/compatible-mode/v1/responses");
-    expect(requests[0].body).toMatchObject({ model: "qwen3.8-flash", store: false, reasoning: { effort: "high" } });
+    expect(requests[0].body).toMatchObject({ model: "qwen3.8-flash", store: false, reasoning: { effort: "xhigh" } });
     expect(requests[0].body).not.toHaveProperty("previous_response_id");
     expect(JSON.stringify(requests[0].body)).toContain("data:image/png;base64,cG5n");
   });
@@ -44,7 +44,7 @@ describe("Qwen 视频兼容委托", () => {
     });
     await collect(round.events);
     expect(native.urls[0]).toBe("https://ws.cn-beijing.maas.aliyuncs.com/api/v1/services/aigc/multimodal-generation/generation");
-    expect(native.bodies[0]).toMatchObject({ model: "qwen3.7-plus" });
+    expect(native.bodies[0]).toMatchObject({ model: "qwen3.8-flash" });
   });
 
   it("continueRound stays on the native path while video remains in the transcript", async () => {

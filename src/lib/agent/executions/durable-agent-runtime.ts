@@ -62,6 +62,9 @@ function providerForModel(model: AgentRunInput["model"]["requestedModel"]) {
 export function buildInitialAgentCheckpoint(
   input: AgentRunInput
 ): AgentCheckpoint {
+  const activeModel = activeModelForStoredModel(
+    input.model.requestedModel as CatalogModelId
+  );
   return {
     version: 2,
     items: [
@@ -85,8 +88,8 @@ export function buildInitialAgentCheckpoint(
     ],
     round: 0,
     model: {
-      provider: providerForModel(input.model.requestedModel),
-      name: input.model.requestedModel,
+      provider: providerForModel(activeModel),
+      name: activeModel,
     },
     skill: {
       id: input.capabilities.manualSkillId ?? null,
@@ -102,7 +105,7 @@ export function buildInitialAgentCheckpoint(
       ...(input.prompt.hiddenPrompt
         ? { hiddenPrompt: input.prompt.hiddenPrompt }
         : {}),
-      model: input.model.requestedModel,
+      model: activeModel,
       thinkingEnabled: input.model.thinkingEnabled,
       reasoningEffort: input.model.reasoningEffort,
       webSearchActive: input.capabilities.webSearchActive,
@@ -863,7 +866,10 @@ export function createDurableAgentExecutionHandler(input: {
         };
         await context.saveCheckpoint(checkpoint);
       }
-      const continuation = continuationFromItems(checkpoint.items, checkpoint.model.provider === "deepseek");
+      const continuation = continuationFromItems(
+        checkpoint.items,
+        checkpoint.model.provider === "deepseek" || checkpoint.model.provider === "volcengine"
+      );
       runInput.durable = {
         ...runInput.durable!,
         continuationMessages: continuation.messages,

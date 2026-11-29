@@ -10,28 +10,26 @@ const response = (body: unknown) => ({ status: "completed", output_text: JSON.st
 beforeEach(() => {
   vi.clearAllMocks();
   vi.stubEnv("BAILIAN_WORKSPACE_ID", "test-workspace");
-  vi.stubEnv("MODEL_QWEN_ENABLED", "true");
   mocks.key.mockResolvedValue("test-key");
   mocks.quota.mockResolvedValue({ allowed: true });
 });
 describe("independent solvers and bounded verification", () => {
-  it("stores same-model candidates for review when Qwen is disabled", async () => {
-    vi.stubEnv("MODEL_QWEN_ENABLED", "false");
+  it("runs the primary solve on DeepSeek and the second opinion on Qwen4 Max", async () => {
     mocks.post.mockResolvedValueOnce(response(solution)).mockResolvedValueOnce(response(solution)).mockResolvedValueOnce(response({ deepseekCorrect: true, qwenCorrect: true, evidenceComplete: true, reason: "复算通过" }));
     const progress = vi.fn().mockResolvedValue(undefined);
     const result = await solveSelectedQuestion({ userId: "owner", question: "题目", syllabus: "", sources: [], progress });
-    expect(mocks.key.mock.calls.map(call => call[1])).toEqual(["deepseek", "deepseek", "deepseek"]);
-    expect(mocks.post.mock.calls.map(call => call[0].body.model)).toEqual(["deepseek-flash", "deepseek-flash", "deepseek-flash"]);
-    expect(result.candidateModels).toEqual({ deepseek: "deepseek-flash", qwen: "deepseek-flash" });
-    expect(result.solution).toBeNull();
-    expect(progress).toHaveBeenCalledWith("DeepSeek 第二份独立解析");
+    expect(mocks.key.mock.calls.map(call => call[1])).toEqual(["bailian", "bailian", "bailian"]);
+    expect(mocks.post.mock.calls.map(call => call[0].body.model)).toEqual(["deepseek-flash", "qwen4-max", "deepseek-flash"]);
+    expect(result.candidateModels).toEqual({ deepseek: "deepseek-flash", qwen: "qwen4-max" });
+    expect(result.solution).toEqual(solution);
+    expect(progress).toHaveBeenCalledWith("第二模型独立解析");
   });
-  it("uses DeepSeek for OCR and extraction when Qwen is disabled, including billed model provenance", async () => {
-    vi.stubEnv("MODEL_QWEN_ENABLED", "false");
+  it("routes OCR and extraction to Qwen3.8 Flash through Bailian", async () => {
     mocks.post.mockResolvedValue(response(solution));
-    await studyModelJson({ userId: "owner", provider: "bailian", prompt: "题目", schema: solutionSchema });
-    expect(mocks.key).toHaveBeenCalledWith("owner", "deepseek");
-    expect(mocks.usage).toHaveBeenCalledWith(expect.objectContaining({ model: "deepseek-flash", provider: "deepseek" }));
+    await studyModelJson({ userId: "owner", provider: "bailian", task: "ocr", prompt: "题目", schema: solutionSchema });
+    expect(mocks.key).toHaveBeenCalledWith("owner", "bailian");
+    expect(mocks.post.mock.calls[0][0].body.model).toBe("qwen3.8-flash");
+    expect(mocks.usage).toHaveBeenCalledWith(expect.objectContaining({ model: "qwen3.8-flash", provider: "bailian" }));
   });
   it("passes identical evidence to independent solvers and adopts DeepSeek only after verification", async () => {
     mocks.post.mockResolvedValueOnce(response(solution)).mockResolvedValueOnce(response({ ...solution, explanation: "另一种推导" })).mockResolvedValueOnce(response({ deepseekCorrect: true, qwenCorrect: true, evidenceComplete: true, reason: "复算通过" }));
