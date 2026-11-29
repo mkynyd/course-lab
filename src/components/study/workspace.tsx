@@ -329,8 +329,8 @@ export function StudyWorkspace() {
               aria-pressed={tab === value}
               className={
                 tab === value
-                  ? "h-10 bg-[var(--color-accent-muted)] px-4 text-[var(--color-accent)]"
-                  : "h-10 bg-transparent px-4 text-[var(--color-text-secondary)]"
+                  ? "h-10 gap-3 bg-[var(--color-accent-muted)] ps-4 btn-optical-end text-[var(--color-accent)]"
+                  : "h-10 gap-3 bg-transparent ps-4 btn-optical-end text-[var(--color-text-secondary)]"
               }
               onClick={() => {
                 setTab(value);
@@ -342,7 +342,7 @@ export function StudyWorkspace() {
             </Button>
           ))}
         </nav>
-        <Button className="ml-auto h-10 px-4" onClick={() => setCreating(true)}>
+        <Button className="ml-auto h-10 gap-3 ps-4 btn-optical-end" onClick={() => setCreating(true)}>
           <Plus />
           新建题集
         </Button>

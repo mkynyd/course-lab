@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, Send, Sparks } from "iconoir-react";
@@ -13,6 +14,7 @@ interface PageFileDetail {
   id: string;
   originalName: string;
   projectId: string | null;
+  projectName?: string | null;
 }
 
 /**
@@ -69,6 +71,19 @@ export default function FileDetailPage() {
           <span aria-hidden className="shrink-0 text-[var(--color-text-tertiary)]">
             /
           </span>
+          {file?.projectId && (
+            <>
+              <Link
+                href={`/projects/${file.projectId}`}
+                className="max-w-40 shrink-0 truncate text-[var(--color-text-tertiary)] transition-colors hover:text-[var(--color-text-secondary)]"
+              >
+                {file.projectName ?? "所属项目"}
+              </Link>
+              <span aria-hidden className="shrink-0 text-[var(--color-text-tertiary)]">
+                /
+              </span>
+            </>
+          )}
           <span className="truncate font-medium text-[var(--color-text-primary)]">
             {file?.originalName ?? "加载中…"}
           </span>

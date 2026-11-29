@@ -471,7 +471,7 @@ export function ChatInput({
           onChange={(event) => addFiles(event.target.files)}
         />
 
-        <div className="flex min-h-14 items-center gap-2 px-2.5 py-1.5 md:min-h-[3.75rem] md:gap-2.5 md:px-3 md:py-3">
+        <div className="flex min-h-14 items-center gap-2 px-1.5 py-1.5 md:min-h-[3.75rem] md:gap-2.5 md:px-3 md:py-3">
           <Popover open={toolsOpen} onOpenChange={setToolsOpen}>
             <PopoverTrigger asChild>
               <Button

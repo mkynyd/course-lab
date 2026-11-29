@@ -169,7 +169,7 @@ export function ModelSelector({
   const detailEntry = auto ? undefined : catalogEntry(current?.value ?? "");
 
   const triggerClassName = cn(
-    "h-9 shrink-0 rounded-full bg-transparent px-2 text-[13px] font-normal text-[var(--color-text-secondary)] transition-[background-color,color,transform] hover:bg-[var(--color-interaction-hover)] hover:text-[var(--color-text-primary)] active:scale-[0.97] focus-visible:bg-[var(--color-interaction-active)] focus-visible:text-[var(--color-text-primary)]",
+    "model-trigger h-9 shrink-0 rounded-full bg-transparent text-[13px] font-normal text-[var(--color-text-secondary)] transition-[background-color,color,transform] hover:bg-[var(--color-interaction-hover)] hover:text-[var(--color-text-primary)] active:scale-[0.97] focus-visible:bg-[var(--color-interaction-active)] focus-visible:text-[var(--color-text-primary)]",
     compact && "md:max-w-[14rem]",
     className
   );
@@ -186,7 +186,11 @@ export function ModelSelector({
             <span className="truncate">{triggerLabel}</span>
             <ChevronDown
               data-icon="inline-end"
-              className={cn("transition-transform motion-reduce:transition-none", desktopOpen && "rotate-180")}
+              className={cn(
+                "transition-transform motion-reduce:transition-none",
+                // compact 浮层向上弹出：闭合态箭头朝上指向内容方向（R-1.8）
+                compact ? !desktopOpen && "rotate-180" : desktopOpen && "rotate-180"
+              )}
             />
           </Button>
         </PopoverTrigger>
@@ -284,7 +288,7 @@ export function ModelSelector({
           variant="ghost"
           size="sm"
           disabled={disabled}
-          className={cn("h-9 max-w-[7.5rem] px-1.5 md:hidden", triggerClassName)}
+          className={cn("h-9 max-w-[7.5rem] md:hidden", triggerClassName)}
           aria-label="选择模型"
         >
           <span className="truncate">{mobileTriggerLabel}</span>

@@ -54,6 +54,7 @@ export async function GET(
       category: true,
       categoryConfidence: true,
       projectId: true,
+      project: { select: { name: true } },
       createdAt: true,
       updatedAt: true,
       resources: { select: { id: true, relativePath: true } },
@@ -90,6 +91,7 @@ export async function GET(
       category: file.category,
       categoryConfidence: file.categoryConfidence,
       projectId: file.projectId,
+      projectName: file.project?.name ?? null,
       createdAt: file.createdAt,
       updatedAt: file.updatedAt,
       resources: file.resources.map((resource) => ({

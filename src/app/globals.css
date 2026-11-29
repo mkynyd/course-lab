@@ -1516,3 +1516,26 @@ pre code {
     @apply font-sans;
   }
 }
+
+/* ---- Capsule trigger geometry (design spec R-1.1 / R-1.3 / R-1.5) ----
+   Icon-side inset = r - ri keeps the chevron concentric with the pill cap;
+   text-side inset adds the 0.2146r optical compensation. --trigger-h tracks
+   the same touch-target override that sets min-height: 44px below 640px /
+   coarse pointers, so both breakpoints stay concentric without literals. */
+.model-trigger {
+  --trigger-h: 2.25rem;
+  --trigger-icon: 0.875rem;
+  padding-inline-start: calc(0.5rem + 0.2146 * var(--trigger-h) / 2);
+  padding-inline-end: calc(var(--trigger-h) / 2 - var(--trigger-icon) / 2);
+}
+
+@media (pointer: coarse), (max-width: 640px) {
+  .model-trigger {
+    --trigger-h: 2.75rem;
+  }
+}
+
+/* Text-side optical compensation for 1rem-inline-padding buttons (R-1.3). */
+.btn-optical-end {
+  padding-inline-end: calc(1rem + 0.2146 * var(--radius-lg));
+}

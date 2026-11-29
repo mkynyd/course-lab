@@ -153,65 +153,67 @@ export function FileLibraryRow({
         />
       )}
 
-      {/* 整行点击打开详情；内容区是按钮而不是链接，避免嵌套交互元素 */}
-      <button
-        type="button"
-        onClick={() => onPreview(file)}
-        className="flex min-w-0 flex-1 items-center gap-3 rounded-[var(--radius-md)] text-left focus-visible:outline-none"
-      >
-        <span className="flex size-8 shrink-0 items-center justify-center">
-          <FileKindIcon mimeType={file.mimeType} originalName={file.originalName} />
-        </span>
+      {/* 文件名是打开详情的按钮；项目名独立成链接，避免按钮嵌套链接，
+          同时让「所属项目」在列表上下文一次点击直达（R-3.3 / R-3.5）。 */}
+      <span className="flex size-8 shrink-0 items-center justify-center">
+        <FileKindIcon mimeType={file.mimeType} originalName={file.originalName} />
+      </span>
 
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-medium text-[var(--color-text-primary)]">
-            <Highlight text={file.originalName} query={query} />
-          </p>
-          <p className="mt-0.5 flex min-w-0 items-center gap-2 text-xs text-[var(--color-text-tertiary)]">
-            {file.projectName ? (
-              <span className="truncate">
-                <Highlight text={file.projectName} query={file.matchKind === "project" ? query : undefined} />
-              </span>
-            ) : (
-              <span className="truncate">未归属项目</span>
-            )}
-            {/* 移动端只保留文件名、项目与状态，分类和大小在更宽的屏幕上出现 */}
-            {file.category && (
-              <>
-                <span aria-hidden className="hidden sm:inline">
-                  ·
-                </span>
-                <span className="hidden truncate sm:inline">{file.category}</span>
-              </>
-            )}
-            <span aria-hidden className="hidden sm:inline">
-              ·
-            </span>
-            <span className="hidden shrink-0 tabular-nums sm:inline">
-              {formatSize(file.size)}
-            </span>
-          </p>
-          {snippet && (
-            <p className="mt-0.5 line-clamp-1 text-xs text-[var(--color-text-tertiary)]">
-              {snippet}
-            </p>
-          )}
-        </div>
-
-        <span
-          className={cn(
-            "shrink-0 rounded-full px-2 py-0.5 text-[11px] leading-5",
-            STATUS_TONE_CLASS[status.tone]
-          )}
-          title={status.hint}
+      <div className="min-w-0 flex-1">
+        <button
+          type="button"
+          onClick={() => onPreview(file)}
+          className="block w-full truncate rounded-[var(--radius-md)] text-left text-sm font-medium text-[var(--color-text-primary)] focus-visible:outline-none"
         >
-          {status.label}
-        </span>
+          <Highlight text={file.originalName} query={query} />
+        </button>
+        <p className="mt-0.5 flex min-w-0 items-center gap-2 text-xs text-[var(--color-text-tertiary)]">
+          {file.projectId && file.projectName ? (
+            <Link
+              href={`/projects/${file.projectId}`}
+              className="truncate transition-colors hover:text-[var(--color-text-primary)]"
+            >
+              <Highlight text={file.projectName} query={file.matchKind === "project" ? query : undefined} />
+            </Link>
+          ) : (
+            <span className="truncate">未归属项目</span>
+          )}
+          {/* 移动端只保留文件名、项目与状态，分类和大小在更宽的屏幕上出现 */}
+          {file.category && (
+            <>
+              <span aria-hidden className="hidden sm:inline">
+                ·
+              </span>
+              <span className="hidden truncate sm:inline">{file.category}</span>
+            </>
+          )}
+          <span aria-hidden className="hidden sm:inline">
+            ·
+          </span>
+          <span className="hidden shrink-0 tabular-nums sm:inline">
+            {formatSize(file.size)}
+          </span>
+        </p>
+        {snippet && (
+          <p className="mt-0.5 line-clamp-1 text-xs text-[var(--color-text-tertiary)]">
+            {snippet}
+          </p>
+        )}
+      </div>
 
-        <span className="hidden w-16 shrink-0 text-right text-xs tabular-nums text-[var(--color-text-tertiary)] sm:block">
-          {formatUpdated(file.updatedAt)}
-        </span>
-      </button>
+      <span
+        className={cn(
+          "shrink-0 rounded-full px-2 py-0.5 text-[11px] leading-5",
+          STATUS_TONE_CLASS[status.tone]
+        )}
+        title={status.hint}
+      >
+        {status.label}
+      </span>
+
+      <span className="hidden w-16 shrink-0 text-right text-xs tabular-nums text-[var(--color-text-tertiary)] sm:block">
+        {formatUpdated(file.updatedAt)}
+      </span>
 
       <DropdownMenu>
         <DropdownMenuTrigger asChild>

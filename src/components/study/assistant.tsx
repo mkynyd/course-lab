@@ -21,7 +21,7 @@ export function StudyAssistant({ notebookId }: { notebookId?: string }) {
     <section>
       <Button
         variant="secondary"
-        className="h-10 px-4"
+        className="h-10 gap-3 ps-4 btn-optical-end"
         onClick={() => setOpen(true)}
       >
         <MessageCircle />

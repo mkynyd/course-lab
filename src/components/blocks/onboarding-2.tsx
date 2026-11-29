@@ -223,7 +223,7 @@ export default function Onboarding2({
               上一步
             </Button>
           )}
-          <Button className="ml-auto h-10 px-4" type="submit" disabled={busy}>
+          <Button className="ml-auto h-10 gap-3 ps-4 btn-optical-end" type="submit" disabled={busy}>
             {busy ? "正在处理…" : step === 3 ? "创建题集" : "下一步"}
             {!busy && step < 3 && <ArrowRight />}
           </Button>

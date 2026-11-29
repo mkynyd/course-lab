@@ -83,6 +83,11 @@ import {
   useDeleteConversation,
 } from "@/lib/hooks/use-conversations";
 import { RenameConversationDialog } from "@/components/chat/rename-conversation-dialog";
+import {
+  HoverCard,
+  HoverCardContent,
+  HoverCardTrigger,
+} from "@/components/ui/hover-card";
 import { useDeleteProject, useProjects } from "@/lib/hooks/use-projects";
 import {
   useConversions,
@@ -94,6 +99,26 @@ import { useSidebarPaperWorkspaces, useSidebarResearchWorkspaces } from "@/lib/h
 const SettingsPanel = dynamic(() => import("@/components/settings/settings-panel").then((m) => m.SettingsPanel));
 const ProfileDialog = dynamic(() => import("@/components/user/profile-dialog").then((m) => m.ProfileDialog));
 const GlobalSearchDialog = dynamic(() => import("@/components/search/global-search-dialog").then((m) => m.GlobalSearchDialog));
+
+const SIDEBAR_PROJECT_TYPE_LABELS: Record<string, string> = {
+  experiment: "实验工作台",
+  review: "资料复习",
+  coding: "代码项目",
+  general: "通用项目",
+};
+
+/** 悬停预览只给当前视角需要的字段：相对时间足以回答「要不要点进去」。 */
+function formatSidebarRelative(value: string): string {
+  const time = new Date(value).getTime();
+  if (Number.isNaN(time)) return "";
+  const diff = Date.now() - time;
+  const day = 24 * 60 * 60 * 1000;
+  if (diff < day) return "今天";
+  if (diff < 2 * day) return "昨天";
+  if (diff < 7 * day) return `${Math.floor(diff / day)} 天前`;
+  const date = new Date(time);
+  return `${date.getFullYear()}/${String(date.getMonth() + 1).padStart(2, "0")}/${String(date.getDate()).padStart(2, "0")}`;
+}
 
 interface SidebarProps {
   mobileOpen: boolean;
@@ -417,7 +442,6 @@ export function Sidebar({
     : null;
   const accountName =
     session?.user?.name || session?.user?.email || "账户";
-  const accountEmail = session?.user?.email || "";
   const accountAvatarPreset =
     session?.user?.avatarPreset || DEFAULT_AVATAR_PRESET;
   const accountAvatarUrl = session?.user?.image || null;
@@ -738,15 +762,30 @@ export function Sidebar({
               conversations.length > 0 ? (
                 <SidebarMenu className="gap-0.5">
                   {conversations.map((conversation) => (
-                    <ContextMenu key={conversation.id}>
+                    <HoverCard key={conversation.id}>
+                      <ContextMenu>
                       <ContextMenuTrigger asChild>
                         <SidebarMenuItem>
                           <SidebarMenuButton asChild isActive={activeConversationId === conversation.id}>
+                            <HoverCardTrigger asChild>
                             <Link href={`/chat/${conversation.id}`} prefetch={false} onMouseEnter={() => router.prefetch(`/chat/${conversation.id}`)} onFocus={() => router.prefetch(`/chat/${conversation.id}`)} onClick={onClose}>
                               <ChatLines strokeWidth={2} />
                               <span>{conversation.title}</span>
                             </Link>
+                            </HoverCardTrigger>
                           </SidebarMenuButton>
+                          <SidebarMenuAction
+                            type="button"
+                            showOnHover
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              setConversationRenameTarget(conversation);
+                            }}
+                            className="right-7"
+                            aria-label={`重命名「${conversation.title}」`}
+                          >
+                            <PageEdit strokeWidth={2} />
+                          </SidebarMenuAction>
                           <SidebarMenuAction
                             type="button"
                             showOnHover
@@ -785,7 +824,23 @@ export function Sidebar({
                           删除
                         </ContextMenuItem>
                       </ContextMenuContent>
-                    </ContextMenu>
+                      </ContextMenu>
+                      <HoverCardContent side="right" align="start" className="w-60">
+                        <p className="truncate text-sm font-medium text-[var(--color-text-primary)]">
+                          {conversation.title}
+                        </p>
+                        <dl className="mt-2 space-y-1 text-xs text-[var(--color-text-secondary)]">
+                          <div className="flex justify-between gap-2">
+                            <dt className="shrink-0 text-[var(--color-text-tertiary)]">最近活动</dt>
+                            <dd>{formatSidebarRelative(conversation.updatedAt)}</dd>
+                          </div>
+                          <div className="flex justify-between gap-2">
+                            <dt className="shrink-0 text-[var(--color-text-tertiary)]">模型</dt>
+                            <dd className="truncate">{conversation.model}</dd>
+                          </div>
+                        </dl>
+                      </HoverCardContent>
+                    </HoverCard>
                   ))}
                 </SidebarMenu>
               ) : (
@@ -894,14 +949,17 @@ export function Sidebar({
             ) : projects.length > 0 ? (
               <SidebarMenu className="gap-0.5">
                 {projects.map((project) => (
-                  <ContextMenu key={project.id}>
+                  <HoverCard key={project.id}>
+                    <ContextMenu>
                     <ContextMenuTrigger asChild>
                       <SidebarMenuItem>
                         <SidebarMenuButton asChild isActive={activeProjectId === project.id} className="min-h-10">
+                          <HoverCardTrigger asChild>
                           <Link href={projectDestination(project.id)} prefetch={false} onMouseEnter={() => router.prefetch(projectDestination(project.id))} onFocus={() => router.prefetch(projectDestination(project.id))} onClick={onClose}>
                             <Folder strokeWidth={2} />
                             <span>{project.name}</span>
                           </Link>
+                          </HoverCardTrigger>
                         </SidebarMenuButton>
                       </SidebarMenuItem>
                     </ContextMenuTrigger>
@@ -923,7 +981,29 @@ export function Sidebar({
                         删除
                       </ContextMenuItem>
                     </ContextMenuContent>
-                  </ContextMenu>
+                    </ContextMenu>
+                    <HoverCardContent side="right" align="start" className="w-60">
+                      <p className="truncate text-sm font-medium text-[var(--color-text-primary)]">
+                        {project.name}
+                      </p>
+                      <dl className="mt-2 space-y-1 text-xs text-[var(--color-text-secondary)]">
+                        <div className="flex justify-between gap-2">
+                          <dt className="shrink-0 text-[var(--color-text-tertiary)]">类型</dt>
+                          <dd>{SIDEBAR_PROJECT_TYPE_LABELS[project.type] ?? project.type}</dd>
+                        </div>
+                        <div className="flex justify-between gap-2">
+                          <dt className="shrink-0 text-[var(--color-text-tertiary)]">资料 / 对话</dt>
+                          <dd className="tabular-nums">
+                            {project._count.files} / {project._count.conversations}
+                          </dd>
+                        </div>
+                        <div className="flex justify-between gap-2">
+                          <dt className="shrink-0 text-[var(--color-text-tertiary)]">最近活动</dt>
+                          <dd>{formatSidebarRelative(project.updatedAt)}</dd>
+                        </div>
+                      </dl>
+                    </HoverCardContent>
+                  </HoverCard>
                 ))}
               </SidebarMenu>
             ) : (
@@ -961,9 +1041,6 @@ export function Sidebar({
               <span className="block min-w-0 flex-1">
                 <span className="block truncate text-xs font-medium text-[var(--color-text-primary)]">
                   {accountName}
-                </span>
-                <span className="block truncate text-xs text-[var(--color-text-tertiary)]">
-                  {accountEmail || "账户设置"}
                 </span>
               </span>
             </button>
@@ -1020,9 +1097,6 @@ export function Sidebar({
                 >
                   <span className="block truncate text-xs font-medium text-[var(--color-text-primary)]">
                     {accountName}
-                  </span>
-                  <span className="block truncate text-xs text-[var(--color-text-tertiary)]">
-                    {accountEmail || "账户设置"}
                   </span>
                 </span>
                 <ChevronDown
