@@ -10,15 +10,15 @@ import { convertWithLibreOffice, resolveSofficePath } from "@/lib/artifacts/runt
 import { parseOoxml, type OfficeParseResult } from "./ooxml";
 import type { FormulaBlock } from "@/lib/document-pipeline/types";
 
-function extractFlatPresentationMath(xml: string): FormulaBlock[] {
+export function extractFlatPresentationMath(xml: string): FormulaBlock[] {
   const formulas: FormulaBlock[] = [];
   let pageNumber = 0;
   for (const [page] of xml.matchAll(/<draw:page[\s>][\s\S]*?<\/draw:page>/g)) {
     pageNumber += 1;
     let index = 0;
-    for (const [mathml] of page.matchAll(/<math:math[\s>][\s\S]*?<\/math:math>/g)) {
+    for (const [mathml] of page.matchAll(/<(?:math:)?math[\s>][\s\S]*?<\/(?:math:)?math>/g)) {
       index += 1;
-      const starMath = /<math:annotation(?:\s[^>]*)?>([\s\S]*?)<\/math:annotation>/.exec(mathml)?.[1];
+      const starMath = /<(?:math:)?annotation(?:\s[^>]*)?>([\s\S]*?)<\/(?:math:)?annotation>/.exec(mathml)?.[1];
       const text = (starMath ?? mathml.replace(/<[^>]+>/g, " ")).replace(/&lt;/g, "<")
         .replace(/&gt;/g, ">").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
       formulas.push({

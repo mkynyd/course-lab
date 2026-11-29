@@ -182,6 +182,7 @@ function buildAllowedTools(input: {
 }): ToolMetadata[] {
   const allowed = new Map<string, ToolMetadata>();
   const add = (toolId: string) => {
+    if (!input.projectId && (toolId.startsWith("document.") || toolId === "artifact.compose")) return;
     const tool = toolRegistry.get(toolId);
     if (tool) allowed.set(toolId, tool);
   };

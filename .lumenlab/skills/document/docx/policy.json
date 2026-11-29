@@ -4,7 +4,7 @@
   "display_name": "Word 文档",
   "trust_level": "builtin",
   "enabled": true,
-  "allowed_tools": ["artifact.save", "artifact.list", "artifact.export_docx", "project_files.read"],
+  "allowed_tools": ["artifact.compose", "document.toc", "document.read", "document.search", "document.walk", "document.visual", "artifact.save", "artifact.list", "artifact.export_docx", "project_files.read"],
   "allowed_risk_level": ["L1", "L2", "L3"],
   "default_approval_policy": "auto",
   "required_scopes": ["artifact.write", "project.read"],

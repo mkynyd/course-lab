@@ -4,7 +4,7 @@
   "display_name": "PDF 处理",
   "trust_level": "builtin",
   "enabled": true,
-  "allowed_tools": ["project_files.list", "project_files.read", "project_rag.search", "artifact.save", "artifact.list"],
+  "allowed_tools": ["project_files.list", "project_files.read", "project_rag.search", "artifact.compose", "document.toc", "document.read", "document.search", "document.walk", "document.visual", "artifact.save", "artifact.list"],
   "allowed_risk_level": ["L1", "L2"],
   "default_approval_policy": "auto",
   "required_scopes": ["project.read", "artifact.write"],

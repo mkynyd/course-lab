@@ -4,7 +4,7 @@
   "display_name": "PPT 演示",
   "trust_level": "builtin",
   "enabled": true,
-  "allowed_tools": ["project_files.list", "project_files.read", "artifact.save", "artifact.list", "artifact.export_docx"],
+  "allowed_tools": ["project_files.list", "project_files.read", "artifact.compose", "document.toc", "document.read", "document.search", "document.walk", "document.visual", "artifact.save", "artifact.list", "artifact.export_docx"],
   "allowed_risk_level": ["L1", "L2", "L3"],
   "default_approval_policy": "auto",
   "required_scopes": ["project.read", "artifact.write"],

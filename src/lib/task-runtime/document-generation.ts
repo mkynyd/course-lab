@@ -102,7 +102,18 @@ async function evidenceFor(ctx: ToolExecutionContext, sources: SourceReference[]
   }
   const text = parts.join("\n\n");
   if (!pageCount || pagesWithoutText === pageCount) throw new Error("选定资料没有可用于生成的正文");
-  return { text, truncatedPages, pagesWithoutText, pages: pageCount };
+  const visual = ctx.agentExecutionId ? await prisma.evidenceRecord.findMany({
+    where: {
+      userId: ctx.userId, taskId: ctx.agentExecutionId, fileAssetId: { in: sources.map((source) => source.id) },
+      OR: [{ locator: { path: ["mode"], equals: "page-render" } }, { locator: { path: ["mode"], equals: "object-image" } }],
+    },
+    select: { fileAssetId: true, pageNumber: true, excerpt: true },
+    orderBy: { createdAt: "desc" },
+    take: 4,
+  }) : [];
+  const renderedNotes = visual.map((observation) =>
+    `${sources.find((source) => observation.fileAssetId === source.id)?.name} · 第 ${observation.pageNumber ?? "?"} 页图像观察：${observation.excerpt.slice(0, 900)}`);
+  return { text: [text, ...renderedNotes].join("\n\n"), truncatedPages, pagesWithoutText, pages: pageCount };
 }
 
 function latexInstructions(format: DocumentTaskFormat) {
