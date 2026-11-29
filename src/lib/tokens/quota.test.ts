@@ -101,7 +101,7 @@ describe("recordTokenUsage", () => {
     expect(mockUserUpdate).toHaveBeenCalledWith(
       expect.objectContaining({
         where: { id: "user-1" },
-        data: expect.objectContaining({ creditsUsed: expect.any(Number) }),
+        data: expect.objectContaining({ creditsUsed: { increment: expect.any(Number) } }),
       })
     );
   });

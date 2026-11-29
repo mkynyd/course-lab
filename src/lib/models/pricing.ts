@@ -4,6 +4,7 @@
  * integer micro-CNY so historical cost records never accumulate float drift.
  */
 import type { ChatModelProvider, ServiceTier } from "@/lib/chat/model-catalog";
+import { BAILIAN_RERANK_MODEL } from "./registry";
 
 export type PricingPeriod = "peak" | "offPeak" | "flat";
 
@@ -34,6 +35,13 @@ const ARK_PRICE_SOURCE = "https://docs.volcengine.com/docs/82379/1544106";
 const DASHSCOPE_PRICE_SOURCE = "https://help.aliyun.com/zh/model-studio/model-pricing";
 
 export const MODEL_PRICES: readonly ModelPrice[] = [
+  {
+    providerId: "bailian", logicalModelId: BAILIAN_RERANK_MODEL, providerModelId: BAILIAN_RERANK_MODEL,
+    serviceTier: "standard", period: "flat", currency: "CNY",
+    uncachedInputPerMillion: 0.8, cachedInputPerMillion: 0.8, outputPerMillion: 0,
+    effectiveFrom: "2026-11-29", pricingVersion: "dashscope-rerank-2026-11-29",
+    source: "https://help.aliyun.com/zh/model-studio/gte-rerank-v2", lastVerifiedAt: VERIFIED_AT,
+  },
   {
     providerId: "volcengine",
     logicalModelId: "seed-evolving",

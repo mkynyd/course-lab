@@ -35,6 +35,8 @@ export interface KnowledgeRequest {
   projectId?: string;
   taskId?: string;
   selectedFileIds?: readonly string[];
+  rerank?: boolean;
+  signal?: AbortSignal;
   /** TOC / read / condition windows. */
   fromPage?: number;
   toPage?: number;
@@ -119,7 +121,7 @@ export async function runKnowledgeOperation(input: {
       fileAssetId: file.fileAssetId,
       filename: file.filename,
       parseRunId: file.index.parseRunId,
-      ...executeOnIndex(file.index, { ...request, limit: request.limit ?? 5 }),
+      ...search(file.index, request.query ?? "", request.limit ?? 5),
     }));
     const evidenceIds: string[] = [];
     if (request.taskId) {
@@ -166,7 +168,20 @@ export async function runKnowledgeOperation(input: {
         metadata: { files: perFile.length, hits: combined.hits },
       });
     }
-    return { operation: "document.search", query: request.query, files: perFile } as unknown as Record<string, unknown>;
+    if (request.rerank) {
+      const { rerankDocumentHits } = await import("./rerank");
+      const hits = perFile.flatMap((file) => file.hits.map((hit) => ({
+        ...hit, filename: file.filename, fileAssetId: file.fileAssetId, parseRunId: file.parseRunId,
+      }))).sort((left, right) => right.score - left.score);
+      return {
+        operation: "document.search", query: request.query,
+        ...await rerankDocumentHits({
+          userId, projectId: request.projectId, agentExecutionId: request.taskId, query: request.query ?? "",
+          hits, limit: request.limit ?? 8, signal: request.signal,
+        }),
+      };
+    }
+    return { operation: "document.search", query: request.query, files: perFile };
   }
 
   if (!request.file) throw new Error("该知识操作需要指定 file");
@@ -181,7 +196,16 @@ export async function runKnowledgeOperation(input: {
   const index = await loadKnowledgeIndex({ userId, fileAssetId });
   if (!index) throw new Error("找不到可读取的解析结构，请先完成文件解析");
 
-  const result = executeOnIndex(index, request);
+  let result = executeOnIndex(index, request);
+  if (request.operation === "document.search" && request.rerank) {
+    const { rerankDocumentHits } = await import("./rerank");
+    const lexical = search(index, request.query ?? "", 24);
+    const ordered = await rerankDocumentHits({
+      userId, projectId: request.projectId, agentExecutionId: request.taskId, query: request.query ?? "",
+      hits: lexical.hits, limit: request.limit ?? 8, signal: request.signal,
+    });
+    result = { ...lexical, ...ordered };
+  }
 
   if (request.taskId) {
     if (request.operation === "document.search") {

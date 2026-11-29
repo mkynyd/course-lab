@@ -82,7 +82,6 @@ export async function recordTokenUsage(input: RecordTokenUsageInput) {
 
   const resetCycle = shouldResetCycle(user.cycleStartedAt);
   const cycleStartedAt = resetCycle ? new Date() : user.cycleStartedAt;
-  const creditsUsed = resetCycle ? 0 : user.creditsUsed;
 
   const ledger = buildModelUsageLedgerRecord({
     ...input,
@@ -110,7 +109,7 @@ export async function recordTokenUsage(input: RecordTokenUsageInput) {
       where: { id: input.userId },
       data: {
         cycleStartedAt,
-        creditsUsed: creditsUsed + credits,
+        creditsUsed: resetCycle ? credits : { increment: credits },
       },
     }),
     prisma.modelUsageRecord.create({ data: ledger }),

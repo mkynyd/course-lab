@@ -11,6 +11,8 @@ import {
   type ServiceTier,
 } from "@/lib/chat/model-catalog";
 
+export const BAILIAN_RERANK_MODEL = "gte-rerank-v2";
+
 export interface ModelDeployment {
   deploymentId: string;
   providerModelId: string;

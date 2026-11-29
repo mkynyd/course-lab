@@ -15,6 +15,7 @@
 
 - `document.read` 支持按页或对象序号，`maxChars` 是硬预算，超出返回 `truncated=true`。
 - `document.search` 返回页码、对象 id、摘录与 locator；省略 `file` 时跨项目文件检索。
+- `document.search` 支持对有歧义的候选启用百炼精排。精排请求限量发送摘录并记录用量，失败时保留关键词排序。
 - `document.condition` 用于结构条件（空页、类型、最小长度）。
 - `document.walk` 按 ordinal 分页枚举对象，以 `nextOrdinal` 续读。正文由 `document.read` 提供。
 - `document.visual` 在资料包含未读出的公式、坐标或图形时读取指定页或对象，并记录可回指的视觉证据。

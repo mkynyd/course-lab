@@ -95,11 +95,7 @@ export function summarizeDocumentBlocks(blocks: readonly DocumentBlock[], pageCo
     const page = pageOf(block).pageNumber;
     const current = pages.get(page) ?? { charCount: 0, blockCount: 0 };
     current.blockCount += 1;
-    let chars = 0;
-    if (block.type === "text" || block.type === "heading") chars = block.content.length;
-    if (block.type === "formula") chars = block.content.length;
-    if (block.type === "table") chars = block.markdown.length;
-    if (block.type === "code") chars = block.content.length;
+    const chars = textOf(block)?.length ?? 0;
     current.charCount += chars;
     charCount += chars;
     pages.set(page, current);

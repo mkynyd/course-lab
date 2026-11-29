@@ -316,6 +316,7 @@ const TOOLS: ToolMetadata[] = [
     inputSchema: {
       type: "object",
       properties: {
+        rerank: { type: "boolean", description: "需要区分语义相近的匹配时启用百炼精排" },
         file: { type: "string", description: "文件 id 或原始文件名；跨文件检索时省略" },
         projectId: { type: "string" },
         taskId: { type: "string", description: "长任务 id；提供时写入覆盖与证据台账" },
@@ -1168,6 +1169,8 @@ export function registerBuiltinTools(): void {
           projectId: ctx.projectId,
           taskId: ctx.agentExecutionId,
           selectedFileIds: ctx.selectedFileIds,
+          rerank: args.rerank === true,
+          signal: ctx.signal,
           fromPage: numberArg(args.fromPage),
           toPage: numberArg(args.toPage),
           fromOrdinal: numberArg(args.fromOrdinal),
