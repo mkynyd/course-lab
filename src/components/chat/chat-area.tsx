@@ -218,18 +218,18 @@ export function ChatArea({
           intelligentUIStream={intelligentUIStream}
           onIntelligentDraft={onIntelligentDraft}
           onSkillFollowUp={handleSkillFollowUp}
+          footer={activeExecution && agentSession.modelAdapter && !isStreaming && (
+            <div className="px-4 md:px-6">
+              <ModelUsageDisclosure
+                className="mx-auto max-w-[48rem]"
+                mode={activeExecution.selectionMode}
+                profile={activeExecution.executionProfile}
+                actualProvider={agentSession.modelAdapter.provider}
+                actualModel={agentSession.modelAdapter.model}
+              />
+            </div>
+          )}
         />
-      )}
-
-      {activeExecution && agentSession.modelAdapter && !isStreaming && (
-        <div className="px-4 pb-1">
-          <ModelUsageDisclosure
-            mode={activeExecution.selectionMode}
-            profile={activeExecution.executionProfile}
-            actualProvider={agentSession.modelAdapter.provider}
-            actualModel={agentSession.modelAdapter.model}
-          />
-        </div>
       )}
 
       {/* Token 用量条（移动端底部显示） */}
