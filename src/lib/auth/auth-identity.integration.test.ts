@@ -33,6 +33,7 @@ const prisma = new PrismaClient({ adapter: new PrismaPg(pool) });
 const identities = createAuthIdentityRepository(prisma);
 
 const createdUserIds: string[] = [];
+const createdProfileIds: string[] = [];
 
 function uniqueEmail(prefix: string): string {
   return `${prefix}-${randomUUID()}@example.test`;
@@ -72,6 +73,11 @@ afterAll(async () => {
   if (createdUserIds.length > 0) {
     await prisma.user.deleteMany({ where: { id: { in: createdUserIds } } });
   }
+  if (createdProfileIds.length > 0) {
+    await prisma.credentialProfile.deleteMany({
+      where: { id: { in: createdProfileIds } },
+    });
+  }
   await prisma.$disconnect();
   await pool.end();
 });
@@ -79,6 +85,36 @@ afterAll(async () => {
 describe("AuthIdentity database contracts", () => {
   beforeAll(async () => {
     await prisma.$queryRaw`SELECT 1`;
+    // CI 的空库只跑迁移，没有本地种子里的默认凭证配置；注册契约测试需要
+    // 一个 active deepseek 凭证的 profile。本地已有种子时直接复用。
+    const existing = await prisma.credentialProfile.findFirst({
+      where: {
+        status: "active",
+        credentials: { some: { provider: "deepseek", status: "active" } },
+      },
+      select: { id: true },
+    });
+    if (!existing) {
+      const profile = await prisma.credentialProfile.create({
+        data: {
+          externalId: `ci-profile-${randomUUID()}`,
+          name: "CI integration profile",
+          status: "active",
+          credentials: {
+            create: {
+              externalId: `ci-credential-${randomUUID()}`,
+              provider: "deepseek",
+              encryptedKey: "ci-integration-placeholder",
+              keyPrefix: "ci",
+              status: "active",
+              validatedAt: new Date(),
+            },
+          },
+        },
+        select: { id: true },
+      });
+      createdProfileIds.push(profile.id);
+    }
   });
 
   it("keeps a single email identity per account and normalizes providerAccountId", async () => {
@@ -325,6 +361,36 @@ describe("AuthIdentity database contracts", () => {
 describe("VerificationChallenge expand compatibility", () => {
   beforeAll(async () => {
     await prisma.$queryRaw`SELECT 1`;
+    // CI 的空库只跑迁移，没有本地种子里的默认凭证配置；注册契约测试需要
+    // 一个 active deepseek 凭证的 profile。本地已有种子时直接复用。
+    const existing = await prisma.credentialProfile.findFirst({
+      where: {
+        status: "active",
+        credentials: { some: { provider: "deepseek", status: "active" } },
+      },
+      select: { id: true },
+    });
+    if (!existing) {
+      const profile = await prisma.credentialProfile.create({
+        data: {
+          externalId: `ci-profile-${randomUUID()}`,
+          name: "CI integration profile",
+          status: "active",
+          credentials: {
+            create: {
+              externalId: `ci-credential-${randomUUID()}`,
+              provider: "deepseek",
+              encryptedKey: "ci-integration-placeholder",
+              keyPrefix: "ci",
+              status: "active",
+              validatedAt: new Date(),
+            },
+          },
+        },
+        select: { id: true },
+      });
+      createdProfileIds.push(profile.id);
+    }
   });
 
   it("dual-writes legacy type/email and the general channel/target/purpose", async () => {
