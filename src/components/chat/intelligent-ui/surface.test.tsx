@@ -1,3 +1,5 @@
+import { useRef } from "react";
+import { MarkdownContent } from "@/components/markdown/markdown-content";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { makeSurface, readUIGroup, type UIGroup } from "@/lib/chat/intelligent-ui/catalog";
@@ -107,6 +109,63 @@ describe("one host renderer for unrelated chat output", () => {
     expect(screen.getByText("审阅结果")).toBeTruthy();
     const figure = screen.getByText("实验闭环").closest("figure")!;
     expect(figure.querySelector(".flex-col")).toBeTruthy();
+  });
+
+  it("anchors a validated matrix at the first matching Markdown slot", async () => {
+    const matrix = {
+      title: "注意力维度",
+      inputs: [{ id: "q", label: "Q", rows: 4, cols: 64 }, { id: "kt", label: "Kᵀ", rows: 64, cols: 4 }],
+      steps: [{ id: "scores", label: "分数", op: "multiply", args: ["q", "kt"], shape: [4, 4] }],
+    };
+    const group = { id: "attention", nodes: [{ id: "matrix", type: "matrix", props: matrix }] };
+    const saved = surface(group, {
+      id: "trailing", nodes: [{ id: "note", type: "text", props: { text: "保留在末尾" } }],
+    });
+    function Reply() {
+      const markdown = useRef<HTMLDivElement>(null);
+      return <>
+        <div ref={markdown}>
+          <MarkdownContent intelligentUISlots content={[
+            "前面的正文", "```lumenui\nattention\n```", "后面的正文",
+            "```lumenui\nattention\n```", "```lumenui\nmissing\n```",
+          ].join("\n\n")} />
+        </div>
+        <IntelligentSurface surface={saved} anchorRoot={markdown} inlineMarkup reportInp={false} />
+      </>;
+    }
+    const { container } = render(<Reply />);
+    await waitFor(() => {
+      const slots = container.querySelectorAll("[data-lumen-ui-slot]");
+      expect(within(slots[0] as HTMLElement).getByRole("figure", { name: "注意力维度" })).toBeTruthy();
+      expect(slots[1]).toBeEmptyDOMElement();
+      expect(slots[2]).toBeEmptyDOMElement();
+    });
+    expect(screen.getByText("4 × 4")).toBeTruthy();
+    expect(within(screen.getByRole("region", { name: "交互内容" })).getByText("保留在末尾")).toBeTruthy();
+    const groupWith = (props: unknown) => ({ ...group, nodes: [{ ...group.nodes[0], props }] });
+    expect(readUIGroup(groupWith({ ...matrix, steps: [{ ...matrix.steps[0], shape: [4, 64] }] }), [])).toBeNull();
+    expect(readUIGroup(groupWith({
+      ...matrix, inputs: [matrix.inputs[0], { ...matrix.inputs[1], rows: 32 }],
+    }), [])).toBeNull();
+  });
+
+  it("checks that diagram edges link declared nodes downwards or to the right", () => {
+    const stages = [[{ id: "a", label: "输入" }], [{ id: "b", label: "输出" }]];
+    const diagram = (from: string, to: string) => ({
+      id: "map", nodes: [{ id: "fig", type: "diagram", props: { stages, edges: [{ from, to }] } }],
+    });
+    expect(readUIGroup(diagram("a", "b"), [])).toBeTruthy();
+    expect(readUIGroup(diagram("b", "a"), [])).toBeNull();
+    expect(readUIGroup(diagram("a", "c"), [])).toBeNull();
+    const lateral = diagram("a", "b");
+    lateral.nodes[0].props.stages = [[...stages.flat()], [{ id: "c", label: "预测" }]];
+    expect(readUIGroup(lateral, [])).toBeTruthy();
+    const wide = diagram("a", "head8");
+    const lanes = Array.from({ length: 8 }, (_, index) => `头 ${index + 1}`);
+    Object.assign(wide.nodes[0].props, {
+      lanes, stages: [stages[0], lanes.map((label, lane) => ({ id: `head${lane + 1}`, label, lane }))],
+    });
+    expect(readUIGroup(wide, [])).toBeTruthy();
   });
 
   it("runs a custom app in an opaque-origin sandbox without same-origin or network", () => {

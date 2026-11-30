@@ -20,6 +20,7 @@ interface MarkdownContentProps {
   resolveImageUrl?: (src: string) => string;
   imageLoading?: "eager" | "lazy";
   className?: string;
+  intelligentUISlots?: boolean;
 }
 
 // remark-gfm 生成的脚注 id/href 已带 user-content- 前缀；defaultSchema 的
@@ -107,6 +108,7 @@ export function MarkdownContent({
   resolveImageUrl = (src) => src,
   imageLoading = "lazy",
   className,
+  intelligentUISlots = false,
 }: MarkdownContentProps) {
   // useId 含 ":"，去掉后作为实例级脚注前缀
   const footnotePrefix = `fn${useId().replace(/:/g, "")}-`;
@@ -195,6 +197,10 @@ export function MarkdownContent({
             const { className: codeClassName, children, node, ...rest } = props;
             const match = /language-(\w+)/.exec(codeClassName || "");
             const code = (node ? elementText(node) : String(children)).replace(/\n$/, "");
+            if (intelligentUISlots && match?.[1] === "lumenui") {
+              return /^[a-zA-Z][a-zA-Z0-9_-]{0,39}$/.test(code)
+                ? <div data-lumen-ui-slot={code} /> : null;
+            }
             if (match?.[1] === "mermaid") {
               return <MermaidBlock code={code} isStreaming={isStreaming} />;
             }

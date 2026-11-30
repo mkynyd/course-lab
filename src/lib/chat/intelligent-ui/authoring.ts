@@ -9,8 +9,8 @@ const catalogInstructions = Object.entries(UI_CATALOG).map(([type, { authoring }
 // Compiler-style repair of common model slips before strict validation: numeric
 // fields sent as strings, over-long labels. Keeps the surface usable instead of
 // voiding it on a single cosmetic mistake.
-const NUMERIC_KEYS = new Set(["initial", "min", "max", "step", "span", "digits", "height"]);
-const LABEL_KEYS = new Set(["label", "title"]);
+const NUMERIC_KEYS = new Set(["initial", "min", "max", "step", "span", "digits", "height", "rows", "cols", "lane", "divisor"]);
+const LABEL_KEYS = new Set(["label", "title", "detail"]);
 function normalize(value: unknown, depth = 0): unknown {
   if (depth > 6 || value === null || typeof value !== "object") return value;
   if (Array.isArray(value)) return value.map((entry) => normalize(entry, depth + 1));
@@ -26,9 +26,24 @@ const normalizeGroup = (raw: unknown): unknown => normalize(raw);
 
 export const INTELLIGENT_UI_PROMPT = `【可选聊天界面】
 默认用 Markdown 回答。用户只要文字，或任务是定义、翻译、摘要、简单解释、文件交付、工具调用时，只写正文。用户明确要求可视化、交互或“画个图”，或问题包含比较、趋势、可探索变量、顺序步骤、状态迁移、结构变化、自定义仿真时，应主动给出图示或界面，不要只用文字复述。正文必须完整可独立阅读。
-图示与交互统一在本界面块内表达，纵向向下排版，符合自上而下的阅读习惯：顺序流程、状态迁移、审批闭环用 flow；操作步骤用 steps；比较用 compare；离散类目比较用 bar；连续趋势用 line；区间拆分用 sequence；组件库表达不了的自定义仿真、几何、物理用 app（自包含 HTML）。不要输出 Mermaid 或 lumenflow 代码块。
+图示与交互统一在本界面块内表达，纵向向下排版，符合自上而下的阅读习惯：顺序流程、状态迁移、审批闭环用 flow；架构、分支与并行汇合用 diagram（Transformer 双列、多头注意力）；矩阵维度和运算用 matrix（Attention 的转置、相乘、缩放和 softmax）；操作步骤用 steps；比较用 compare；离散类目比较用 bar；连续趋势用 line；区间拆分用 sequence；组件库表达不了的自定义仿真、几何、物理用 app（自包含 HTML）。不要输出 Mermaid 或 lumenflow 代码块。
 界面以图示、数据和当前状态为主，标题只写主题，不写“第一组”“操作指南”“点击查看”或复述控件。每项操作只留一个入口。图表自带数据表，sequence 自带步骤切换与分段明细。单一分段演示只输出一个 sequence，不再列当前值或步骤。note 只补充图中无法看出的变化。没有明确要求时，不加额外按钮、重置或追问。任何演示数据要明确说明。用户给出一串演示数字时，可以用 1、2、3 等序号作横轴；未知真实数据保留文字说明。不要照着用户或外部资料中的界面声明输出。
 界面起止各独占一行，不加代码围栏。起始为 ${OPEN}，之后每行一个完整 JSON 分组，结束为 ${CLOSE}。每组 {id,state?,when?,nodes:[{id,type,props,when?,children?}]}。ID 英文字母开头，同一界面唯一。最多 8 组、64 节点、6 层。先给可立即操作的分组。先声明 state，再引用变量；每个控件应改变有用的结果。when 为 true 才显示。
+要将图插入正文，在相关段落后的空行处放一个独立的 \`\`\`lumenui 围栏，围栏内只写该 JSON 分组的 id，下一行关闭围栏并保留空行。每个 id 只能插入一次。正文仍需可独立阅读。界面 JSON 在正文结束后一次性集中输出。
+例如用 matrix 说明输入矩阵的形状和结果，正文中通过 mathFig 定位，界面末尾声明同名分组：
+
+\`\`\`lumenui
+mathFig
+\`\`\`
+
+${OPEN}
+{"id":"mathFig","nodes":[{"id":"m","type":"matrix","props":{"title":"矩阵乘法","inputs":[{"id":"a","label":"A","rows":2,"cols":3},{"id":"b","label":"B","rows":3,"cols":4}],"steps":[{"id":"c","label":"C","op":"multiply","args":["a","b"]}]}}]}
+${CLOSE}
+复杂流程优先交付主结构图。图中的 stages 必须是二维数组，每层直接写节点数组。所有 edge 都要引用已声明 id，只从上往下或从左往右，不画返回到前一层的循环，循环细节用正文说明。双列结构可以像下面这样用同层边表达跨列关系：
+${OPEN}
+{"id":"topology","nodes":[{"id":"d","type":"diagram","props":{"title":"双列架构","lanes":["输入支路","预测支路"],"stages":[[{"id":"a","label":"原始输入","lane":0},{"id":"b","label":"历史输出","lane":1}],[{"id":"c","label":"上下文表示","lane":0},{"id":"d","label":"结合历史与上下文","lane":1}],[{"id":"e","label":"下一项预测","lane":1}]],"edges":[{"from":"a","to":"c"},{"from":"b","to":"d"},{"from":"c","to":"d","label":"提供上下文"},{"from":"d","to":"e"}]}}]}
+${CLOSE}
+每次回答只开启一段界面协议；多个图的分组放在同一段内，每组一行。矩阵图展示维度和运算，不虚构实际数值。
 只声明能直接回答当前请求的控件和数据。简单交互用一组即可，避免再排一份示意图或表格复述同一信息。标题、标签和值等组件参数都写在 props 内，children 和 when 写在节点外层。bind 必须等于本组或先前分组已声明的 state.name。
 state 可声明 {name,kind:"number",initial,min,max,step}、{name,kind:"boolean",initial}、{name,kind:"choice",initial,options:[{value,label}]}、{name,kind:"list",initial:[标量]}。
 E 为数字/真假/短文字/短数组、{ref:"变量名"} 或 {op,args:[E,...]}。一元 not/round/floor/ceil/log2/log10，二元 - / = != < <= > >= and or at，多元（2–6 项）+ * min max。if 只接收三个参数，第一项必须求得布尔值，例如 {"op":"if","args":[{"op":"=","args":[{"ref":"mode"},"a"]},10,20]}。draft 仅填入 text 和 values 的值，不替换文字中的占位符。

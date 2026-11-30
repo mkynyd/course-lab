@@ -3,7 +3,7 @@
 import { MessageUI } from "./intelligent-ui/message-ui";
 import type { UISurface } from "@/lib/chat/intelligent-ui/catalog";
 import type { ChatUIStream } from "@/lib/chat/intelligent-ui/client-state";
-import { memo, useState } from "react";
+import { memo, useRef, useState } from "react";
 import { TaskList } from "iconoir-react";
 import {
   Archive,
@@ -203,6 +203,7 @@ function MessageBubbleComponent({
   const [saving, setSaving] = useState(false);
   const isUser = role === "user";
   const isAssistant = role === "assistant";
+  const markdownRoot = useRef<HTMLDivElement>(null);
   const hasReasoning = Boolean(reasoningContent?.trim());
   const processRunning = isStreaming || process?.status === "running";
   const hasProcessDetails = Boolean(process?.plan || process?.tools.length);
@@ -237,7 +238,10 @@ function MessageBubbleComponent({
     if (!id || !onSaveArtifact) return;
     setSaving(true);
     try {
-      await onSaveArtifact({ messageId: id, title, type, content });
+      const documentContent = intelligentUI
+        ? content.replace(/^```lumenui\r?\n[a-zA-Z][a-zA-Z0-9_-]{0,39}\r?\n```[ \t]*$/gm, "")
+        : content;
+      await onSaveArtifact({ messageId: id, title, type, content: documentContent });
       setShowSave(false);
     } finally {
       setSaving(false);
@@ -267,6 +271,7 @@ function MessageBubbleComponent({
         )}
 
         <div
+          ref={markdownRoot}
           className={cn(
             "chat-message-text",
             isUser
@@ -278,7 +283,7 @@ function MessageBubbleComponent({
           }
         >
           {content ? (
-            <MarkdownContent content={content} isStreaming={isStreaming} />
+            <MarkdownContent content={content} isStreaming={isStreaming} intelligentUISlots={isAssistant} />
           ) : isStreaming && !showProcess ? (
             <div className="py-1">
               {toolStatus ? (
@@ -301,7 +306,7 @@ function MessageBubbleComponent({
         </div>
 
         {isAssistant && id && (intelligentUI || intelligentUIStream) && (
-          <MessageUI id={id} saved={intelligentUI} stream={intelligentUIStream} onDraft={onIntelligentDraft} />
+          <MessageUI id={id} saved={intelligentUI} stream={intelligentUIStream} anchorRoot={markdownRoot} inlineMarkup={content.includes("```lumenui")} onDraft={onIntelligentDraft} />
         )}
 
         {isAssistant && !isStreaming && <MessageSources sources={sources} />}

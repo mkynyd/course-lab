@@ -1,6 +1,7 @@
 "use client";
 
 import { lazy, memo, Suspense, useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import type { RefObject } from "react";
 import { getLoadedSurface, loadSurface, loadChart } from "./loaders";
 import { UIRenderBoundary } from "./render-boundary";
 import type { UINode, UISurface } from "@/lib/chat/intelligent-ui/catalog";
@@ -14,11 +15,13 @@ const containsChart = (node: UINode): boolean =>
 const noop = () => {};
 
 export const MessageUI = memo(function MessageUI({
-  id, saved, stream, onDraft,
+  id, saved, stream, anchorRoot, inlineMarkup, onDraft,
 }: {
   id: string;
   saved?: UISurface;
   stream?: ChatUIStream;
+  anchorRoot?: RefObject<HTMLDivElement | null>;
+  inlineMarkup?: boolean;
   onDraft?: (text: string) => void;
 }) {
   const subscribe = useCallback((listener: () => void) => stream?.subscribe(id, listener) ?? noop, [id, stream]);
@@ -48,13 +51,13 @@ export const MessageUI = memo(function MessageUI({
   }, [surface]);
   if (!surface || Surface === "unavailable") return null;
   return (
-    <div className="mt-3 min-w-0 max-w-full">
+    <div className="contents">
       <UIRenderBoundary key={generation}>
         {initiallyArchived ? (
           <Suspense fallback={loading}>
-            <ArchivedSurface surface={surface} onDraft={onDraft} />
+            <ArchivedSurface surface={surface} onDraft={onDraft} anchorRoot={anchorRoot} inlineMarkup={inlineMarkup} />
           </Suspense>
-        ) : Surface ? <Surface surface={surface} onDraft={onDraft} /> : loading}
+        ) : Surface ? <Surface surface={surface} onDraft={onDraft} anchorRoot={anchorRoot} inlineMarkup={inlineMarkup} /> : loading}
       </UIRenderBoundary>
     </div>
   );

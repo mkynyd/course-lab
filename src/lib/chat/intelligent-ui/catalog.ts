@@ -1,5 +1,7 @@
 import "server-only";
 import { z } from "zod";
+import { logger } from "@/lib/logger";
+import { matrixResult } from "./matrix-shapes";
 import {
   acceptsValue, expressionRefs, makeSurface, nodeRefs, withinBudget,
   MAX_GROUP_BYTES, MAX_GROUPS, MAX_SNAPSHOT_BYTES, UI_CATALOG_VERSION, UI_SCHEMA_VERSION,
@@ -105,6 +107,74 @@ const flow = () => z.strictObject({
   }).optional(),
 });
 
+const diagram = () => z.strictObject({
+  title: label.optional(),
+  lanes: z.array(label).min(2).max(8).optional(),
+  stages: z.array(z.array(z.strictObject({
+    id: identifier, label, detail: label.optional(),
+    lane: z.number().int().min(0).max(7).optional(),
+  })).min(1).max(8)).min(2).max(8),
+  edges: z.array(z.strictObject({
+    from: identifier, to: identifier, label: label.optional(),
+  })).min(1).max(36),
+}).superRefine(({ lanes, stages, edges }, ctx) => {
+  const positions = new Map<string, { stage: number; order: number }>();
+  const issue = (message: string) => ctx.addIssue({ code: "custom", message });
+  stages.forEach((nodes, stage) => {
+    const occupied = new Set<number>();
+    for (const [order, { id, lane }] of nodes.entries()) {
+      if (positions.has(id)) issue("Duplicate diagram node");
+      positions.set(id, { stage, order: lane ?? order });
+      if (lanes && lane !== undefined) {
+        if (lane >= lanes.length || occupied.has(lane)) issue("Invalid diagram lane");
+        occupied.add(lane);
+      }
+    }
+    if (lanes && nodes.length > 1 && nodes.some(({ lane }) => lane === undefined)) {
+      issue("Parallel nodes need lanes");
+    }
+  });
+  const pairs = new Set<string>();
+  for (const { from, to } of edges) {
+    const pair = `${from}:${to}`;
+    const source = positions.get(from);
+    const target = positions.get(to);
+    if (!source || !target || source.stage > target.stage || pairs.has(pair) ||
+        (source.stage === target.stage && source.order >= target.order)) {
+      issue("Diagram edges must be unique and point down or right");
+    }
+    pairs.add(pair);
+  }
+});
+
+const matrixOperand = z.strictObject({
+  id: identifier, label,
+  rows: z.number().int().positive().max(1e6),
+  cols: z.number().int().positive().max(1e6),
+});
+const matrix = () => z.strictObject({
+  title: label.optional(),
+  inputs: z.array(matrixOperand).min(1).max(8),
+  steps: z.array(z.strictObject({
+    id: identifier, label, op: z.enum(["multiply", "softmax", "transpose", "scale", "concat"]),
+    args: z.array(identifier).min(1).max(8),
+    divisor: z.number().positive().max(1e12).optional(),
+    shape: z.tuple([z.number().int().positive(), z.number().int().positive()]).optional(),
+  })).min(1).max(8),
+}).superRefine(({ inputs, steps }, ctx) => {
+  const matrices = new Map(inputs.map(({ id, rows, cols }) => [id, [rows, cols] as const]));
+  if (matrices.size !== inputs.length) ctx.addIssue({ code: "custom", message: "Duplicate matrix input" });
+  steps.forEach((step, index) => {
+    const shape = matrixResult(step, matrices);
+    if (!shape || matrices.has(step.id) ||
+        (step.shape && (step.shape[0] !== shape[0] || step.shape[1] !== shape[1]))) {
+      ctx.addIssue({ code: "custom", path: ["steps", index], message: "Invalid matrix operation or shape" });
+      return;
+    }
+    matrices.set(step.id, shape);
+  });
+});
+
 // Sandboxed self-contained HTML app for custom simulations / geometry / physics
 // that the declarative catalog cannot express. Rendered in an isolated iframe.
 const app = () => z.strictObject({
@@ -139,6 +209,8 @@ export const UI_CATALOG = {
   bar: component(chart, '{label,unit,source:"demo",labels:文字[],series:[{label,values:E[]}]}。水平条形图，类目沿纵轴向下排列，离散类目比较用 bar'),
   line: component(chart, '{label,unit,source:"demo",labels:文字[],series:[{label,values:E[]}]}。折线图，横轴为时间或连续顺序，仅用于连续趋势'),
   flow: component(flow, '{title?,nodes:[{id,label,tone?}],edges?:[[from,to]],returnFlow?:{label,text}}。纵向流程图：节点按顺序自上而下，edges 可省略（自动按顺序连接）。顺序流程、状态迁移、审批闭环用 flow'),
+  diagram: component(diagram, '{title?,lanes?:文字[],stages:[[{id,label,detail?,lane?}]],edges:[{from,to,label?}]}。用 stages 从上向下排布，用于分支、并行、汇合与架构；边指向后续层或同层右侧。lanes 可选，2–8 列，lane 从 0 开始，每层同一列最多一个节点；没有固定列的多头分支可只写同层节点。单层只有一个汇合节点时可省略 lane 使其居中。同层跨列适合表达交叉注意力等输入'),
+  matrix: component(matrix, '{title?,inputs:[{id,label,rows,cols}],steps:[{id,label,op,args,divisor?,shape?:[rows,cols]}]}。args 引用输入或此前步骤的 id；multiply 两个、transpose/softmax/scale 各一个、concat 至少两个并按列拼接。scale 要填正数 divisor。每步输出维度由系统推导，shape 可选并会校验。用此组件表达 Attention、矩阵乘法与拼接'),
   app: component(app, '{label?,html, height?}。自包含单文件 HTML（内联 CSS/JS，无外部依赖）沙箱小应用，用于组件库表达不了的自定义仿真、几何、物理、交互演示。html 内用 CSS 变量 var(--viz-*) 取主题色'),
   input: component(bound, '{label,bind}，绑定 number'),
   slider: component(bound, '{label,bind}，绑定 number'),
@@ -176,7 +248,14 @@ function readNode(raw: unknown, depth: number, ids: Set<string>, state: Map<stri
       (UI_CATALOG[type].children && !children?.length) ||
       (type === "compare" && children?.length !== 2)) return null;
   const parsedProps = UI_CATALOG[type].props.safeParse(props === undefined && UI_CATALOG[type].children ? {} : props);
-  if (!parsedProps.success) return null;
+  if (!parsedProps.success) {
+    if (type === "diagram" || type === "matrix") {
+      logger.debug("Teaching diagram validation failed", {
+        type, issues: parsedProps.error.issues.map(({ code, path }) => ({ code, path })),
+      });
+    }
+    return null;
+  }
   const node = { id, type, props: parsedProps.data, ...(when !== undefined && { when }) } as UINode;
   if ([...nodeRefs(node)].some((name) => !state.has(name))) return null;
   if ((node.type === "slider" || node.type === "input") && state.get(node.props.bind)?.kind !== "number") return null;

@@ -1,7 +1,9 @@
 "use client";
 
+import { createPortal } from "react-dom";
+import type { RefObject } from "react";
 import ReactMarkdown from "react-markdown";
-import { lazy, memo, Suspense, useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { lazy, memo, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -12,6 +14,7 @@ import { acceptsValue, nodeRefs } from "@/lib/chat/intelligent-ui/surface-data";
 import { evaluate, formatValue } from "@/lib/chat/intelligent-ui/expression";
 import { startChatInpReporter } from "@/lib/chat/intelligent-ui/inp-reporter";
 
+import { MatrixDiagram, StageDiagram } from "./teaching-diagrams";
 import { Sequence } from "./sequence";
 import { SandboxApp } from "./sandbox-app";
 import { LumenFlowDiagram } from "@/components/markdown/lumenflow-diagram";
@@ -209,6 +212,8 @@ const Node = memo(function Node({
       const code = JSON.stringify({ version: 1, title, nodes, edges: chain, returnFlow });
       return <LumenFlowDiagram code={code} />;
     }
+    case "diagram": return <StageDiagram {...node.props} />;
+    case "matrix": return <MatrixDiagram {...node.props} />;
     case "app": return (
       <SandboxApp id={id} label={node.props.label} html={node.props.html} height={node.props.height} onDraft={onDraft} />
     );
@@ -282,12 +287,31 @@ const Group = memo(function Group({
   previous.prefix === next.prefix && previous.onDraft === next.onDraft);
 
 export default memo(function IntelligentSurface({
-  surface, onDraft, reportInp = true,
-}: { surface: UISurface; onDraft?: Draft; reportInp?: boolean }) {
+  surface, onDraft, reportInp = true, anchorRoot, inlineMarkup,
+}: { surface: UISurface; onDraft?: Draft; reportInp?: boolean; anchorRoot?: RefObject<HTMLDivElement | null>; inlineMarkup?: boolean }) {
   useEffect(() => {
     if (reportInp) startChatInpReporter();
   }, [reportInp]);
   const [state] = useState(() => new SurfaceState());
+  const [slots, setSlots] = useState<Map<string, HTMLElement> | null>(null);
+  useLayoutEffect(() => {
+    const root = anchorRoot?.current;
+    if (!root || inlineMarkup === false) return;
+    const updateSlots = () => {
+      const next = new Map<string, HTMLElement>();
+      for (const element of root.querySelectorAll<HTMLElement>("[data-lumen-ui-slot]")) {
+        // A duplicate anchor renders its group only at the first occurrence.
+        const id = element.dataset.lumenUiSlot;
+        if (id && !next.has(id)) next.set(id, element);
+      }
+      setSlots((previous) => previous?.size === next.size && [...next].every(([id, element]) => previous.get(id) === element)
+        ? previous : next);
+    };
+    const observer = new MutationObserver(updateSlots);
+    observer.observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-lumen-ui-slot"] });
+    updateSlots();
+    return () => observer.disconnect();
+  }, [anchorRoot, inlineMarkup]);
   const groups = useMemo(() => {
     const variables = new Map<string, Variable>();
     return surface.groups.map((group) => {
@@ -296,9 +320,31 @@ export default memo(function IntelligentSurface({
     });
   }, [surface.groups]);
 
+  if (inlineMarkup && !slots) return null;
+  const sectionClass = "@container min-w-0 max-w-full space-y-3 rounded-2xl bg-[var(--color-panel-muted)] p-3 sm:p-4";
+  const inline = [];
+  const trailing = [];
+  for (const { group, variables } of groups) {
+    const body = <Group key={group.id} group={group} variables={variables} state={state} prefix={surface.surfaceId} onDraft={onDraft} />;
+    const slot = inlineMarkup === false ? undefined : slots?.get(group.id);
+    if (slot) {
+      inline.push(createPortal(
+        <section aria-label="图示与交互" className={`my-4 ${sectionClass}`}>{body}</section>,
+        slot,
+        group.id,
+      ));
+    } else {
+      trailing.push(body);
+    }
+  }
   return (
-    <section aria-label="交互内容" className="@container min-w-0 max-w-full space-y-3 rounded-2xl bg-[var(--color-panel-muted)] p-3 sm:p-4">
-      {groups.map(({ group, variables }) => <Group key={group.id} group={group} variables={variables} state={state} prefix={surface.surfaceId} onDraft={onDraft} />)}
-    </section>
+    <>
+      {inline}
+      {trailing.length > 0 && (
+        <section aria-label="交互内容" className={anchorRoot ? `mt-3 ${sectionClass}` : sectionClass}>
+          {trailing}
+        </section>
+      )}
+    </>
   );
 });
