@@ -40,6 +40,28 @@ describe("task model calls", () => {
     }));
   });
 
+  it("requests a native JSON object for verifier calls", async () => {
+    const text = JSON.stringify({ pass: true, issues: [] });
+    const terminal = {
+      type: "response.completed",
+      response: {
+        id: "review-a",
+        output: [{ id: "message", type: "message", content: [{ type: "output_text", text }] }],
+        usage: { input_tokens: 23, output_tokens: 14, total_tokens: 37 },
+      },
+    };
+    const fetchMock = vi.fn<typeof fetch>(async () => new Response(
+      `data: ${JSON.stringify(terminal)}\n\n`,
+      { headers: { "Content-Type": "text/event-stream" } },
+    ));
+    vi.stubGlobal("fetch", fetchMock);
+
+    expect(await callTaskModel({ ...input, role: "verifier" })).toEqual({ text, costMicros: 1000 });
+    expect(JSON.parse(String(fetchMock.mock.calls[0][1]?.body))).toMatchObject({
+      text: { format: { type: "json_object" } },
+    });
+  });
+
   it("does not resubmit a paid task request when the connection fails before headers", async () => {
     const fetchMock = vi.fn<typeof fetch>(async () => { throw new TypeError("fetch failed"); });
     vi.stubGlobal("fetch", fetchMock);

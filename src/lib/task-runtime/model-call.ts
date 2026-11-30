@@ -47,13 +47,16 @@ export async function callTaskModel(input: {
     timeoutMs: 110_000,
     connectTimeoutMs: 35_000,
     networkRetryAttempts: 0,
-    body: buildQwenResponsesBody({
-      model: binding.providerModelId,
-      messages: [{ role: "system", content: system }, { role: "user", content: prompt, attachments: input.images }],
-      maxOutputTokens,
-      thinkingEnabled: false,
-      reasoningEffort: "low",
-    }),
+    body: {
+      ...buildQwenResponsesBody({
+        model: binding.providerModelId,
+        messages: [{ role: "system", content: system }, { role: "user", content: prompt, attachments: input.images }],
+        maxOutputTokens,
+        thinkingEnabled: false,
+        reasoningEffort: "low",
+      }),
+      ...(role === "verifier" ? { text: { format: { type: "json_object" } } } : {}),
+    },
   });
 
   const accumulator = new ResponsesStreamAccumulator();

@@ -116,6 +116,7 @@ export interface ResponsesRequestBody {
   tools?: ResponsesFunctionTool[];
   tool_choice?: ResponsesToolChoice | ResponsesAllowedToolsChoice;
   reasoning?: { effort: ResponsesReasoningEffort };
+  text?: { format: { type: "json_object" } };
   temperature?: number;
   top_p?: number;
   max_output_tokens?: number;
