@@ -199,7 +199,7 @@ export function ChatArea({
       <ContextBudgetWarning contextBudget={contextBudget} />
 
       {messages.length === 0 ? (
-        <div className="flex min-h-0 flex-1 overflow-y-auto">
+        <div className="flex min-h-0 flex-1 overflow-y-auto overscroll-y-contain">
           <div className="mx-auto flex min-h-full w-full max-w-[52rem] flex-col justify-center px-1 pb-[10vh] pt-8 sm:px-4">
             <div className="mb-5 px-5 text-center sm:mb-6">
               <h1 className="text-[1.65rem] font-semibold tracking-[-0.035em] text-[var(--color-text-primary)] sm:text-[2rem]">

@@ -748,7 +748,7 @@ export function Sidebar({
             </div>
           </SidebarGroup>
 
-          <SidebarContent className="flex-1 px-2 pb-1">
+          <SidebarContent className="flex-1 overscroll-y-contain px-2 pb-1">
             {isLoading ? (
               <div className="flex flex-col gap-1 px-2" role="status" aria-label="正在加载工作区列表">
                 {[1, 2, 3].map((item) => (

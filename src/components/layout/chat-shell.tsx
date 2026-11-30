@@ -60,7 +60,7 @@ export function ChatShell({
             >
               跳到主内容
             </a>
-            <div className="flex h-dvh min-h-svh overflow-hidden bg-[var(--color-bg)]">
+            <div className="fixed inset-x-0 top-0 flex h-dvh overflow-clip bg-[var(--color-bg)]">
               <Sidebar
                 mobileOpen={mobileSidebarOpen}
                 collapsed={sidebarCollapsed}
