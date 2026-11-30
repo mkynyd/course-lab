@@ -8,6 +8,23 @@ import { checkQuotaForRequest, recordTokenUsage } from "@/lib/tokens/quota";
 import type { ToolExecutionContext } from "@/lib/agent/tool-executor";
 import type { ServerFileAttachment } from "@/lib/chat/router";
 import type { NodeExecutionContext } from "./engine";
+import type { ResponsesRequestBody } from "@/lib/agent/providers/responses/types";
+
+const reviewTextFormat: ResponsesRequestBody["text"] = {
+  format: {
+    type: "json_schema",
+    json_schema: {
+      name: "artifact_review",
+      strict: true,
+      schema: {
+        type: "object",
+        properties: { pass: { type: "boolean" }, issues: { type: "array", items: { type: "string" } } },
+        required: ["pass", "issues"],
+        additionalProperties: false,
+      },
+    },
+  },
+};
 
 export async function callTaskModel(input: {
   ctx: ToolExecutionContext;
@@ -55,7 +72,7 @@ export async function callTaskModel(input: {
         thinkingEnabled: false,
         reasoningEffort: "low",
       }),
-      ...(role === "verifier" ? { text: { format: { type: "json_object" } } } : {}),
+      ...(role === "verifier" ? { text: reviewTextFormat } : {}),
     },
   });
 

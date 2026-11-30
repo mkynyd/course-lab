@@ -40,7 +40,7 @@ describe("task model calls", () => {
     }));
   });
 
-  it("requests a native JSON object for verifier calls", async () => {
+  it("requests a strict native JSON schema for verifier calls", async () => {
     const text = JSON.stringify({ pass: true, issues: [] });
     const terminal = {
       type: "response.completed",
@@ -58,7 +58,7 @@ describe("task model calls", () => {
 
     expect(await callTaskModel({ ...input, role: "verifier" })).toEqual({ text, costMicros: 1000 });
     expect(JSON.parse(String(fetchMock.mock.calls[0][1]?.body))).toMatchObject({
-      text: { format: { type: "json_object" } },
+      text: { format: { type: "json_schema", json_schema: { strict: true, schema: { required: ["pass", "issues"] } } } },
     });
   });
 
