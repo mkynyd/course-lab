@@ -88,7 +88,7 @@ export async function POST(
   }
 
   const prompt = [
-    "根据下面的首条消息和首轮回答，生成一个不超过 10 个词的中文短标题。",
+    "根据下面的首条消息和首轮回答生成一个短标题：中文不超过 18 字、英文不超过 10 词；动词开头或名词短语二选一；技术术语保留英文；不加引号、句号或感叹号。",
     "首条消息:",
     firstMessage.slice(0, 1200),
     attachmentNames.length > 0 ? `附件: ${attachmentNames.join("、")}` : "",

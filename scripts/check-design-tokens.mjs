@@ -60,6 +60,7 @@ const NON_COLOR_VALUES = new Set([
   "visible", "scroll", "local", "fixed", "contain", "cover", "repeat", "repeat-x",
   "repeat-y", "round", "space", "inner", "solid", "dashed", "dotted", "double",
   "groove", "ridge", "inset", "outset", "collapse", "separate", "thick", "thin",
+  "box",
   "x", "y", "t", "r", "b", "l", "offset", "inset-ring", "black", "white",
   // CSS property names / SVG attributes that follow a color-ish prefix
   "color", "decoration", "radius", "spacing", "align", "fill", "width", "opacity",

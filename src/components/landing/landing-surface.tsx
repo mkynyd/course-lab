@@ -13,7 +13,7 @@ import { SmartUiSection } from "./smart-ui-section";
  * 公开主页壳层。
  *  - 不接 SessionProvider（landing 不需要登录态）
  *  - 不渲染 (chat) 路由组的 Sidebar / Navbar
- *  - 产品叙事在桌面使用 ScrollTrigger，移动端退化为原生横向 snap
+ *  - 产品叙事在桌面使用 ScrollTrigger，移动端退化为自由横向滚动
  */
 export function LandingSurface() {
   return (

@@ -102,6 +102,7 @@ function materializeLumenFlowDiagrams(content: string, workdir: string) {
     const relativePath = `diagrams/lumenflow-${diagramIndex}.png`;
     writes.push(
       sharp(Buffer.from(renderLumenFlowSvg(parsed.diagram)))
+        .resize({ height: 900, fit: "inside", withoutEnlargement: true })
         .png()
         .toBuffer()
         .then(async (buffer) => {

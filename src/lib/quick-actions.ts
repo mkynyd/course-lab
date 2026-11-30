@@ -8,113 +8,25 @@ export interface QuickActionDefinition {
   materialScope?: "project-corpus" | "none";
 }
 
-export const MERMAID_LOGIC_PROMPT = `请基于项目资料生成可读的 Mermaid flowchart LR 总览图，按逻辑依赖排列主干层级，同级并列，子级递进。
+export const LOGIC_OVERVIEW_PROMPT = `请基于项目资料生成可读的智能界面逻辑总览（:::lumen-ui v1），纵向向下排版：主干顺序用 flow 节点自上而下，同级并列与分组用 group/stack 容器，跨组依赖在正文说明。
 
 目标：
 - 图中只放主干结构和关键依赖，不要把所有细节挤进一张巨型图。
-- 完整覆盖范围、文件清单、未展开细节放在图后说明中，必要时再给分组子图建议。
-- 同时给出可直接复制的 Mermaid 代码块。
+- 完整覆盖范围、文件清单、未展开细节放在图后正文说明中。
+- 先写完整可独立阅读的正文，空一行后再开启界面块。
 
-Mermaid 语法硬约束：
-1. 必须输出 flowchart LR，不要输出 graph LR。
-2. 只输出 flowchart LR、subgraph、direction、节点定义、箭头和 end；绝对不要输出 classDef、class、style、linkStyle 或 init 配置。
-3. 节点标签只使用纯中文或英文文字；绝对禁止在标签内使用半角括号 ()、大括号 {}、尖括号 <>、脱字符 ^、竖线 |。
-4. 所有节点标签必须用方括号 [标签] 或圆角方括号 (标签) 包裹，标签内容不能为空、不能只含空格，也不能只重复节点 ID（如禁止 A1[A1]）。
-5. 每个节点标签必须是能独立表达含义的简短中文短语，让读者不看图外说明也能理解节点内容。
-6. 每个节点定义和每条连线独占一行。
-7. subgraph 只能作为分组容器；禁止把箭头连到 subgraph ID，例如禁止 A5 --> L2、L2 --> L3、C3 --> L4。
-8. 跨分组依赖必须连接到具体节点，例如 A5 --> B1、B5 --> C1、C3 --> D1。
-9. 优先控制节点数量和文字长度，让图表可阅读。
-
+正例：
 <example>
-错误示例：不要把边连到 subgraph ID。
-
-\`\`\`mermaid
-flowchart LR
-    subgraph L1 [法律基础]
-        A1[网络安全法]
-    end
-    subgraph L2 [技术基础]
-        B1[网络安全属性]
-    end
-    A1 --> L2
-\`\`\`
-
-问题：L2 是分组 ID，不是具体知识节点，渲染器可能产生空标签或异常布局。
+主干顺序用 flow，节点按顺序自上而下，edges 可省略：
+{"id":"main","nodes":[{"id":"f","type":"flow","props":{"title":"主干","nodes":[{"id":"a","label":"法律基础"},{"id":"b","label":"网络技术"},{"id":"c","label":"AI 安全技术"},{"id":"d","label":"安全运营"}]}}]}
 </example>
 
 <example>
-正确示例：跨组连接到具体节点。
-
-\`\`\`mermaid
-flowchart LR
-    subgraph L1 [法律基础]
-        direction LR
-        A1[网络安全法]
-        A2[等级保护]
-    end
-    subgraph L2 [技术基础]
-        direction LR
-        B1[网络安全属性]
-        B2[攻击流程]
-    end
-    A1 --> A2
-    A2 --> B1
-    B1 --> B2
-\`\`\`
+同级并列与分组用 group 容器包裹 steps：
+{"id":"groups","nodes":[{"id":"g","type":"group","props":{"title":"安全基础"},"children":[{"id":"s1","type":"steps","props":{"items":["法律制度","网络协议"]}},{"id":"s2","type":"steps","props":{"items":["安全模型","智能研判"]}}]}]}
 </example>
 
-<example>
-正确示例：节点标签保持纯文本，不使用危险符号。
-
-\`\`\`mermaid
-flowchart LR
-    C1[大语言模型]
-    C2[安全智能体]
-    C3[威胁狩猎]
-    C1 --> C2
-    C2 --> C3
-\`\`\`
-
-说明：不要写 C1[大语言模型(LLM)]、C2[AI安全|智能体] 或 C3[威胁<狩猎>]。
-</example>
-
-<example>
-正确示例：复杂资料先做可读主图，细节放到图后说明。
-
-\`\`\`mermaid
-flowchart LR
-    A[法律基础] --> B[网络技术]
-    B --> C[AI安全技术]
-    C --> D[安全运营]
-    C --> E[安全挑战]
-\`\`\`
-
-图后说明：
-- 覆盖资料：共覆盖若干份可读资料。
-- 未展开细节：法律条文、协议字段、具体工具和案例可拆成子图。
-</example>
-
-<example>
-正确示例：分组内部可以并列，但主干仍要清晰。
-
-\`\`\`mermaid
-flowchart LR
-    subgraph S1 [安全基础]
-        direction LR
-        A1[法律制度]
-        A2[网络协议]
-    end
-    subgraph S2 [智能安全]
-        direction LR
-        B1[安全模型]
-        B2[智能研判]
-    end
-    A1 --> B1
-    A2 --> B1
-    B1 --> B2
-\`\`\`
-</example>`;
+约束：节点 label 为能独立表意的简短中文短语；单张 flow 不超过 12 个节点，超出拆成多张图；不要输出 Mermaid 或 lumenflow 代码块。`;
 
 export const DEFAULT_QUICK_ACTIONS: Record<ProjectType, QuickActionDefinition[]> = {
   experiment: [
@@ -131,7 +43,7 @@ export const DEFAULT_QUICK_ACTIONS: Record<ProjectType, QuickActionDefinition[]>
     { title: "分析试卷覆盖度", prompt: "请基于我选中的试卷和复习资料分析知识点覆盖度，统计题型、章节、分值和难度分布。无法确认的分值或对应关系请明确标注，不要编造。" },
     { title: "生成速记版", prompt: "请基于我选中的资料生成可直接复制的考前速记版，使用紧凑的 Markdown 表格和列表，突出定义、公式、步骤、易错点和高频考点。" },
     { title: "整理错题解析", prompt: "请基于我选中的资料整理错题解析，包含错误原因、涉及知识点、正确解法、关键步骤和同类题识别方法。信息不足时请明确说明。" },
-    { title: "生成 Mermaid 逻辑图", prompt: MERMAID_LOGIC_PROMPT },
+    { title: "生成逻辑总览图", prompt: LOGIC_OVERVIEW_PROMPT },
   ],
   coding: [
     { title: "解释代码", prompt: "请基于我选中的代码资料解释整体结构和关键逻辑，说明主要函数、数据结构、算法流程和输入输出。引用具体文件名，不要假设不存在的实现。" },
@@ -145,7 +57,7 @@ export const DEFAULT_QUICK_ACTIONS: Record<ProjectType, QuickActionDefinition[]>
     { title: "总结要点", prompt: "请总结以下内容的核心要点。" },
     { title: "深入分析", prompt: "请对以下内容进行深入分析和讨论。" },
     { title: "格式化", prompt: "请将以下内容整理为结构清晰的 Markdown 格式。" },
-    { title: "生成 Mermaid 逻辑图", prompt: MERMAID_LOGIC_PROMPT },
+    { title: "生成逻辑总览图", prompt: LOGIC_OVERVIEW_PROMPT },
   ],
 };
 

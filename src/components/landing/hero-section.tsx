@@ -80,10 +80,10 @@ export function HeroSection() {
             <Button
               asChild
               size="lg"
-              className="h-11 rounded-full px-5 text-[14px] font-medium"
+              className="cta-pill h-11 text-[14px] font-medium"
             >
               <Link href="/register">
-                开始使用
+                <span>开始使用</span>
                 <ArrowRight size={16} />
               </Link>
             </Button>
@@ -91,9 +91,9 @@ export function HeroSection() {
               asChild
               variant="ghost"
               size="lg"
-              className="h-11 rounded-full px-4 text-[14px] font-medium"
+              className="cta-pill h-11 text-[14px] font-medium"
             >
-              <Link href="#features">查看工作流</Link>
+              <Link href="#features"><span>查看工作流</span></Link>
             </Button>
           </motion.div>
           <motion.p
@@ -106,7 +106,7 @@ export function HeroSection() {
 
         <ScrollReveal
           scale
-          className="relative mx-auto mt-16 h-[520px] w-full max-w-6xl overflow-hidden rounded-[28px] bg-[var(--color-surface)] ring-1 ring-[var(--color-border-light)] sm:mt-20 sm:h-[640px] sm:rounded-[32px]"
+          className="relative mx-auto mt-16 h-[520px] w-full max-w-6xl overflow-hidden rounded-[28px] bg-[var(--color-surface)] sm:mt-20 sm:h-[640px] sm:rounded-[32px]"
           yOffset={24}
         >
           <ChatDemo className="h-full w-full" />

@@ -165,20 +165,30 @@ function nodeColors(tone: LumenFlowTone) {
   return { fill: "#ffffff", text: "#1f2937" };
 }
 
-/** A deterministic export renderer for the compact LumenFlow grammar. */
+/** A deterministic export renderer for the compact LumenFlow grammar.
+ *  Vertical top-to-bottom chain: nodes stack downward, arrows point down,
+ *  skip edges route through a right lane, returnFlow loops up the left lane. */
 export function renderLumenFlowSvg(diagram: LumenFlowDiagram): string {
-  const nodeWidth = 164;
-  const nodeHeight = 68;
-  const gap = 58;
+  const nodeWidth = 220;
+  const nodeHeight = 64;
+  const gap = 46;
   const padding = 34;
   const titleHeight = diagram.title ? 42 : 0;
-  const width = padding * 2 + diagram.nodes.length * nodeWidth + Math.max(0, diagram.nodes.length - 1) * gap;
-  const height = nodeHeight + padding * 2 + titleHeight + (diagram.returnFlow ? 58 : 0);
+  const hasReturn = Boolean(diagram.returnFlow);
+  const leftLane = hasReturn ? 26 : 0;
+  const rightLane = 26;
+  const width = padding * 2 + leftLane + nodeWidth + rightLane;
+  const height =
+    padding * 2 + titleHeight +
+    diagram.nodes.length * nodeHeight +
+    Math.max(0, diagram.nodes.length - 1) * gap +
+    (hasReturn ? 58 : 0);
+  const nodeX = padding + leftLane;
 
   const nodePositions = new Map(
     diagram.nodes.map((node, index) => [
       node.id,
-      { x: padding + index * (nodeWidth + gap), y: padding + titleHeight },
+      { x: nodeX, y: padding + titleHeight + index * (nodeHeight + gap), index },
     ]),
   );
 
@@ -186,11 +196,16 @@ export function renderLumenFlowSvg(diagram: LumenFlowDiagram): string {
     .map(([from, to]) => {
       const source = nodePositions.get(from)!;
       const target = nodePositions.get(to)!;
-      const x1 = source.x + nodeWidth;
+      const cx = nodeX + nodeWidth / 2;
+      if (target.index === source.index + 1) {
+        const y1 = source.y + nodeHeight;
+        const y2 = target.y;
+        return `<path d="M ${cx} ${y1} L ${cx} ${y2}" fill="none" stroke="#2563eb" stroke-width="3" marker-end="url(#arrow)"/>`;
+      }
+      const laneX = width - padding - 8;
       const y1 = source.y + nodeHeight / 2;
-      const x2 = target.x;
       const y2 = target.y + nodeHeight / 2;
-      return `<path d="M ${x1} ${y1} L ${x2} ${y2}" fill="none" stroke="#2563eb" stroke-width="3" marker-end="url(#arrow)"/>`;
+      return `<path d="M ${nodeX + nodeWidth} ${y1} H ${laneX} V ${y2} H ${nodeX + nodeWidth}" fill="none" stroke="#2563eb" stroke-width="3" marker-end="url(#arrow)"/>`;
     })
     .join("");
 
@@ -198,12 +213,14 @@ export function renderLumenFlowSvg(diagram: LumenFlowDiagram): string {
     .map((node) => {
       const position = nodePositions.get(node.id)!;
       const colors = nodeColors(node.tone);
-      return `<g><rect x="${position.x}" y="${position.y}" width="${nodeWidth}" height="${nodeHeight}" rx="16" fill="${colors.fill}" stroke="#dbe4f0"/><text x="${position.x + nodeWidth / 2}" y="${position.y + 41}" text-anchor="middle" fill="${colors.text}" font-family="Arial, 'Noto Sans SC', sans-serif" font-size="17" font-weight="600">${escapeXml(node.label)}</text></g>`;
+      return `<g><rect x="${position.x}" y="${position.y}" width="${nodeWidth}" height="${nodeHeight}" rx="16" fill="${colors.fill}" stroke="#dbe4f0"/><text x="${position.x + nodeWidth / 2}" y="${position.y + 39}" text-anchor="middle" fill="${colors.text}" font-family="Arial, 'Noto Sans SC', sans-serif" font-size="17" font-weight="600">${escapeXml(node.label)}</text></g>`;
     })
     .join("");
 
+  const first = nodePositions.get(diagram.nodes[0].id)!;
+  const last = nodePositions.get(diagram.nodes[diagram.nodes.length - 1].id)!;
   const returnFlowMarkup = diagram.returnFlow
-    ? `<path d="M ${width - padding - 8} ${height - 28} H ${padding + 8}" fill="none" stroke="#64748b" stroke-width="2.5" marker-end="url(#arrow)"/><text x="${padding}" y="${height - 37}" fill="#475569" font-family="Arial, 'Noto Sans SC', sans-serif" font-size="14" font-weight="600">${escapeXml(diagram.returnFlow.label)}</text><text x="${padding + 108}" y="${height - 37}" fill="#64748b" font-family="Arial, 'Noto Sans SC', sans-serif" font-size="13">${escapeXml(diagram.returnFlow.text)}</text>`
+    ? `<path d="M ${nodeX} ${last.y + nodeHeight / 2} H ${padding + 8} V ${first.y + nodeHeight / 2} H ${nodeX}" fill="none" stroke="#64748b" stroke-width="2.5" marker-end="url(#arrow)"/><text x="${padding}" y="${height - 24}" fill="#475569" font-family="Arial, 'Noto Sans SC', sans-serif" font-size="14" font-weight="600">${escapeXml(diagram.returnFlow.label)}</text><text x="${padding + 108}" y="${height - 24}" fill="#64748b" font-family="Arial, 'Noto Sans SC', sans-serif" font-size="13">${escapeXml(diagram.returnFlow.text)}</text>`
     : "";
 
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-label="${escapeXml(diagram.title || "流程图")}"><defs><marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0,0 L0,6 L9,3 z" fill="#2563eb"/></marker></defs>${diagram.title ? `<text x="${padding}" y="28" fill="#111827" font-family="Arial, 'Noto Sans SC', sans-serif" font-size="19" font-weight="700">${escapeXml(diagram.title)}</text>` : ""}${edgeMarkup}${nodeMarkup}${returnFlowMarkup}</svg>`;

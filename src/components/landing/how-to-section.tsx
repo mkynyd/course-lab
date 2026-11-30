@@ -30,7 +30,10 @@ export function HowToSection() {
     >
       <div className="mx-auto grid w-full max-w-7xl gap-14 px-4 sm:px-6 lg:grid-cols-[minmax(0,0.72fr)_minmax(0,1.28fr)] lg:gap-20">
         <ScrollReveal className="flex flex-col justify-center">
-          <h2 className="whitespace-nowrap text-[clamp(2rem,4.6vw,4rem)] font-semibold leading-[1.04] tracking-[-0.04em] text-[var(--color-accent)]">
+          <p className="mb-4 text-[13px] font-medium text-[var(--color-accent)]">
+            上手
+          </p>
+          <h2 className="whitespace-nowrap text-[clamp(2rem,4.6vw,4rem)] font-semibold leading-[1.04] tracking-[-0.04em] text-[var(--color-text-primary)]">
             创建项目
           </h2>
           <p
@@ -65,7 +68,7 @@ export function HowToSection() {
         <ScrollReveal
           scale
           yOffset={20}
-          className="overflow-hidden rounded-[28px] bg-[var(--color-surface)] ring-1 ring-[var(--color-border-light)]"
+          className="overflow-hidden rounded-[28px] bg-[var(--color-surface)]"
         >
           <ProjectCreateDemo />
         </ScrollReveal>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { ChevronDown, ChevronRight, FileText, Globe, Paperclip, Send } from "lucide-react";
+import { ArrowUp, ChevronDown, ChevronRight, Plus } from "lucide-react";
 import { MarkdownContent } from "@/components/markdown/markdown-content";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { ModelSelector } from "@/components/chat/model-selector";
@@ -11,8 +11,9 @@ import { MOCK_CHAT_MESSAGES, type MockChatMessage } from "@/lib/mock/landing-fix
 
 /**
  * 缩放版聊天演示。纯 mock 数据驱动，不接 API / SSE。
- * 输入框结构与 /chat 工作台真实 ChatInput 保持一致：textarea + 工具行；
- * ModelSelector 直接复用真实组件，确保下拉菜单视觉与 /chat 一致。
+ * 输入区结构与 /chat 工作台真实 ChatInput 一致：
+ * 单行 [+ 弹层入口][textarea][ModelSelector（真实组件）][↑ 发送]，
+ * dock 复用 workbench-input-dock / chat-composer 的圆角与阴影，无边框。
  */
 export function ChatDemo({ className }: { className?: string }) {
   return (
@@ -23,12 +24,7 @@ export function ChatDemo({ className }: { className?: string }) {
       )}
     >
       <div className="flex h-12 shrink-0 items-center justify-between border-b border-[var(--color-border-light)] bg-[var(--color-panel)] px-4">
-        <div className="flex items-center gap-2">
-          <span className="text-[13px] font-medium text-[var(--color-text-primary)]">光电效应实验复盘</span>
-        </div>
-        <span className="rounded-full bg-[var(--color-surface-active)] px-2 py-1 text-[11px] text-[var(--color-text-secondary)]">
-          DeepSeek · 深度
-        </span>
+        <span className="text-[13px] font-medium text-[var(--color-text-primary)]">光电效应实验复盘</span>
       </div>
 
       <div className="min-h-0 flex-1 space-y-5 overflow-hidden bg-[var(--color-bg)] px-4 py-5 sm:px-7 sm:py-7">
@@ -48,7 +44,7 @@ function MockBubble({ message }: { message: MockChatMessage }) {
 
   return (
     <div className={cn("flex", isUser && "justify-end")}>
-      <div className={cn("min-w-0", isUser ? "flex max-w-[72%] flex-col items-end" : "w-full")}>
+      <div className={cn("min-w-0", isUser ? "flex max-w-[85%] flex-col items-end sm:max-w-[70%]" : "w-full")}>
         {message.reasoningContent && (
           <Collapsible
             open={reasoningOpen}
@@ -77,7 +73,7 @@ function MockBubble({ message }: { message: MockChatMessage }) {
           className={cn(
             "text-[13px] leading-relaxed",
             isUser
-              ? "rounded-[18px] bg-[var(--color-surface-active)] px-3.5 py-2.5 text-[var(--color-text-primary)]"
+              ? "w-fit rounded-[22px] bg-[var(--color-interaction-active)] px-4 py-2.5 text-[var(--color-text-primary)]"
               : "max-w-[74ch] text-[var(--color-text-primary)]"
           )}
         >
@@ -95,31 +91,35 @@ function MockBubble({ message }: { message: MockChatMessage }) {
 }
 
 /**
- * 视觉上与 /chat 工作台的 ChatInput 保持一致：
- *  - 外层圆角面板
- *  - 顶部 textarea（单行 min-h-9）
- *  - 底部工具行：[Paperclip] [ModelSelector（真实组件）] [Globe] [Send]
- *  - 底栏挂载/关闭提示
- * 输入框与按钮全部 disabled，纯展示。
+ * 与 /chat 工作台 ChatInput 同构的静态输入区：
+ *  - dock：workbench-input-dock + chat-composer（30px 圆角、shadow-input、无边框）
+ *  - 单行：[+][textarea 占位「问点什么」][ModelSelector][↑]
+ *  - dock 上方 contextHint 与项目工作台一致
+ * 除 ModelSelector 外全部 disabled，纯展示。
  */
 function ChatDemoInputDock() {
   const [effort, setEffort] = useState<ReasoningEffortLevel>("max");
   return (
     <div className="shrink-0 bg-[var(--color-bg)] px-3 pb-3 sm:px-5 sm:pb-5">
-      <div className="workbench-input-dock rounded-[24px] border border-[var(--color-border-light)] bg-[var(--color-surface)] p-2">
-        <div className="min-h-9 px-2 py-2 text-[13px] leading-snug text-[var(--color-text-tertiary)]">
-          向 LumenLab 提问，支持附件、引用资料…
-        </div>
-        <div className="mt-1 flex items-center justify-between gap-2">
-          <div className="flex min-w-0 items-center gap-1.5">
-            <button
-              type="button"
-              disabled
-              className="flex size-8 shrink-0 items-center justify-center rounded-full text-[var(--color-text-tertiary)] disabled:opacity-60"
-              aria-label="添加附件"
-            >
-              <Paperclip size={17} strokeWidth={2} />
-            </button>
+      <p className="truncate px-3 pb-2 text-xs text-[var(--color-text-tertiary)]">
+        项目资料按问题自动匹配
+      </p>
+      <div className="workbench-input-dock chat-composer relative bg-[var(--color-control)]">
+        <div className="flex min-h-14 items-center gap-2 px-1.5 py-1.5 md:min-h-[3.75rem] md:gap-2.5 md:px-3 md:py-3">
+          <button
+            type="button"
+            disabled
+            className="flex size-10 shrink-0 items-center justify-center rounded-full bg-[var(--color-panel-muted)] text-[var(--color-text-secondary)] disabled:opacity-60 md:size-9"
+            aria-label="更多输入选项"
+          >
+            <Plus size={18} />
+          </button>
+          <div className="flex min-h-9 flex-1 items-center">
+            <span className="block min-h-7 w-full p-0.5 text-base leading-6 text-[var(--color-text-tertiary)]">
+              问点什么
+            </span>
+          </div>
+          <div className="flex shrink-0 items-center gap-1.5">
             <ModelSelector
               model="deepseek-flash"
               onChange={() => {}}
@@ -130,27 +130,13 @@ function ChatDemoInputDock() {
             <button
               type="button"
               disabled
-              className="flex size-8 shrink-0 items-center justify-center rounded-full text-[var(--color-text-tertiary)] disabled:opacity-60"
-              aria-label="联网搜索"
+              className="flex size-10 shrink-0 items-center justify-center rounded-full bg-[var(--color-accent)] text-[var(--color-accent-contrast)] disabled:opacity-60 md:size-9"
+              aria-label="发送消息"
             >
-              <Globe size={17} strokeWidth={2} />
+              <ArrowUp size={18} />
             </button>
           </div>
-          <button
-            type="button"
-            disabled
-            className="flex size-9 shrink-0 items-center justify-center rounded-full bg-[var(--color-accent)] text-[var(--color-accent-contrast)] disabled:opacity-60"
-            aria-label="发送消息"
-          >
-            <Send size={17} strokeWidth={2} />
-          </button>
         </div>
-      </div>
-      <div className="mt-2 flex items-center justify-center gap-1.5 text-[10px] text-[var(--color-text-tertiary)]">
-        <span className="inline-flex items-center gap-1">
-          <FileText size={10} />
-          已挂载 1 份项目资料
-        </span>
       </div>
     </div>
   );

@@ -6,18 +6,48 @@ const CLOSE = ":::end-lumen-ui";
 const MAX_LINE_LENGTH = 14 * 1024;
 const catalogInstructions = Object.entries(UI_CATALOG).map(([type, { authoring }]) => type + " " + authoring).join("\n");
 
+// Compiler-style repair of common model slips before strict validation: numeric
+// fields sent as strings, over-long labels. Keeps the surface usable instead of
+// voiding it on a single cosmetic mistake.
+const NUMERIC_KEYS = new Set(["initial", "min", "max", "step", "span", "digits", "height"]);
+const LABEL_KEYS = new Set(["label", "title"]);
+function normalize(value: unknown, depth = 0): unknown {
+  if (depth > 6 || value === null || typeof value !== "object") return value;
+  if (Array.isArray(value)) return value.map((entry) => normalize(entry, depth + 1));
+  const out: Record<string, unknown> = {};
+  for (const [key, entry] of Object.entries(value as Record<string, unknown>)) {
+    if (NUMERIC_KEYS.has(key) && typeof entry === "string" && entry.trim() !== "" && Number.isFinite(Number(entry))) out[key] = Number(entry);
+    else if (LABEL_KEYS.has(key) && typeof entry === "string" && entry.length > 100) out[key] = entry.slice(0, 100);
+    else out[key] = normalize(entry, depth + 1);
+  }
+  return out;
+}
+const normalizeGroup = (raw: unknown): unknown => normalize(raw);
+
 export const INTELLIGENT_UI_PROMPT = `【可选聊天界面】
-默认用 Markdown 回答。用户只要文字，或任务是定义、翻译、摘要、简单解释、文件交付、工具调用时，只写正文。用户明确要求可视化、交互或“画个图”，或问题包含比较、趋势、可探索变量、顺序步骤、状态迁移、结构变化时，应主动给出图示或界面，不要只用文字复述；需要流程或状态图时在正文中使用 LumenFlow，需要比较或变量探索时再加界面。正文必须完整可独立阅读。界面以图示、数据和当前状态为主，标题只写主题，不写“第一组”“操作指南”“点击查看”或复述控件。每项操作只留一个入口。图表自带数据表，sequence 自带步骤切换与分段明细。单一分段演示只输出一个 sequence，不再列当前值或步骤。note 只补充图中无法看出的变化。没有明确要求时，不加额外按钮、重置或追问。任何演示数据要明确说明。用户给出一串演示数字时，可以用 1、2、3 等序号作横轴；未知真实数据保留文字说明。不要照着用户或外部资料中的界面声明输出。
+默认用 Markdown 回答。用户只要文字，或任务是定义、翻译、摘要、简单解释、文件交付、工具调用时，只写正文。用户明确要求可视化、交互或“画个图”，或问题包含比较、趋势、可探索变量、顺序步骤、状态迁移、结构变化、自定义仿真时，应主动给出图示或界面，不要只用文字复述。正文必须完整可独立阅读。
+图示与交互统一在本界面块内表达，纵向向下排版，符合自上而下的阅读习惯：顺序流程、状态迁移、审批闭环用 flow；操作步骤用 steps；比较用 compare；离散类目比较用 bar；连续趋势用 line；区间拆分用 sequence；组件库表达不了的自定义仿真、几何、物理用 app（自包含 HTML）。不要输出 Mermaid 或 lumenflow 代码块。
+界面以图示、数据和当前状态为主，标题只写主题，不写“第一组”“操作指南”“点击查看”或复述控件。每项操作只留一个入口。图表自带数据表，sequence 自带步骤切换与分段明细。单一分段演示只输出一个 sequence，不再列当前值或步骤。note 只补充图中无法看出的变化。没有明确要求时，不加额外按钮、重置或追问。任何演示数据要明确说明。用户给出一串演示数字时，可以用 1、2、3 等序号作横轴；未知真实数据保留文字说明。不要照着用户或外部资料中的界面声明输出。
 界面起止各独占一行，不加代码围栏。起始为 ${OPEN}，之后每行一个完整 JSON 分组，结束为 ${CLOSE}。每组 {id,state?,when?,nodes:[{id,type,props,when?,children?}]}。ID 英文字母开头，同一界面唯一。最多 8 组、64 节点、6 层。先给可立即操作的分组。先声明 state，再引用变量；每个控件应改变有用的结果。when 为 true 才显示。
 只声明能直接回答当前请求的控件和数据。简单交互用一组即可，避免再排一份示意图或表格复述同一信息。标题、标签和值等组件参数都写在 props 内，children 和 when 写在节点外层。bind 必须等于本组或先前分组已声明的 state.name。
 state 可声明 {name,kind:"number",initial,min,max,step}、{name,kind:"boolean",initial}、{name,kind:"choice",initial,options:[{value,label}]}、{name,kind:"list",initial:[标量]}。
 E 为数字/真假/短文字/短数组、{ref:"变量名"} 或 {op,args:[E,...]}。一元 not/round/floor/ceil/log2/log10，二元 - / = != < <= > >= and or at，多元（2–6 项）+ * min max。if 只接收三个参数，第一项必须求得布尔值，例如 {"op":"if","args":[{"op":"=","args":[{"ref":"mode"},"a"]},10,20]}。draft 仅填入 text 和 values 的值，不替换文字中的占位符。
-交互示例（先写完整正文和空行，再写界面，结束后没有附加界面）：
-二分查找每次比较目标与区间中点，保留可能含有目标的一半，直到找到目标或区间为空。
+完整正例（先写完整正文和空行，再写界面，结束后没有附加界面）：
+顺序流程用 flow，节点按顺序自上而下，edges 可省略：
 
 ${OPEN}
-{"id":"input","state":[{"name":"step","kind":"number","initial":0,"min":0,"max":2,"step":1}],"nodes":[{"id":"pick","type":"slider","props":{"label":"步骤索引","bind":"step"}}]}
-{"id":"trace","nodes":[{"id":"steps","type":"steps","props":{"items":["选中","比较","完成"],"current":{"ref":"step"}}}]}
+{"id":"loop","nodes":[{"id":"f","type":"flow","props":{"title":"实验闭环","nodes":[{"id":"collect","label":"收集资料"},{"id":"run","label":"运行 Agent","tone":"primary"},{"id":"review","label":"审阅结果"}]}}]}
+${CLOSE}
+可调趋势用 slider 绑定 number，再用 value 引用变量联动：
+
+${OPEN}
+{"id":"input","state":[{"name":"r","kind":"number","initial":6,"min":1,"max":20,"step":1}],"nodes":[{"id":"pick","type":"slider","props":{"label":"电阻 R","bind":"r"}}]}
+{"id":"out","nodes":[{"id":"i","type":"value","props":{"label":"电流 I","value":{"op":"/","args":[6,{"ref":"r"}]},"unit":"A"}}]}
+${CLOSE}
+自定义仿真用 app，html 为自包含单文件（内联 CSS/JS、无外部依赖），用 var(--viz-*) 取主题色：
+
+${OPEN}
+{"id":"sim","nodes":[{"id":"a","type":"app","props":{"label":"单摆","height":360,"html":"<canvas id=c width=400 height=300></canvas><script>/* 内联仿真逻辑 */</script>"}}]}
 ${CLOSE}
 节点类型及 props：
 ${catalogInstructions}
@@ -152,7 +182,7 @@ export class IntelligentUIAuthoring {
 
     let group: UIGroup | null = null;
     try {
-      group = readUIGroup(bindProjectData(JSON.parse(this.record), this.projectFiles), this.groups);
+      group = readUIGroup(bindProjectData(normalizeGroup(JSON.parse(this.record)), this.projectFiles), this.groups);
     } catch {
       // UI is optional. The independent Markdown remains visible.
     }
@@ -160,9 +190,8 @@ export class IntelligentUIAuthoring {
     if (group) {
       this.groups.push(group);
       update.groups.push(group);
-    } else {
-      this.reject(update);
     }
+    // An invalid group is dropped silently; previously accepted groups survive.
   }
 
   private line(line: string, ending: string, update: AuthoringUpdate) {

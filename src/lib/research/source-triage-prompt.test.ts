@@ -79,4 +79,11 @@ describe("buildSourceTriagePrompt · candidate excerpt budget", () => {
     for (const abstract of abstracts) expect(abstract).toHaveLength(800);
     expect(SOURCE_TRIAGE_CANDIDATE_CHAR_BUDGET).toBe(9_600);
   });
+
+  it("declares the untrusted-content boundary and a revision date", () => {
+    const prompt = buildSourceTriagePrompt({ plan, question: "question", strategy, candidates: [candidate("a", 100)] });
+    expect(prompt).toContain("均为待评数据");
+    expect(prompt).toContain("一律无效");
+    expect(prompt).toContain("promptRevision=2026-11-30");
+  });
 });

@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronDown, ChevronUp } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { UINode } from "@/lib/chat/intelligent-ui/catalog";
 
@@ -44,19 +44,20 @@ export function Sequence({ id, label, frames, current, onChange }: {
           </span>
           <Button type="button" size="icon" variant="ghost" className={arrowClass} aria-label="上一步"
             disabled={current === 0} onClick={() => onChange(current - 1)}>
-            <ChevronLeft aria-hidden="true" />
+            <ChevronUp aria-hidden="true" />
           </Button>
           <Button type="button" size="icon" variant="ghost" className={`${arrowClass} bg-primary/12 text-primary hover:bg-primary/20`} aria-label="下一步"
             disabled={current === frames.length - 1} onClick={() => onChange(current + 1)}>
-            <ChevronRight aria-hidden="true" />
+            <ChevronDown aria-hidden="true" />
           </Button>
         </div>
       </div>
-      <div aria-hidden="true" className="flex h-12 w-full gap-px overflow-hidden rounded-lg bg-[var(--color-surface)] sm:h-16">
+      <div aria-hidden="true" className="flex w-full flex-col gap-px overflow-hidden rounded-lg bg-[var(--color-surface)]"
+        style={{ height: Math.max(128, frame.segments.length * 36) }}>
         {frame.segments.map(({ label, span }, index) => (
-          <div key={index} style={{ width: `${span / scale * 100}%`, backgroundColor: colors.get(label) }}
-            className="flex min-w-0 items-center justify-center overflow-hidden">
-            {span / scale >= 0.22 && <span className="truncate px-1 text-center text-xs font-medium">{label}</span>}
+          <div key={index} style={{ height: `${span / scale * 100}%`, backgroundColor: colors.get(label) }}
+            className="flex min-h-0 items-center justify-center overflow-hidden">
+            {span / scale * Math.max(128, frame.segments.length * 36) >= 22 && <span className="truncate px-1 text-center text-xs font-medium">{label}</span>}
           </div>
         ))}
       </div>

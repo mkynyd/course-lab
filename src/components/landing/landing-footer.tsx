@@ -16,11 +16,8 @@ export function LandingFooter() {
       <div className="mx-auto w-full max-w-7xl px-4 py-20 sm:px-6 sm:py-28">
         <ScrollReveal className="flex flex-col items-start justify-between gap-10 sm:flex-row sm:items-end">
           <div>
-            <p className="text-[13px] font-medium text-[var(--color-accent)]">
-              开始使用
-            </p>
             <h2
-              className="mt-4 text-[clamp(2.25rem,5vw,4.8rem)] font-semibold leading-[1.02] tracking-[-0.045em] text-[var(--color-text-primary)]"
+              className="text-[clamp(2.25rem,5vw,4.8rem)] font-semibold leading-[1.02] tracking-[-0.045em] text-[var(--color-text-primary)]"
               style={{ textWrap: "balance" }}
             >
               <span className="inline-block">现在开始使用</span>{" "}
@@ -36,17 +33,17 @@ export function LandingFooter() {
               asChild
               variant="ghost"
               size="lg"
-              className="h-11 rounded-full px-4 text-[14px] font-medium"
+              className="cta-pill h-11 text-[14px] font-medium"
             >
-              <Link href="/login">已有账号</Link>
+              <Link href="/login"><span>已有账号</span></Link>
             </Button>
             <Button
               asChild
               size="lg"
-              className="h-11 rounded-full px-5 text-[14px] font-medium"
+              className="cta-pill h-11 text-[14px] font-medium"
             >
               <Link href="/register">
-                开始使用
+                <span>开始使用</span>
                 <ArrowRight size={16} />
               </Link>
             </Button>

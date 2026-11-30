@@ -635,7 +635,7 @@ export async function runAgentRuntime(input: AgentRunInput): Promise<AgentRun> {
     }
   }
   if (planningEnabled) {
-    systemPrompt = `${systemPrompt}\n\n【任务计划】系统已发布本次任务的简短公开计划。仅在阶段发生变化时调用 plan.update，更新 1–6 条用户可见步骤；不要写入分析过程、隐藏提示或敏感内容，也不要附加 reason。步骤标题只能使用：明确研究问题与边界、明确交付目标与约束、收集可核验的资料、比较证据并形成结论、核验引用与不确定性、准备所需资料与操作、执行并记录关键结果、检查结果与下一步。`;
+    systemPrompt = `${systemPrompt}\n\n【任务计划】系统已发布本次任务的简短公开计划。仅在阶段发生变化时调用 plan.update，更新 1–6 条用户可见步骤；不要写入分析过程、隐藏提示或敏感内容，也不要附加 reason。步骤标题只能使用：明确研究问题与边界、明确交付目标与约束、收集可核验的资料、比较证据并形成结论、核验引用与不确定性、准备所需资料与操作、执行并记录关键结果、检查结果与下一步。计划交给执行时不应留待定项：每步须有可验证的完成判据；可查证的事实先探索再问，偏好类问题早问并给 2–4 个互斥选项与推荐默认。`;
   }
   if (agentOrchestratorEnabled) {
     systemPrompt = `${systemPrompt}\n\n【工具恢复】若工具结果包含 recoveryOfExecutionId，且你决定自动恢复该失败操作，请在下一次工具调用附带同名 recoveryOfExecutionId 字段。该字段只用于关联失败与恢复，不会传给工具处理器。`;

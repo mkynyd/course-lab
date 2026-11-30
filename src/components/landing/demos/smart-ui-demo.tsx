@@ -26,12 +26,11 @@ export function SmartUiDemo() {
 
         <div className="min-w-0">
           <p className="max-w-[68ch] text-[13px] leading-relaxed text-[var(--color-text-primary)]">
-            电压恒为 6 V。由欧姆定律，电流与电阻成反比；功率按 P = U²/R 变化。拖动下面的滑杆，读数和柱状图会一起更新。
+            由欧姆定律，电流与电阻成反比；功率按 P = U²/R 变化。
           </p>
-          <div className="mt-3 rounded-[20px] border border-[var(--color-border-light)] bg-[var(--color-panel)] p-2 sm:p-3">
+          <div className="mt-3 min-w-0 max-w-full">
             <OhmLabDemo />
           </div>
-          <p className="mt-2 text-[11px] text-[var(--color-text-tertiary)]">真实交互组件 · 数值随滑杆实时计算</p>
         </div>
       </div>
     </div>

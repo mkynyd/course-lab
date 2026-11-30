@@ -59,6 +59,12 @@ export function LandingNav({ showBrand = true }: LandingNavProps) {
             上手
           </Link>
           <Link
+            href="#learning-how-to"
+            className="rounded-full px-3 py-1.5 text-[13px] text-[var(--color-text-secondary)] transition-colors duration-200 hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text-primary)]"
+          >
+            学习
+          </Link>
+          <Link
             href="/docs"
             className="rounded-full px-3 py-1.5 text-[13px] text-[var(--color-text-secondary)] transition-colors duration-200 hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text-primary)]"
           >

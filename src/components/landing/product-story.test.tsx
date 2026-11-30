@@ -78,9 +78,12 @@ describe("ProductStory", () => {
     );
     expect(screen.getAllByText("创建项目").length).toBeGreaterThan(0);
     expect(screen.getAllByText("围绕资料提问").length).toBeGreaterThan(0);
-    expect(screen.getAllByText("只收录你选择的错题").length).toBeGreaterThan(0);
-    expect(screen.getAllByText("保留完整题目，核验解析").length).toBeGreaterThan(0);
-    expect(screen.getAllByText("围绕截止日期安排时间").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("框选错题，").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("收进错题本。").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("保留完整题目，").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("核验解析。").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("围绕截止日期，").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("安排时间。").length).toBeGreaterThan(0);
     expect(screen.getAllByText("解析并导出文档").length).toBeGreaterThan(0);
   });
 

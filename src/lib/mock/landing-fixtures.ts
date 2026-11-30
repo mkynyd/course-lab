@@ -45,7 +45,7 @@ uc = np.sqrt(u_sys**2 + u_rand**2)
 print(f"截止频率 = {nu0:.3e} ± {uc:.1e} Hz")
 \`\`\`
 
-> 提纲会自动落到右侧"复习"标签页。`,
+> 提纲已保存到成果库，可在项目成果面板查看。`,
     tokenCount: 312,
     hasReasoningCollapsed: true,
   },

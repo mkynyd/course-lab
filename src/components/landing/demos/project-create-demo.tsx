@@ -21,10 +21,10 @@ import { usePrefersReducedMotion } from "../prefers-motion";
  */
 
 const PROJECT_TYPES = [
-  { value: "experiment", label: "实验工作台", desc: "实验数据、报告与计算" },
-  { value: "review", label: "资料复习", desc: "考点速记、思维导图" },
-  { value: "coding", label: "代码项目", desc: "解释代码、查找 bug" },
-  { value: "general", label: "通用项目", desc: "问答、创作、知识管理" },
+  { value: "general", label: "通用项目", desc: "通用问答、创作辅助和知识管理" },
+  { value: "review", label: "资料复习", desc: "资料总结、考点分析、速记和思维导图" },
+  { value: "experiment", label: "实验工作台", desc: "处理实验数据、生成报告、绘图和计算" },
+  { value: "coding", label: "代码项目", desc: "解释代码、查找错误、生成文档" },
 ];
 
 const STEPS = [
@@ -76,7 +76,7 @@ export function ProjectCreateDemo({ className }: ProjectCreateDemoProps) {
         </AnimatePresence>
       </div>
 
-      <DemoFooter step={step} onNext={() => setStep((s) => Math.min(s + 1, 3))} onPrev={() => setStep((s) => Math.max(s - 1, 0))} onReset={() => setStep(0)} />
+      <DemoFooter step={step} onNext={() => setStep((s) => Math.min(s + 1, 3))} onPrev={() => setStep((s) => Math.max(s - 1, 0))} onReset={() => setStep(0)} onSkip={() => setStep(3)} />
     </div>
   );
 }
@@ -92,7 +92,7 @@ function DemoHeader() {
           新建项目
         </h3>
         <p className="text-[12px] text-[var(--color-text-secondary)]">
-          AI 会根据场景生成项目提示词与快捷任务
+          AI 会根据你的场景生成专属配置
         </p>
       </div>
     </div>
@@ -246,26 +246,24 @@ function SceneStep() {
 function GeneratingStep() {
   return (
     <div className="flex flex-col items-center justify-center py-10">
-      <RotatingText
-        texts={[
-          "Thinking",
-          "Exploring",
-          "Generating",
-          "Personalizing",
-          "Building",
-        ]}
-        interval={2400}
-        staggerDuration={0.028}
-        prefix="Lumen"
-        mainClassName="items-baseline gap-3 text-[28px] font-medium tracking-tight text-[var(--color-text-primary)] sm:text-[32px]"
-        prefixClassName="text-[var(--color-text-primary)]"
-        rotatingWrapperClassName={cn(
-          "rounded-lg px-3 py-1.5 text-[var(--color-accent-contrast)]",
-          "bg-[var(--color-accent)]"
-        )}
-      />
+      <div className="text-lg font-medium leading-tight">
+        <RotatingText
+          texts={[
+            "Thinking",
+            "Exploring",
+            "Generating",
+            "Personalizing",
+            "Building",
+          ]}
+          interval={2200}
+          prefix="Lumen"
+          prefixClassName="text-[var(--color-text-primary)]"
+          rotatingWrapperClassName="h-[1.25em] align-bottom"
+          elementLevelClassName="text-[var(--color-accent)]"
+        />
+      </div>
       <p className="mt-6 text-[12px] text-[var(--color-text-tertiary)]">
-        AI 正在为你的项目生成提示词与推荐快捷任务
+        正在生成项目提示词与快捷任务
       </p>
     </div>
   );
@@ -286,27 +284,15 @@ function ResultStep() {
       </div>
       <div>
         <p className="mb-2 text-[13px] font-medium text-[var(--color-text-primary)]">
-          推荐快捷任务
+          推荐快捷任务（点击选择）
         </p>
         <div className="space-y-2">
           {MOCK_NEW_PROJECT.quickActions.map((action, i) => (
             <div
               key={i}
-              className={cn(
-                "rounded-[var(--radius-md)] p-3",
-                i === 0
-                  ? "bg-[var(--color-accent-muted)]"
-                  : "bg-[var(--color-panel-muted)]"
-              )}
+              className="rounded-[var(--radius-md)] bg-[var(--color-accent-muted)] p-3"
             >
-              <p
-                className={cn(
-                  "text-[13px] font-medium",
-                  i === 0
-                    ? "text-[var(--color-accent)]"
-                    : "text-[var(--color-text-primary)]"
-                )}
-              >
+              <p className="text-[13px] font-semibold text-[var(--color-accent)]">
                 {action.title}
               </p>
               <p className="mt-0.5 text-[11.5px] leading-relaxed text-[var(--color-text-secondary)]">
@@ -325,11 +311,13 @@ function DemoFooter({
   onNext,
   onPrev,
   onReset,
+  onSkip,
 }: {
   step: number;
   onNext: () => void;
   onPrev: () => void;
   onReset: () => void;
+  onSkip: () => void;
 }) {
   const isFirst = step === 0;
   const isLast = step === 3;
@@ -342,6 +330,17 @@ function DemoFooter({
         AI 根据场景生成
       </span>
       <div className="flex items-center gap-2">
+        {step === 1 && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={onSkip}
+            className="h-8 rounded-[var(--radius-md)] px-3 text-[13px]"
+          >
+            跳过
+          </Button>
+        )}
         {!isFirst && !isGenerating && (
           <Button
             type="button"
@@ -355,15 +354,27 @@ function DemoFooter({
           </Button>
         )}
         {isLast ? (
-          <Button
-            type="button"
-            size="sm"
-            onClick={onReset}
-            className="h-8 gap-1 rounded-[var(--radius-md)] px-3 text-[13px]"
-          >
-            <RefreshCw size={13} strokeWidth={1.75} />
-            重新开始
-          </Button>
+          <>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={onReset}
+              className="h-8 gap-1 rounded-[var(--radius-md)] px-3 text-[13px]"
+            >
+              <RefreshCw size={13} strokeWidth={1.75} />
+              重新开始
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              disabled
+              className="h-8 gap-1 rounded-[var(--radius-md)] px-3 text-[13px]"
+            >
+              进入项目
+              <ArrowRight size={14} strokeWidth={1.75} />
+            </Button>
+          </>
         ) : (
           <Button
             type="button"

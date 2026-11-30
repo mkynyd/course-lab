@@ -92,6 +92,27 @@ const chart = () => z.strictObject({
   series: z.array(z.strictObject({ label, values: z.array(expression).max(24) })).min(1).max(3),
 }).refine(({ labels, series }) => series.every(({ values }) => values.length === labels.length));
 
+// Vertical flow chain (merged LumenFlow). edges optional: renderer derives the
+// sequential chain when omitted, so the model only has to list nodes in order.
+const flow = () => z.strictObject({
+  title: label.optional(),
+  nodes: z.array(z.strictObject({
+    id: identifier, label, tone: z.enum(["default", "primary"]).optional(),
+  })).min(1).max(12),
+  edges: z.array(z.tuple([identifier, identifier])).max(16).optional(),
+  returnFlow: z.strictObject({
+    label: z.string().trim().min(1).max(32), text: z.string().trim().min(1).max(160),
+  }).optional(),
+});
+
+// Sandboxed self-contained HTML app for custom simulations / geometry / physics
+// that the declarative catalog cannot express. Rendered in an isolated iframe.
+const app = () => z.strictObject({
+  label: label.optional(),
+  html: z.string().min(1).max(20000),
+  height: z.number().int().min(120).max(1200).optional(),
+});
+
 function component<T extends z.ZodType>(createProps: () => T, authoring: string, children = false) {
   let props: T | undefined;
   return {
@@ -112,11 +133,13 @@ export const UI_CATALOG = {
   text: component(() => z.strictObject({ text: z.union([z.string().trim().min(1).max(1200), expression]) }), '{text:文字或 E} 简单 Markdown，链接留在正文'),
   value: component(() => z.strictObject({ label, value: expression, unit: label.optional(), digits: z.number().int().min(0).max(6).optional() }), '{label,value:E,unit?,digits?}'),
   list: component(() => z.strictObject({ items: z.array(expression).max(24), ordered: z.boolean().optional() }), '{items:E[],ordered?}'),
-  sequence: component(sequence, '{label,bind,frames:[{segments:[{label,span,detail?}],note?}]}。仅用于按比例展示区间拆分或分配。必须在 state 声明绑定的 number，初值和最小值为 0，最大值为帧数减 1，步长为 1。自带前后切换和分段明细'),
+  sequence: component(sequence, '{label,bind,frames:[{segments:[{label,span,detail?}],note?}]}。仅用于按比例展示区间拆分或分配，帧纵向向下堆叠。必须在 state 声明绑定的 number，初值和最小值为 0，最大值为帧数减 1，步长为 1。自带前后切换和分段明细'),
   steps: component(() => z.strictObject({ items: z.array(label).min(1).max(20), current: expression.optional() }), '{items:文字[],current?:E}。普通算法和操作步骤用 steps，current 从 0 开始，可与滑杆共用索引'),
   table: component(table, `{label,source:"demo",columns:文字[],rows:E[][]}。最多 ${MAX_TABLE_COLUMNS} 列，每行格数相同。数组等较长序列用行展示`),
-  bar: component(chart, '{label,unit,source:"demo",labels:文字[],series:[{label,values:E[]}]}'),
-  line: component(chart, '{label,unit,source:"demo",labels:文字[],series:[{label,values:E[]}]}'),
+  bar: component(chart, '{label,unit,source:"demo",labels:文字[],series:[{label,values:E[]}]}。水平条形图，类目沿纵轴向下排列，离散类目比较用 bar'),
+  line: component(chart, '{label,unit,source:"demo",labels:文字[],series:[{label,values:E[]}]}。折线图，横轴为时间或连续顺序，仅用于连续趋势'),
+  flow: component(flow, '{title?,nodes:[{id,label,tone?}],edges?:[[from,to]],returnFlow?:{label,text}}。纵向流程图：节点按顺序自上而下，edges 可省略（自动按顺序连接）。顺序流程、状态迁移、审批闭环用 flow'),
+  app: component(app, '{label?,html, height?}。自包含单文件 HTML（内联 CSS/JS，无外部依赖）沙箱小应用，用于组件库表达不了的自定义仿真、几何、物理、交互演示。html 内用 CSS 变量 var(--viz-*) 取主题色'),
   input: component(bound, '{label,bind}，绑定 number'),
   slider: component(bound, '{label,bind}，绑定 number'),
   select: component(bound, '{label,bind}，绑定 choice'),
@@ -198,12 +221,15 @@ export function readUIGroup(raw: unknown, previous: readonly UIGroup[]): UIGroup
   const nodes: UINode[] = [];
   for (const rawNode of parsed.data.nodes) {
     const node = readNode(rawNode, 1, ids, state);
-    if (!node) return null;
+    // Partial acceptance: drop an invalid node but keep the rest of the group,
+    // so one malformed control no longer voids the whole interface.
+    if (!node) continue;
     if (predicate !== undefined) {
       node.when = node.when === undefined ? predicate : { op: "and", args: [predicate, node.when] };
     }
     nodes.push(node);
   }
+  if (nodes.length === 0) return null;
   const group = { id: parsed.data.id, ...(parsed.data.state?.length && { state: parsed.data.state }), nodes };
   return encoder.encode(JSON.stringify(group)).length <= MAX_GROUP_BYTES &&
     encoder.encode(JSON.stringify([...previous, group])).length <= MAX_SNAPSHOT_BYTES - 200 ? group : null;

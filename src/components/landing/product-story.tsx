@@ -21,9 +21,9 @@ interface StoryChapter {
   id: string;
   index: string;
   label: string;
-  title: string;
+  /** 标题按语义短语拆分，渲染为 inline-block，避免中文在词中断行。 */
+  title: string[];
   description: string;
-  detail: string;
   icon: ReactNode;
   demo: ReactNode;
 }
@@ -33,10 +33,9 @@ const STORY_CHAPTERS: StoryChapter[] = [
     id: "organize",
     index: "01",
     label: "项目空间",
-    title: "创建项目",
+    title: ["创建项目"],
     description:
       "把讲义、实验数据、代码和作业放进同一个项目。之后的每次提问，都会沿用这些资料和项目目标。",
-    detail: "一个项目，持续保存资料、对话与成果。",
     icon: <FolderOpen size={17} strokeWidth={1.8} />,
     demo: <ProjectDemo className="h-full" />,
   },
@@ -44,10 +43,9 @@ const STORY_CHAPTERS: StoryChapter[] = [
     id: "ask",
     index: "02",
     label: "上下文对话",
-    title: "围绕资料提问",
+    title: ["围绕资料提问"],
     description:
       "直接针对项目里的资料追问，回答会引用你上传的内容。模型、推理强度、附件和联网功能都在同一个输入区。",
-    detail: "从原始材料出发，保留推导与引用。",
     icon: <MessageSquareText size={17} strokeWidth={1.8} />,
     demo: <ChatDemo className="h-full" />,
   },
@@ -55,10 +53,9 @@ const STORY_CHAPTERS: StoryChapter[] = [
     id: "map",
     index: "03",
     label: "错题收录",
-    title: "只收录你选择的错题",
+    title: ["框选错题，", "收进错题本。"],
     description:
-      "设定学习目标并确认资料范围后，LumenLab 从项目资料生成错题收录，每个知识点都标注来源。",
-    detail: "完整上传原件仅用于临时选题。",
+      "上传试卷后框选需要保存的题目，或从已核验题库中多选。每道题都标注来源，只收录你选中的内容。",
     icon: <Map size={17} strokeWidth={1.8} />,
     demo: <StudyDemo mode="capture" className="h-full" />,
   },
@@ -66,10 +63,9 @@ const STORY_CHAPTERS: StoryChapter[] = [
     id: "practice",
     index: "04",
     label: "自动解析",
-    title: "保留完整题目，核验解析",
+    title: ["保留完整题目，", "核验解析。"],
     description:
-      "围绕地图开始自动解析，提交后立即看到判定、解析和出处；卡住了可以先要提示，看答案会记为辅助作答。",
-    detail: "处理进度直接展示在题集里。",
+      "提交后自动识别题干、选项与公式，独立求解并核验；完成后展示判定、解析和出处。卡住了可以先要提示。",
     icon: <ListChecks size={17} strokeWidth={1.8} />,
     demo: <StudyDemo mode="analysis" className="h-full" />,
   },
@@ -77,10 +73,9 @@ const STORY_CHAPTERS: StoryChapter[] = [
     id: "review",
     index: "05",
     label: "学习日程",
-    title: "围绕截止日期安排时间",
+    title: ["围绕截止日期，", "安排时间。"],
     description:
       "导入课表并确认上课时间，记录作业与截止日期。根据你提供的空闲时段预览学习安排，确认后写入日历。",
-    detail: "无法在截止前完成的工作会明确列出。",
     icon: <RefreshCw size={17} strokeWidth={1.8} />,
     demo: <StudyDemo mode="calendar" className="h-full" />,
   },
@@ -88,10 +83,9 @@ const STORY_CHAPTERS: StoryChapter[] = [
     id: "deliver",
     index: "06",
     label: "结构化成果",
-    title: "解析并导出文档",
+    title: ["解析并导出文档"],
     description:
       "课件解析后保留标题、公式、图片和代码结构，可导出为 Markdown、PDF 或 DOCX，直接用于复习和写作。",
-    detail: "从课件到笔记，一步到位。",
     icon: <FileText size={17} strokeWidth={1.8} />,
     demo: <ConversionDemo className="h-full" />,
   },
@@ -287,7 +281,7 @@ export function ProductStory() {
             <StoryHeading id="product-story-title-desktop" />
 
             <div className="grid min-h-0 flex-1 grid-cols-[minmax(260px,0.72fr)_minmax(0,1.65fr)] items-center gap-12 xl:gap-20">
-              <div className="grid grid-cols-[28px_minmax(0,1fr)] gap-6">
+              <div className="grid grid-cols-[12px_minmax(0,1fr)] gap-6">
                 <StoryRail activeIndex={activeIndex} progressRef={progressRef} />
 
                 <div className="relative min-h-64">
@@ -323,7 +317,7 @@ export function ProductStory() {
                     inert={activeIndex !== index}
                     data-story-panel={chapter.id}
                     className={cn(
-                      "absolute inset-0 overflow-hidden rounded-[28px] bg-[var(--color-surface)] ring-1 ring-[var(--color-border-light)]",
+                      "absolute inset-0 overflow-hidden rounded-[28px] bg-[var(--color-surface)]",
                       index === 0
                         ? "visible translate-y-0 opacity-100"
                         : "invisible translate-y-2.5 opacity-0",
@@ -350,7 +344,7 @@ function StoryHeading({ id }: { id: string }) {
       </p>
       <h2
         id={id}
-        className="mt-3 max-w-3xl text-[clamp(2rem,4vw,3.6rem)] font-semibold leading-[1.06] tracking-[-0.035em] text-[var(--color-text-primary)]"
+        className="mt-3 max-w-3xl text-[clamp(2rem,4.6vw,4rem)] font-semibold leading-[1.04] tracking-[-0.04em] text-[var(--color-text-primary)]"
         style={{ textWrap: "balance" }}
       >
         <span className="inline-block">从资料到成果，</span>
@@ -360,6 +354,7 @@ function StoryHeading({ id }: { id: string }) {
   );
 }
 
+/** 纯进度指示：圆点 + 进度线，不带编号，避免与居中文案产生错误编号关联。 */
 function StoryRail({
   activeIndex,
   progressRef,
@@ -379,14 +374,12 @@ function StoryRail({
           <li
             key={chapter.id}
             className={cn(
-              "flex size-7 items-center justify-center rounded-full bg-[var(--color-bg)] text-[11px] font-medium tabular-nums ring-1 transition-[color,background-color] duration-200",
+              "size-2 rounded-full transition-colors duration-200",
               index <= activeIndex
-                ? "text-[var(--color-accent)] ring-[var(--color-accent)]"
-                : "text-[var(--color-text-tertiary)] ring-[var(--color-border-light)]"
+                ? "bg-[var(--color-accent)]"
+                : "bg-[var(--color-border-light)]"
             )}
-          >
-            {chapter.index}
-          </li>
+          />
         ))}
       </ol>
     </div>
@@ -401,16 +394,17 @@ function StoryCopy({ chapter }: { chapter: StoryChapter }) {
         <span>{chapter.label}</span>
       </div>
       <h3
-        className="mt-5 max-w-[14ch] text-[clamp(1.8rem,3vw,2.8rem)] font-semibold leading-[1.08] tracking-[-0.03em] text-[var(--color-text-primary)]"
-        style={{ textWrap: "balance" }}
+        className="mt-5 text-[clamp(1.8rem,3vw,2.4rem)] font-semibold leading-[1.12] tracking-[-0.03em] text-[var(--color-text-primary)]"
+        style={{ wordBreak: "keep-all" }}
       >
-        {chapter.title}
+        {chapter.title.map((phrase) => (
+          <span key={phrase} className="inline-block">
+            {phrase}
+          </span>
+        ))}
       </h3>
       <p className="mt-5 max-w-[38ch] text-[16px] leading-7 text-[var(--color-text-secondary)]">
         {chapter.description}
-      </p>
-      <p className="mt-5 max-w-[40ch] text-[13px] leading-6 text-[var(--color-text-tertiary)]">
-        {chapter.detail}
       </p>
     </>
   );
@@ -447,7 +441,7 @@ function MobileStory({ reducedMotion }: { reducedMotion: boolean }) {
               </span>
               <StoryCopy chapter={chapter} />
             </div>
-            <div className="h-[460px] overflow-hidden rounded-[24px] bg-[var(--color-surface)] ring-1 ring-[var(--color-border-light)] sm:h-[540px]">
+            <div className="h-[460px] overflow-hidden rounded-[24px] bg-[var(--color-surface)] sm:h-[540px]">
               {chapter.demo}
             </div>
           </article>
@@ -478,7 +472,7 @@ function ReducedMotionStory() {
               </span>
               <StoryCopy chapter={chapter} />
             </div>
-            <div className="h-[580px] overflow-hidden rounded-[28px] bg-[var(--color-surface)] ring-1 ring-[var(--color-border-light)]">
+            <div className="h-[580px] overflow-hidden rounded-[28px] bg-[var(--color-surface)]">
               {chapter.demo}
             </div>
           </article>

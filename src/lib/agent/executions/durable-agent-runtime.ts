@@ -1,5 +1,6 @@
 import { readArtifactDownload } from "@/lib/artifacts/download";
 import { permitsIntelligentUI } from "@/lib/chat/intelligent-ui/authoring";
+import { LOGIC_OVERVIEW_PROMPT } from "@/lib/quick-actions";
 import { INTELLIGENT_UI_EVENT } from "@/lib/agent/event-stream";
 import { createHash, randomUUID } from "node:crypto";
 import { hostname } from "node:os";
@@ -115,8 +116,10 @@ export function buildInitialAgentCheckpoint(
       skillOff: input.capabilities.skillOff,
       ...(input.capabilities.mode ? { mode: input.capabilities.mode } : {}),
       isQuickTask: input.capabilities.isQuickTask,
-      ...(process.env.CHAT_INTELLIGENT_UI_ENABLED === "1" &&
-        !input.isolatedTurn && !input.capabilities.isQuickTask && !input.prompt.hiddenPrompt &&
+      ...(process.env.CHAT_INTELLIGENT_UI_ENABLED !== "0" &&
+        !input.isolatedTurn &&
+        (input.prompt.hiddenPrompt === LOGIC_OVERVIEW_PROMPT ||
+          (!input.capabilities.isQuickTask && !input.prompt.hiddenPrompt)) &&
         permitsIntelligentUI(input.prompt.message) ? { intelligentUI: true } : {}),
       ...(input.capabilities.materialScope
         ? { materialScope: input.capabilities.materialScope }
@@ -269,7 +272,7 @@ async function runInputFromExecution(
       executionId: execution.id,
       userMessageId: execution.userMessageId,
       assistantMessageId: execution.assistantMessageId,
-      ...(request.intelligentUI && process.env.CHAT_INTELLIGENT_UI_ENABLED === "1" ?
+      ...(request.intelligentUI && process.env.CHAT_INTELLIGENT_UI_ENABLED !== "0" ?
         { intelligentUI: true } : {}),
       ...(checkpoint.usage ? { priorUsage: checkpoint.usage } : {}),
     },

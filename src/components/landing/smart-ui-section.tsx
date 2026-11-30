@@ -31,17 +31,17 @@ export function SmartUiSection() {
     >
       <div className="mx-auto grid w-full max-w-7xl gap-14 px-4 sm:px-6 lg:grid-cols-[minmax(0,0.72fr)_minmax(0,1.28fr)] lg:gap-20">
         <ScrollReveal className="flex flex-col justify-center">
-          <p className="mb-4 text-[12px] font-medium uppercase tracking-[0.18em] text-[var(--color-text-tertiary)]">
+          <p className="mb-4 text-[13px] font-medium text-[var(--color-accent)]">
             智能界面
           </p>
-          <h2 className="text-[clamp(2rem,4.6vw,4rem)] font-semibold leading-[1.04] tracking-[-0.04em] text-[var(--color-accent)]">
+          <h2 className="text-[clamp(2rem,4.6vw,4rem)] font-semibold leading-[1.04] tracking-[-0.04em] text-[var(--color-text-primary)]">
             答案可操作
           </h2>
           <p
             className="mt-6 max-w-[42ch] text-[16px] leading-7 text-[var(--color-text-secondary)]"
             style={{ textWrap: "pretty" }}
           >
-            同一个问题，LumenLab 不只给结论。模型会按内容选择文字、流程图或可交互组件，让比较、过程和变量关系直接看得见。
+            同一个问题，模型会按内容选择文字、流程图或可交互组件，让比较、过程和变量关系直接看得见。
           </p>
 
           <ol className="mt-10 border-t border-[var(--color-border-light)]">
@@ -64,16 +64,12 @@ export function SmartUiSection() {
               </li>
             ))}
           </ol>
-
-          <p className="mt-6 text-[12px] leading-5 text-[var(--color-text-tertiary)]">
-            简单定义和单步结论仍用文字，不为了界面而界面。
-          </p>
         </ScrollReveal>
 
         <ScrollReveal
           scale
           yOffset={20}
-          className="overflow-hidden rounded-[28px] bg-[var(--color-surface)] ring-1 ring-[var(--color-border-light)]"
+          className="overflow-hidden rounded-[28px] bg-[var(--color-surface)]"
         >
           <SmartUiDemo />
         </ScrollReveal>

@@ -1,6 +1,7 @@
 "use client";
 
-import { ArrowDownToLine, Check, Download, Folder, Save } from "lucide-react";
+import { Check, Download, Folder } from "lucide-react";
+import { NavArrowLeft } from "iconoir-react";
 import { MarkdownContent } from "@/components/markdown/markdown-content";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -22,29 +23,31 @@ export function ConversionDemo({ className }: { className?: string }) {
       )}
     >
       <div className="flex shrink-0 flex-wrap items-start justify-between gap-3 border-b border-[var(--color-border-light)] bg-[var(--color-panel)] px-4 py-3.5">
-        <div className="min-w-0">
-          <div className="flex items-center gap-2 text-xs font-medium text-[var(--color-text-secondary)]">
-            文档工具
+        <div className="flex min-w-0 items-start gap-2">
+          <span className="flex size-7 shrink-0 items-center justify-center text-[var(--color-text-tertiary)]">
+            <NavArrowLeft width={14} height={14} strokeWidth={2} />
+          </span>
+          <div className="min-w-0">
+            <h3 className="truncate text-[14px] font-semibold text-[var(--color-text-primary)]">
+              {MOCK_CONVERSION.title}
+            </h3>
+            <p className="mt-0.5 truncate text-[12px] text-[var(--color-text-tertiary)]">
+              {MOCK_CONVERSION.originalName} · {MOCK_CONVERSION.pageCount} 页 · {MOCK_CONVERSION.fileSize} · {MOCK_CONVERSION.createdAt}
+            </p>
           </div>
-          <h3 className="mt-0.5 truncate text-[14px] font-semibold text-[var(--color-text-primary)]">
-            {MOCK_CONVERSION.title}
-          </h3>
-          <p className="mt-0.5 truncate text-[12px] text-[var(--color-text-tertiary)]">
-            {MOCK_CONVERSION.originalName} · {MOCK_CONVERSION.pageCount} 页 · {MOCK_CONVERSION.fileSize} · {MOCK_CONVERSION.createdAt}
-          </p>
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
+          <Button variant="default" size="sm" disabled className="h-7 gap-1 rounded-[var(--radius-md)] px-2 text-[12px]">
+            <Download size={12} />
+            下载完整包
+          </Button>
           <Button variant="ghost" size="sm" disabled className="h-7 gap-1 rounded-[var(--radius-md)] px-2 text-[12px]">
             <Download size={12} />
             下载 .md
           </Button>
-          <Button variant="outline" size="sm" disabled className="h-7 gap-1 rounded-[var(--radius-md)] px-2 text-[12px]">
-            <Save size={12} />
+          <Button variant="ghost" size="sm" disabled className="h-7 gap-1 rounded-[var(--radius-md)] px-2 text-[12px]">
+            <Folder size={12} />
             保存到项目
-          </Button>
-          <Button variant="default" size="sm" disabled className="h-7 gap-1 rounded-[var(--radius-md)] px-2 text-[12px]">
-            <ArrowDownToLine size={12} />
-            完整包
           </Button>
         </div>
       </div>
@@ -93,7 +96,7 @@ export function ConversionDemo({ className }: { className?: string }) {
 
       <div className="flex shrink-0 items-center gap-2 border-t border-[var(--color-border-light)] bg-[var(--color-panel)] px-4 py-2 text-xs text-[var(--color-text-tertiary)]">
         <Folder size={11} />
-        <span>导出包含 Markdown · pics/ · 打印版 PDF · DOCX</span>
+        <span>导出包含 Markdown · PDF · DOCX · pics/</span>
       </div>
     </div>
   );

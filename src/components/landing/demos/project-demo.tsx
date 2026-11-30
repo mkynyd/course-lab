@@ -1,7 +1,7 @@
 "use client";
 
-import { FileText, Folder, Search, Settings, Trash } from "lucide-react";
-import { ChatLines } from "iconoir-react";
+import { FileText, Folder, Search } from "lucide-react";
+import { ChatLines, InfoCircle, NavArrowLeft } from "iconoir-react";
 import { Spinner } from "@/components/ui/spinner";
 import { cn } from "@/lib/utils";
 import { FILE_CATEGORIES, type FileCategory } from "@/lib/file-categories";
@@ -9,9 +9,10 @@ import { MOCK_PROJECT, type MockProjectFile } from "@/lib/mock/landing-fixtures"
 
 /**
  * 缩放版项目演示。纯 mock 数据驱动。
- * 视觉贴近 /projects 列表 + /projects/[id] 侧栏：
- *  - 顶部项目信息：项目名 / 类型 / 描述 / 计数
- *  - 资料分类列表，按 FILE_CATEGORIES 顺序分组
+ * 视觉贴近 /projects/[id] 真实侧栏（project-sidebar）：
+ *  - 头部：返回 + Folder + 项目名 + 详情入口，下方类型与描述
+ *  - 资料 / 对话 分段控件（bg-project-control，选中 bg-surface + 轻阴影）
+ *  - 搜索资料框 + 按 FILE_CATEGORIES 分组的资料列表
  */
 export function ProjectDemo({ className }: { className?: string }) {
   const grouped = groupFilesByCategory(MOCK_PROJECT.files);
@@ -23,63 +24,43 @@ export function ProjectDemo({ className }: { className?: string }) {
         className
       )}
     >
-      <div className="shrink-0 border-b border-[var(--color-border-light)] px-4 py-4 sm:px-5">
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-2">
-              <Folder size={14} className="shrink-0 text-[var(--color-accent)]" />
-              <h3 className="truncate text-[14px] font-semibold text-[var(--color-text-primary)]">
-                {MOCK_PROJECT.name}
-              </h3>
-              <span className="inline-flex h-5 items-center rounded-full bg-[var(--color-surface-active)] px-2 text-[10px] font-medium text-[var(--color-text-secondary)]">
-                {MOCK_PROJECT.type}
-              </span>
-            </div>
-            <p className="mt-1.5 line-clamp-2 text-[12px] text-[var(--color-text-tertiary)]">
-              {MOCK_PROJECT.description}
-            </p>
-          </div>
-          <div className="flex shrink-0 items-center gap-1">
-            <span className="flex size-7 items-center justify-center rounded-lg text-[var(--color-text-tertiary)]">
-              <Settings size={12} />
-            </span>
-            <span className="flex size-7 items-center justify-center rounded-lg text-[var(--color-text-tertiary)]">
-              <Trash size={12} />
-            </span>
-          </div>
-        </div>
-
-        <div className="mt-3 flex items-center gap-3 text-xs text-[var(--color-text-tertiary)]">
-          <span className="inline-flex items-center gap-1">
-            <ChatLines width={11} height={11} strokeWidth={2} />
-            {MOCK_PROJECT.conversationCount} 对话
+      <div className="shrink-0 px-3 pb-2 pt-3 sm:px-4">
+        <div className="flex min-w-0 items-center gap-1.5">
+          <span className="flex size-6 shrink-0 items-center justify-center text-[var(--color-text-tertiary)]">
+            <NavArrowLeft width={14} height={14} strokeWidth={2} />
           </span>
-          <span className="inline-flex items-center gap-1">
-            <FileText size={11} />
-            {MOCK_PROJECT.artifactCount} 成果
+          <Folder size={16} strokeWidth={1.8} className="shrink-0 text-[var(--color-text-tertiary)]" />
+          <h3 className="min-w-0 flex-1 truncate text-sm font-semibold text-[var(--color-text-primary)]">
+            {MOCK_PROJECT.name}
+          </h3>
+          <span className="flex size-6 shrink-0 items-center justify-center rounded-[var(--radius-sm)] text-[var(--color-text-tertiary)]">
+            <InfoCircle width={14} height={14} strokeWidth={1.5} />
           </span>
-          <span className="ml-auto text-[var(--color-text-tertiary)]">2 小时前</span>
         </div>
+        <p className="mt-1 truncate pl-14 text-[11px] text-[var(--color-text-tertiary)]">
+          {MOCK_PROJECT.type}
+        </p>
+        <p className="mt-1 line-clamp-2 pl-14 text-xs leading-relaxed text-[var(--color-text-secondary)]">
+          {MOCK_PROJECT.description}
+        </p>
       </div>
 
-      <div className="flex h-10 shrink-0 items-center gap-1 border-b border-[var(--color-border-light)] px-3 text-[12px] sm:px-4">
-        <span className="rounded-lg bg-[var(--color-surface-active)] px-2.5 py-1 font-medium text-[var(--color-text-primary)]">
-          资料
+      <div
+        className="mx-3 mb-1 flex shrink-0 rounded-[var(--radius-md)] bg-[var(--color-project-control)] p-0.5 sm:mx-4"
+        role="group"
+        aria-label="项目侧栏视图"
+      >
+        <span className="flex-1 rounded-[calc(var(--radius-md)-2px)] bg-[var(--color-surface)] py-1.5 text-center text-xs font-medium text-[var(--color-text-primary)] shadow-[0_1px_2px_rgba(0,0,0,0.05)] dark:shadow-none">
+          资料 ({MOCK_PROJECT.files.length})
         </span>
-        <span className="rounded-lg px-2.5 py-1 text-[var(--color-text-secondary)]">
-          对话
-        </span>
-        <span className="rounded-lg px-2.5 py-1 text-[var(--color-text-secondary)]">
-          成果
+        <span className="flex-1 rounded-[calc(var(--radius-md)-2px)] py-1.5 text-center text-xs font-medium text-[var(--color-text-tertiary)]">
+          对话 ({MOCK_PROJECT.conversationCount})
         </span>
       </div>
 
-      <div className="mx-3 mt-3 flex shrink-0 items-center gap-2 rounded-xl bg-[var(--color-surface)] px-3 py-2 sm:mx-4">
-        <Search size={12} className="text-[var(--color-text-tertiary)]" />
-        <span className="flex-1 text-[12px] text-[var(--color-text-tertiary)]">搜索项目资料</span>
-        <span className="text-[10px] tabular-nums text-[var(--color-text-tertiary)]">
-          {MOCK_PROJECT.files.length}
-        </span>
+      <div className="mx-3 mt-2 flex shrink-0 items-center gap-1.5 rounded-[var(--radius-md)] bg-[var(--color-project-control)] px-2 py-2 sm:mx-4">
+        <Search size={13} className="shrink-0 text-[var(--color-text-tertiary)]" />
+        <span className="flex-1 text-xs text-[var(--color-text-tertiary)]">搜索资料</span>
       </div>
 
       <ul className="flex min-h-0 flex-1 flex-col gap-3 overflow-auto px-3 py-3 sm:px-4">
@@ -101,6 +82,18 @@ export function ProjectDemo({ className }: { className?: string }) {
           );
         })}
       </ul>
+
+      <div className="flex shrink-0 items-center gap-3 border-t border-[var(--color-border-light)] px-4 py-2.5 text-xs text-[var(--color-text-tertiary)]">
+        <span className="inline-flex items-center gap-1">
+          <ChatLines width={11} height={11} strokeWidth={2} />
+          {MOCK_PROJECT.conversationCount} 对话
+        </span>
+        <span className="inline-flex items-center gap-1">
+          <FileText size={11} />
+          {MOCK_PROJECT.artifactCount} 成果
+        </span>
+        <span className="ml-auto">2 小时前</span>
+      </div>
     </div>
   );
 }

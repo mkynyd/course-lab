@@ -1539,3 +1539,25 @@ pre code {
 .btn-optical-end {
   padding-inline-end: calc(1rem + 0.2146 * var(--radius-lg));
 }
+
+/* Landing pill CTA: concentric icon inset + optical text padding (R-1.1–R-1.4).
+   Icon side inset = r − ri; text side inset = px + 0.2146r; gap mirrors icon inset. */
+.cta-pill {
+  --cta-h: 2.75rem;
+  --cta-icon: 1rem;
+  --cta-px: 1.25rem;
+  --cta-r: calc(var(--cta-h) / 2);
+  --cta-inset: calc(var(--cta-r) - var(--cta-icon) / 2);
+  padding-inline: var(--cta-px);
+  gap: var(--cta-inset);
+  border-radius: var(--cta-r);
+}
+.cta-pill > :first-child {
+  margin-inline-start: calc(0.2146 * var(--cta-r));
+}
+.cta-pill > svg:last-child {
+  margin-inline-end: calc(var(--cta-inset) - var(--cta-px));
+}
+.cta-pill > :last-child:not(svg) {
+  margin-inline-end: calc(0.2146 * var(--cta-r));
+}

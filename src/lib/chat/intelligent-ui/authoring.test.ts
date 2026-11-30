@@ -63,17 +63,35 @@ describe("host intelligence UI contract", () => {
     expect(new IntelligentUIAuthoring().push(open + serialized).prepare).toBeUndefined();
   });
 
-  it("drops provisional UI on invalid or truncated groups and leaves the explanation", () => {
+  it("drops an invalid group but keeps earlier valid groups; a truncated stream still resets", () => {
     const parser = new IntelligentUIAuthoring();
     parser.push("正文\n" + open + groupLine(group));
-    expect(parser.push('{"id":"bad",oops}\n' + close + "结论\n")).toEqual({ text: "结论\n", groups: [], reset: true });
-    expect(parser.snapshot("m1")).toBeNull();
+    const after = parser.push('{"id":"bad",oops}\n' + close + "结论\n");
+    expect(after.text).toBe("结论\n");
+    expect(after.reset).toBe(false);
+    expect(parser.snapshot("m1")?.groups.map(({ id }) => id)).toEqual(["inputs"]);
 
     const truncated = new IntelligentUIAuthoring();
     const partial = truncated.push("正文\n" + open + groupLine(group) + '{"id":');
     expect(partial.groups).toHaveLength(1);
     expect(truncated.finish()).toEqual({ text: "", groups: [], reset: true });
     expect(truncated.snapshot("m1")).toBeNull();
+  });
+
+  it("keeps valid nodes when a sibling is invalid and coerces numeric strings", () => {
+    const mixed = {
+      id: "mix",
+      state: [{ name: "n", kind: "number", initial: "2", min: "1", max: "10", step: "1" }],
+      nodes: [
+        { id: "ok", type: "slider", props: { label: "N", bind: "n" } },
+        { id: "bad", type: "nope", props: {} },
+      ],
+    };
+    const parser = new IntelligentUIAuthoring();
+    parser.push(open + groupLine(mixed) + close);
+    const snapshot = parser.snapshot("m1");
+    expect(snapshot?.groups[0].nodes.map(({ id }) => id)).toEqual(["ok"]);
+    expect(snapshot?.groups[0].state?.[0]).toMatchObject({ initial: 2, min: 1, max: 10, step: 1 });
   });
 
   it("accepts whitespace variations without publishing partial JSON", () => {

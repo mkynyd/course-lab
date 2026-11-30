@@ -81,6 +81,7 @@ export function nodeRefs(node: UINode): Set<string> {
     case "steps": add(node.props.current); break;
     case "table": node.props.rows.forEach((row) => row.forEach(add)); break;
     case "bar": case "line": node.props.series.forEach(({ values }) => values.forEach(add)); break;
+    case "flow": case "app": break;
     case "button": {
       const { action, disabled } = node.props;
       add(disabled);

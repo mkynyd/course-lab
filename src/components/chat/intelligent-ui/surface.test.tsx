@@ -95,4 +95,30 @@ describe("one host renderer for unrelated chat output", () => {
     fireEvent.change(screen.getByRole("spinbutton", { name: "输入" }), { target: { value: "7" } });
     expect(within(table).getByText("14")).toBeTruthy();
   });
+
+  it("renders a merged LumenFlow as a vertical chain", () => {
+    render(<IntelligentSurface surface={surface({
+      id: "flowg",
+      nodes: [{ id: "f", type: "flow", props: { title: "实验闭环", nodes: [
+        { id: "a", label: "收集资料" }, { id: "b", label: "运行 Agent", tone: "primary" }, { id: "c", label: "审阅结果" },
+      ] } }],
+    })} />);
+    expect(screen.getByText("收集资料")).toBeTruthy();
+    expect(screen.getByText("审阅结果")).toBeTruthy();
+    const figure = screen.getByText("实验闭环").closest("figure")!;
+    expect(figure.querySelector(".flex-col")).toBeTruthy();
+  });
+
+  it("runs a custom app in an opaque-origin sandbox without same-origin or network", () => {
+    render(<IntelligentSurface surface={surface({
+      id: "appg",
+      nodes: [{ id: "a", type: "app", props: { label: "单摆", html: "<canvas id=c></canvas>", height: 300 } }],
+    })} />);
+    const frame = screen.getByTitle("单摆") as HTMLIFrameElement;
+    expect(frame.getAttribute("sandbox")).toBe("allow-scripts");
+    expect(frame.srcdoc).toContain("Content-Security-Policy");
+    expect(frame.srcdoc).toContain("connect-src 'none'");
+    fireEvent.click(screen.getByRole("button", { name: "显示代码" }));
+    expect(screen.getByText("<canvas id=c></canvas>")).toBeTruthy();
+  });
 });

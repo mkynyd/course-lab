@@ -113,10 +113,10 @@ function estimateMermaidBlockHeight(code: string): number {
 
 function estimateLumenFlowBlockHeight(code: string): number {
   try {
-    const parsed = JSON.parse(code) as { direction?: string; nodes?: unknown[] };
+    const parsed = JSON.parse(code) as { nodes?: unknown[] };
     const nodeCount = Array.isArray(parsed.nodes) ? parsed.nodes.length : 1;
-    if (parsed.direction === "TB") return Math.max(LUMENFLOW_MIN_HEIGHT, nodeCount * 88 + 56);
-    return Math.max(LUMENFLOW_MIN_HEIGHT, Math.min(260, nodeCount * 44 + 96));
+    // Vertical chain: each node ~64px + ~46px arrow gap, plus padding/title.
+    return Math.max(LUMENFLOW_MIN_HEIGHT, nodeCount * 110 + 96);
   } catch {
     return estimateCodeBlockHeight(code, 480);
   }

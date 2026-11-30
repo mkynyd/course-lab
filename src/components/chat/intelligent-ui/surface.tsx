@@ -13,6 +13,8 @@ import { evaluate, formatValue } from "@/lib/chat/intelligent-ui/expression";
 import { startChatInpReporter } from "@/lib/chat/intelligent-ui/inp-reporter";
 
 import { Sequence } from "./sequence";
+import { SandboxApp } from "./sandbox-app";
+import { LumenFlowDiagram } from "@/components/markdown/lumenflow-diagram";
 import { loadChart } from "./loaders";
 import { UIRenderBoundary } from "./render-boundary";
 const Chart = lazy(loadChart);
@@ -200,6 +202,15 @@ const Node = memo(function Node({
           }) }))} />
         </Suspense>
       </UIRenderBoundary>
+    );
+    case "flow": {
+      const { title, nodes, edges, returnFlow } = node.props;
+      const chain = edges ?? nodes.slice(1).map((next, index) => [nodes[index].id, next.id] as [string, string]);
+      const code = JSON.stringify({ version: 1, title, nodes, edges: chain, returnFlow });
+      return <LumenFlowDiagram code={code} />;
+    }
+    case "app": return (
+      <SandboxApp id={id} label={node.props.label} html={node.props.html} height={node.props.height} onDraft={onDraft} />
     );
     case "input": case "slider": {
       const variable = variables.get(node.props.bind);

@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, ArrowRight } from "lucide-react";
+import { ArrowDown, ArrowUp } from "lucide-react";
 
 import { parseLumenFlow, type LumenFlowTone } from "@/lib/lumenflow";
 
@@ -18,32 +18,32 @@ export function LumenFlowDiagram({ code, isStreaming = false }: { code: string; 
       : null;
     if (salvaged) {
       return (
-        <figure data-render-state={isStreaming ? "pending" : "ready"} className="my-5 overflow-x-auto rounded-[var(--radius-xl)] bg-[var(--color-surface)] p-4 shadow-[var(--shadow-card)]">
+        <figure data-render-state={isStreaming ? "pending" : "ready"} className="my-5 rounded-[var(--radius-xl)] bg-[var(--color-surface)] p-4 shadow-[var(--shadow-card)]">
           <p className="mb-3 text-xs text-[var(--color-text-tertiary)]">
             图表文字超出长度限制，以下按节点顺序展示；正文保留完整说明。
           </p>
-          <div className="flex min-w-max items-center gap-2">
+          <div className="flex flex-col items-center gap-1">
             {salvaged.nodes.map((node, index) => (
-              <div key={node.id} className="flex items-center gap-2">
+              <div key={node.id} className="flex w-full flex-col items-center gap-1">
                 <div
                   title={node.label}
                   className={
                     node.tone === "primary"
-                      ? "max-w-64 min-w-36 rounded-[var(--radius-lg)] bg-[var(--color-brand)] px-4 py-3 text-center text-sm font-semibold break-words whitespace-normal text-white shadow-[var(--shadow-panel)]"
-                      : "max-w-64 min-w-36 rounded-[var(--radius-lg)] bg-[var(--color-panel)] px-4 py-3 text-center text-sm font-semibold break-words whitespace-normal text-[var(--color-text-primary)] shadow-[var(--shadow-panel)]"
+                      ? "w-full max-w-80 rounded-[var(--radius-lg)] bg-[var(--color-brand)] px-4 py-3 text-center text-sm font-semibold break-words whitespace-normal text-white shadow-[var(--shadow-panel)]"
+                      : "w-full max-w-80 rounded-[var(--radius-lg)] bg-[var(--color-panel)] px-4 py-3 text-center text-sm font-semibold break-words whitespace-normal text-[var(--color-text-primary)] shadow-[var(--shadow-panel)]"
                   }
                 >
                   {node.label}
                 </div>
                 {index < salvaged.nodes.length - 1 && (
-                  <ArrowRight aria-hidden="true" className="h-5 w-5 shrink-0 text-[var(--color-brand)]" />
+                  <ArrowDown aria-hidden="true" className="h-5 w-5 shrink-0 text-[var(--color-brand)]" />
                 )}
               </div>
             ))}
           </div>
           {salvaged.returnFlow && (
-            <div className="mt-4 flex min-w-max items-center gap-2 text-xs text-[var(--color-text-secondary)]">
-              <ArrowLeft aria-hidden="true" className="h-4 w-4 text-[var(--color-text-secondary)]" />
+            <div className="mt-4 flex items-center gap-2 text-xs text-[var(--color-text-secondary)]">
+              <ArrowUp aria-hidden="true" className="h-4 w-4 shrink-0 text-[var(--color-text-secondary)]" />
               <span className="font-semibold text-[var(--color-text-primary)]">{salvaged.returnFlow.label}</span>
               <span>{salvaged.returnFlow.text}</span>
             </div>
@@ -63,22 +63,22 @@ export function LumenFlowDiagram({ code, isStreaming = false }: { code: string; 
   const { diagram } = parsed;
 
   return (
-    <figure data-render-state={isStreaming ? "pending" : "ready"} className="my-5 overflow-x-auto rounded-[var(--radius-xl)] bg-[var(--color-surface)] p-4 shadow-[var(--shadow-card)]">
+    <figure data-render-state={isStreaming ? "pending" : "ready"} className="my-5 rounded-[var(--radius-xl)] bg-[var(--color-surface)] p-4 shadow-[var(--shadow-card)]">
       {diagram.title && <figcaption className="mb-3 text-sm font-semibold text-[var(--color-text-primary)]">{diagram.title}</figcaption>}
-      <div className="flex min-w-max items-center gap-2">
+      <div className="flex flex-col items-center gap-1">
         {diagram.nodes.map((node, index) => (
-          <div key={node.id} className="flex items-center gap-2">
+          <div key={node.id} className="flex w-full flex-col items-center gap-1">
             <div
               className={
                 node.tone === "primary"
-                  ? "min-w-36 rounded-[var(--radius-lg)] bg-[var(--color-brand)] px-4 py-3 text-center text-sm font-semibold text-white shadow-[var(--shadow-panel)]"
-                  : "min-w-36 rounded-[var(--radius-lg)] bg-[var(--color-panel)] px-4 py-3 text-center text-sm font-semibold text-[var(--color-text-primary)] shadow-[var(--shadow-panel)]"
+                  ? "w-full max-w-80 rounded-[var(--radius-lg)] bg-[var(--color-brand)] px-4 py-3 text-center text-sm font-semibold break-words whitespace-normal text-white shadow-[var(--shadow-panel)]"
+                  : "w-full max-w-80 rounded-[var(--radius-lg)] bg-[var(--color-panel)] px-4 py-3 text-center text-sm font-semibold break-words whitespace-normal text-[var(--color-text-primary)] shadow-[var(--shadow-panel)]"
               }
             >
               {node.label}
             </div>
             {index < diagram.nodes.length - 1 && (
-              <ArrowRight
+              <ArrowDown
                 aria-hidden="true"
                 className="h-5 w-5 text-[var(--color-brand)]"
               />
@@ -87,8 +87,8 @@ export function LumenFlowDiagram({ code, isStreaming = false }: { code: string; 
         ))}
       </div>
       {diagram.returnFlow && (
-        <div className="mt-4 flex min-w-max items-center gap-2 text-xs text-[var(--color-text-secondary)]">
-          <ArrowLeft aria-hidden="true" className="h-4 w-4 text-[var(--color-text-secondary)]" />
+        <div className="mt-4 flex items-center gap-2 text-xs text-[var(--color-text-secondary)]">
+          <ArrowUp aria-hidden="true" className="h-4 w-4 shrink-0 text-[var(--color-text-secondary)]" />
           <span className="font-semibold text-[var(--color-text-primary)]">{diagram.returnFlow.label}</span>
           <span>{diagram.returnFlow.text}</span>
         </div>

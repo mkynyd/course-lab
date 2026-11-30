@@ -54,7 +54,8 @@ ${JSON.stringify(PROJECT_PROMPT_SCHEMA_JSON, null, 2)}
 - must_include: 每次回答必须包含的要素（如"完整计算过程""引用来源""标注不确定项"），最多 5 条
 - must_avoid: 必须避免的行为（如"编造数据""跳过推导步骤"），最多 5 条
 - confirmed_goals: 用户已明确的项目目标，最多 5 条
-- overrides: 仅当用户有明确的呈现偏好时提供，通常省略`;
+- overrides: 仅当用户有明确的呈现偏好时提供，通常省略
+- 只写用户明确说过的要求：must_include / must_avoid / overrides / confirmed_goals 均须来源于用户原话；不得把模型推测或通用最佳实践写成长期规则`;
 
   const text = await createTextMessage(apiKey, {
     model: modelForTask("intent"),

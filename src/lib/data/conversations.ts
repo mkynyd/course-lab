@@ -64,7 +64,7 @@ export function toChatMessage({
       ? stillRunning ? "" : "上一次任务未完成，可以重新发送原请求。"
       : failed && !message.content.trim() ? "这次回答没有生成成功，可以重新发送原请求。" : message.content,
     backgroundExecutionId: stillRunning ? execution?.id : undefined,
-    ...(stillRunning && process.env.CHAT_INTELLIGENT_UI_ENABLED === "1" &&
+    ...(stillRunning && process.env.CHAT_INTELLIGENT_UI_ENABLED !== "0" &&
       process.env.CHAT_INTELLIGENT_UI_RENDER !== "0" && { intelligentUIStreaming: true }),
     sources: Array.isArray(message.sources) ? (message.sources as unknown as AgentSource[]) : null,
     attachments: toChatAttachmentDtos(attachments),
