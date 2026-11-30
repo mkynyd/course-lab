@@ -53,7 +53,7 @@ function modelNode(task: "artifact_generation" | "artifact_quality_review" | "ba
   return {
     budgetMicros,
     maxAttempts: 1,
-    timeoutMs: 85_000,
+    timeoutMs: 120_000,
     model: { logicalModelId: modelForTask(task), thinkingEnabled: false, reasoningEffort: "low" as const },
   };
 }
@@ -132,11 +132,26 @@ function latexInstructions(format: DocumentTaskFormat) {
 async function initialRun(ctx: ToolExecutionContext, input: DocumentTaskInput) {
   if (!ctx.projectId) throw new Error("请在项目中生成资料成果物");
   await assertProjectOwned(ctx.userId, ctx.projectId);
-  const runId = ctx.toolExecutionId ? `document-${ctx.toolExecutionId}` : randomUUID();
-  const existing = await prisma.taskGraphRun.findUnique({ where: { id: runId } });
+  const previousRunId = ctx.toolExecutionId ? `document-${ctx.toolExecutionId}` : undefined;
+  const documentKey = createHash("sha256")
+    .update(input.format).update("\0").update(input.title.normalize("NFKC").trim())
+    .digest("hex").slice(0, 24);
+  const currentRunId = ctx.agentExecutionId
+    ? `document-${ctx.agentExecutionId}-${documentKey}`
+    : previousRunId ?? randomUUID();
+  const current = await prisma.taskGraphRun.findUnique({ where: { id: currentRunId } });
+  const previous = !current && previousRunId && previousRunId !== currentRunId
+    ? await prisma.taskGraphRun.findUnique({ where: { id: previousRunId } })
+    : null;
+  const existing = current ?? previous;
+  const runId = existing?.id ?? currentRunId;
   if (existing) {
     if (existing.userId !== ctx.userId || existing.projectId !== ctx.projectId) throw new Error("任务不存在");
-    return { runId, files: (existing.plan as unknown as { files: SourceFile[] }).files };
+    const saved = existing.plan as unknown as { files: SourceFile[]; toolExecutionId?: string };
+    if (saved.toolExecutionId !== ctx.toolExecutionId && runId !== previousRunId && existing.status !== "completed") {
+      throw new Error("本轮已执行过同名资料任务，请查看任务结果");
+    }
+    return { runId, files: saved.files };
   }
   const files = await prisma.fileAsset.findMany({
     where: {
@@ -162,7 +177,7 @@ async function initialRun(ctx: ToolExecutionContext, input: DocumentTaskInput) {
   await prisma.taskGraphRun.create({
     data: {
       id: runId, userId: ctx.userId, projectId: ctx.projectId, title: input.title,
-      goal: input.goal, plan: { version: 1, files: snapshot } as unknown as Prisma.InputJsonValue,
+      goal: input.goal, plan: { version: 1, files: snapshot, toolExecutionId: ctx.toolExecutionId } as unknown as Prisma.InputJsonValue,
     },
   });
   return { runId, files: snapshot };

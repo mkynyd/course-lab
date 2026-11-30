@@ -4,6 +4,7 @@ import type { DocumentBlock, DocumentParser, ParseInput, ParseResult, ParsedAsse
 import { PIPELINE_VERSION } from "../version";
 import { extensionOf, MAX_MINERU_FILE_BYTES } from "./utils";
 import { assignAssetIdsToImageBlocks, markdownToBlocks } from "./markdown-to-blocks";
+import { parseLegacyOffice } from "@/lib/document-intelligence/legacy";
 
 export class MinerUParser implements DocumentParser {
   readonly parserId = "mineru-office";
@@ -84,7 +85,18 @@ export class MinerUParser implements DocumentParser {
     });
 
     const warnings: string[] = [];
-    if (!structureBlocks) warnings.push("MinerU 结果不含可用页结构，正文保留为未分页资料");
+    // Cloud conversion can insert slide pages or flatten embedded equations.
+    // Keep its Markdown and resources for the existing reading surface.
+    const originalDeck = extensionOf(input.filename) === "ppt"
+      ? await parseLegacyOffice({ buffer: input.data, filename: input.filename }).catch(() => {
+          warnings.push("旧版课件原生结构提取失败，已保留云解析结构");
+          return null;
+        })
+      : null;
+    const persistedStructure = originalDeck?.blocks.length ? originalDeck.blocks : structureBlocks;
+    const pageCount = originalDeck?.blocks.length ? originalDeck.pageCount : parsed.layout?.pageCount;
+    if (originalDeck?.blocks.length) warnings.push(...originalDeck.warnings.map(({ message }) => message));
+    if (!persistedStructure) warnings.push("MinerU 结果不含可用页结构，正文保留为未分页资料");
     for (const block of blocks) {
       if (block.type === "image" && !block.assetId) {
         block.analysisStatus = "skipped";
@@ -98,7 +110,7 @@ export class MinerUParser implements DocumentParser {
 
     return {
       blocks,
-      ...(structureBlocks ? { structureBlocks } : {}),
+      ...(persistedStructure ? { structureBlocks: persistedStructure } : {}),
       assets,
       metadata: {
         ...parsed.metadata,
@@ -106,7 +118,7 @@ export class MinerUParser implements DocumentParser {
         pipelineVersion: PIPELINE_VERSION,
         sourceKind: isPdf ? "pdf" : this.sourceKind,
         assetCount: assets.length,
-        ...(parsed.layout ? { pageCount: parsed.layout.pageCount } : {}),
+        ...(pageCount ? { pageCount } : {}),
         parseStartedAt: startedAt,
         parseCompletedAt: endedAt,
         parseWarnings: warnings,

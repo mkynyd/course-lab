@@ -3,7 +3,7 @@
  * one bounded conversion entry. LibreOffice is deliberately NOT part of the
  * generic LaTeX/Python build environment.
  */
-import { access, stat } from "node:fs/promises";
+import { access, mkdir, stat } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { classifyBuildFailure, type BuildFailure } from "./errors";
 import { runProcess } from "./process";
@@ -53,6 +53,7 @@ export async function convertWithLibreOffice(
   }
 
   const timeoutMs = input.timeoutMs ?? Number(process.env.ARTIFACT_BUILD_TIMEOUT_MS ?? 600_000);
+  await mkdir(join(input.outputDir, ".tmp"), { recursive: true });
   const profile = `file://${join(input.outputDir, ".lo-profile")}`;
   const result = await runProcess({
     command: soffice,

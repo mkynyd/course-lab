@@ -1,5 +1,5 @@
-import { buildQwenResponsesBody } from "@/lib/agent/providers/responses/serialize";
-import { postResponses } from "@/lib/agent/providers/responses/transport";
+import { buildQwenResponsesBody, normalizeResponsesStream, ResponsesStreamAccumulator } from "@/lib/agent/providers/responses/serialize";
+import { streamResponses } from "@/lib/agent/providers/responses/transport";
 import { getProviderApiKey } from "@/lib/data/provider-access";
 import { resolveResponsesBaseUrl } from "@/lib/models/endpoints";
 import { estimateCostMicros } from "@/lib/models/pricing";
@@ -40,11 +40,13 @@ export async function callTaskModel(input: {
     inputCacheHitTokens: 0, inputCacheMissTokens: inputTokenBound, outputTokens: maxOutputTokens,
   }, { requestStartedAt: at }));
   if (!quota.allowed) throw new Error("账户可用积分不足");
-  const response = await postResponses({
+  const response = await streamResponses({
     apiKey: await getProviderApiKey(ctx.userId, binding.providerId),
     baseUrl: resolveResponsesBaseUrl(binding.providerId),
     signal: step.signal,
-    timeoutMs: 80_000,
+    timeoutMs: 110_000,
+    connectTimeoutMs: 35_000,
+    networkRetryAttempts: 0,
     body: buildQwenResponsesBody({
       model: binding.providerModelId,
       messages: [{ role: "system", content: system }, { role: "user", content: prompt, attachments: input.images }],
@@ -54,10 +56,19 @@ export async function callTaskModel(input: {
     }),
   });
 
-  const usage = response.usage;
-  const totalInput = usage?.input_tokens ?? inputTokenBound;
-  const cached = Math.min(totalInput, usage?.input_tokens_details?.cached_tokens ?? 0);
-  const output = usage?.output_tokens ?? maxOutputTokens;
+  const accumulator = new ResponsesStreamAccumulator();
+  let interrupted = false;
+  try {
+    for await (const event of normalizeResponsesStream(response, accumulator)) {
+      if (event.type === "terminal") break;
+    }
+  } catch {
+    interrupted = true;
+  }
+  const usage = accumulator.usage;
+  const totalInput = usage?.prompt_tokens ?? inputTokenBound;
+  const cached = Math.min(totalInput, usage?.prompt_cache_hit_tokens ?? 0);
+  const output = usage?.completion_tokens ?? maxOutputTokens;
   await recordTokenUsage({
     userId: ctx.userId, conversationId: ctx.conversationId, projectId: ctx.projectId,
     agentExecutionId: ctx.agentExecutionId, taskRunId: step.runId, taskNodeId: step.node.nodeKey,
@@ -65,15 +76,14 @@ export async function callTaskModel(input: {
     requestStartedAt: at, modelBinding: binding, callRole: role,
     inputCacheHitTokens: cached, inputCacheMissTokens: totalInput - cached, outputTokens: output,
     totalTokens: usage?.total_tokens ?? totalInput + output,
-    reasoningTokens: usage?.output_tokens_details?.reasoning_tokens,
-    usageSource: usage ? "actual" : "estimated",
-    latencyMs: Date.now() - at.getTime(), providerRequestId: response.id,
+    reasoningTokens: usage?.reasoning_tokens,
+    usageSource: usage ? "actual" : interrupted ? "partial" : "estimated",
+    latencyMs: Date.now() - at.getTime(), providerRequestId: accumulator.terminal?.responseId,
   });
   const costMicros = estimateCostMicros({
     ...pricing,
     usage: { uncachedInputTokens: totalInput - cached, cachedInputTokens: cached, outputTokens: output },
   })?.costMicros ?? estimate.costMicros;
-  const parts = (response.output ?? []).flatMap((item) => item.type === "message" ? item.content ?? [] : []);
-  const text = (response.output_text ?? parts.filter((part) => part.type === "output_text").map((part) => part.text ?? "").join("")).trim();
-  return { costMicros, text: response.status === "completed" && !parts.some((part) => part.type === "refusal") ? text : "" };
+  if (interrupted) throw new Error("百炼响应中断，任务未收到完整输出");
+  return { costMicros, text: accumulator.terminal?.status === "completed" ? accumulator.rawText.trim() : "" };
 }

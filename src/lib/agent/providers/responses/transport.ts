@@ -93,6 +93,8 @@ export interface ResponsesTransportRequest {
   timeoutMs?: number;
   /** 响应头到达前的连接超时（默认 12s）。 */
   connectTimeoutMs?: number;
+  /** Override pre-header retries for workflows with an explicit spend ceiling. */
+  networkRetryAttempts?: 0 | 1;
   /** Extra headers (e.g. Qwen session-cache hints). */
   headers?: Record<string, string>;
   /** Test seam; defaults to global fetch. */
@@ -209,7 +211,7 @@ async function sendRequest(
   const fetchImpl = request.fetchImpl ?? fetch;
   const timeoutMs = request.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   const connectTimeoutMs = request.connectTimeoutMs ?? RESPONSES_CONNECT_TIMEOUT_MS;
-  const maxAttempts = 1 + RESPONSES_NETWORK_RETRY_ATTEMPTS;
+  const maxAttempts = 1 + (request.networkRetryAttempts ?? RESPONSES_NETWORK_RETRY_ATTEMPTS);
   for (let attempt = 0; ; attempt += 1) {
     const wired = wireSignal(request.signal, timeoutMs, connectTimeoutMs);
     try {

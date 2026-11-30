@@ -63,7 +63,7 @@ export async function runProcess(input: ProcessRunInput): Promise<ProcessRunResu
   let env = input.env ?? buildProcessEnv(input.cwd);
   if (input.isolate) {
     if (process.platform !== "linux") throw new Error("当前运行环境缺少文档构建沙箱");
-    const readOnly = ["/usr", "/bin", "/lib", "/lib64", "/etc/fonts", "/etc/texmf", "/var/lib/texmf", "/var/cache/fontconfig"]
+    const readOnly = ["/usr", "/bin", "/lib", "/lib64", "/etc/fonts", "/etc/libreoffice", "/etc/texmf", "/var/lib/texmf", "/var/cache/fontconfig"]
       .filter((path) => existsSync(/* turbopackIgnore: true */ path))
       .flatMap((path) => ["--ro-bind", path, path]);
     const workspace = "/work";

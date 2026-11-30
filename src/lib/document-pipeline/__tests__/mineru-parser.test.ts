@@ -6,8 +6,10 @@ import { assignAssetIdsToImageBlocks, markdownToBlocks } from "../parsers/markdo
 import { MAX_MINERU_FILE_BYTES } from "../parsers/utils";
 import type { ParsedAsset } from "../types";
 import * as mineru from "@/lib/parse/mineru";
+import { parseLegacyOffice } from "@/lib/document-intelligence/legacy";
 
 vi.mock("@/lib/parse/mineru");
+vi.mock("@/lib/document-intelligence/legacy", () => ({ parseLegacyOffice: vi.fn() }));
 
 function makeInput(filename: string, mimeType: string, data: Buffer, apiKeys: { mineru?: string } = {}) {
   return {
@@ -255,5 +257,22 @@ describe("MinerUParser", () => {
     expect(image.analysisStatus).toBe("skipped");
     expect(image.skipReason).toBe("asset-missing");
     expect(result.metadata.parseWarnings).toContain("图片引用未找到资源: pics/missing.png");
+  });
+
+  it("keeps cloud preview and uses the original PPT's pages and MathML", async () => {
+    vi.mocked(mineru.parseFileWithMinerU).mockResolvedValue({
+      content: "# 云解析预览",
+      assets: [],
+      layout: { pageCount: 22, entries: [{ pageNumber: 22, type: "text", text: "云转换尾页" }] },
+      metadata: { parser: "mineru-pipeline", taskId: "test", parsedAt: "2026-11-30T00:00:00Z" },
+    });
+    vi.mocked(parseLegacyOffice).mockResolvedValueOnce({
+      pageCount: 21, warnings: [], objectCounts: { formula: 1 },
+      blocks: [{ type: "formula", id: "native", pageNumber: 3, source: "mathml", content: "x", mathml: "<math><mi>x</mi></math>" }],
+    });
+    const result = await new MinerUParser().parse(makeInput("slides.ppt", "application/vnd.ms-powerpoint", Buffer.from("ppt"), { mineru: "token" }));
+    expect(result.blocks[0]).toMatchObject({ type: "heading", content: "云解析预览" });
+    expect(result.metadata.pageCount).toBe(21);
+    expect(result.structureBlocks).toMatchObject([{ id: "native", pageNumber: 3, source: "mathml" }]);
   });
 });

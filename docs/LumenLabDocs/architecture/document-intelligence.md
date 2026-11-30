@@ -22,7 +22,7 @@
 
 `legacy.ts` 通过 LibreOffice 转 `.pptx/.docx/.xlsx` 后复用同一解析器；转换失败抛 `LegacyOfficeUnavailableError`，由 API 返回明确错误，不产出空内容。
 
-旧版 `.ppt` 另从 FODP 保留 MathML 与 StarMath。嵌入图像或页图可通过 `document.visual` 限量核对，调用作用域限定到当前项目与选定资料。
+旧版 `.ppt` 的页数和对象以原件的 LibreOffice 结构为准，从 FODP 保留 MathML 与 StarMath。MinerU 继续提供 Markdown 预览与图片资源。原生结构提取失败时保留云解析结果并标记。嵌入图像或页图可通过 `document.visual` 限量核对，调用作用域限定到当前项目与选定资料。
 
 ## 页级读取
 
