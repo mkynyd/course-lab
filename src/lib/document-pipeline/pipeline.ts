@@ -59,7 +59,6 @@ export class DocumentPipeline {
 
     const qualityReport = buildParseQualityReport({
       blocks: parseResult.blocks,
-      ...(parseResult.structureBlocks ? { structureBlocks: parseResult.structureBlocks } : {}),
       assets: parseResult.assets,
       content,
       metadata: parseResult.metadata,
@@ -76,6 +75,7 @@ export class DocumentPipeline {
         parseReport: qualityReport,
       },
       blocks: parseResult.blocks,
+      ...(parseResult.structureBlocks ? { structureBlocks: parseResult.structureBlocks } : {}),
       assets: parseResult.assets,
     };
   }

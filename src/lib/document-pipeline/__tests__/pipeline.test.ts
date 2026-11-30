@@ -58,6 +58,23 @@ describe("DocumentPipeline", () => {
     expect(result.content).toContain("# Parsed PDF");
   });
 
+  it("passes source page and formula blocks to persistence while rendering Markdown separately", async () => {
+    vi.mocked(mineru.parseFileWithMinerU).mockResolvedValue({
+      content: "# Display text",
+      assets: [],
+      layout: { pageCount: 3, entries: [{ pageNumber: 2, type: "equation", text: "x^2" }] },
+      metadata: { parser: "mineru-pipeline", taskId: "task-pdf", parsedAt: new Date().toISOString() },
+    });
+
+    const result = await new DocumentPipeline().run(
+      makeInput("formula.pdf", "application/pdf", Buffer.from("pdf"), { mineru: "token" })
+    );
+
+    expect(result.content).toContain("# Display text");
+    expect(result.metadata.pageCount).toBe(3);
+    expect(result.structureBlocks).toMatchObject([{ type: "formula", pageNumber: 2, latex: "x^2" }]);
+  });
+
   it("reports missing MinerU access for PDFs before an upstream request", async () => {
     const pipeline = new DocumentPipeline();
     await expect(pipeline.run(makeInput("doc.pdf", "application/pdf", Buffer.from("pdf"))))
