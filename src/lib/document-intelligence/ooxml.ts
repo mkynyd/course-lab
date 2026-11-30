@@ -37,7 +37,7 @@ function decodeXmlEntities(value: string): string {
 }
 
 function textsOf(xml: string, tag: "a:t" | "w:t" | "m:t"): string[] {
-  const pattern = new RegExp(`<${tag}[^>]*>([\\s\\S]*?)</${tag}>`, "g");
+  const pattern = new RegExp(`<${tag}(?:\\s[^>]*)?(?<!/)>([\\s\\S]*?)</${tag}>`, "g");
   return [...xml.matchAll(pattern)].map((match) => decodeXmlEntities(match[1]));
 }
 
