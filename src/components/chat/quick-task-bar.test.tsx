@@ -54,7 +54,7 @@ describe("QuickTaskBar", () => {
     );
 
     expect(
-      screen.getByRole("menuitem", { name: "生成 Mermaid 逻辑图" })
+      screen.getByRole("menuitem", { name: "生成逻辑总览图" })
     ).toBeInTheDocument();
     expect(screen.getByText("我的任务")).toBeInTheDocument();
     expect(
