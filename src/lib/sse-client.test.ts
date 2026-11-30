@@ -137,3 +137,53 @@ describe("complete SSE frames", () => {
     expect(consume).toHaveBeenCalledExactlyOnceWith(valid);
   });
 });
+
+describe("SSE byte-boundary properties", () => {
+  it("reassembles any UTF-8 payload under arbitrary byte fragmentation", async () => {
+    const fc = await import("fast-check");
+    await fc.assert(
+      fc.asyncProperty(
+        fc.string({ maxLength: 80 }),
+        fc.array(fc.nat({ max: 10_000 }), { maxLength: 24 }),
+        async (text, cuts) => {
+          const payload = [
+            `data: ${JSON.stringify({
+              choices: [{ delta: { content: text } }],
+            })}`,
+            "",
+            "data: [DONE]",
+            "",
+            "",
+          ].join("\n");
+          const bytes = new TextEncoder().encode(payload);
+          const points = [
+            ...new Set(cuts.map((cut) => cut % (bytes.length + 1))),
+            bytes.length,
+          ].sort((a, b) => a - b);
+          let offset = 0;
+          const parts: Uint8Array[] = [];
+          for (const point of points) {
+            parts.push(bytes.slice(offset, point));
+            offset = point;
+          }
+          const stream = new ReadableStream<Uint8Array>({
+            start(controller) {
+              for (const part of parts) controller.enqueue(part);
+              controller.close();
+            },
+          });
+          let content = "";
+          const result = await readSSEStream(
+            stream.getReader(),
+            (chunk) => {
+              content += chunk.content;
+            }
+          );
+          expect(content).toBe(text);
+          expect(result.done).toBe(true);
+        }
+      ),
+      { numRuns: 80 }
+    );
+  });
+});

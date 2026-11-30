@@ -47,7 +47,7 @@ describe("project index", () => {
     expect(content).toContain("AES 期末试卷.pdf");
     expect(content).toContain("分类：试卷");
     expect(content).toContain("状态：parsed");
-    expect(content).toContain("关键术语：");
+    expect(content).not.toContain("关键术语：");
     expect(mocks.projectIndexUpsert).toHaveBeenCalledWith(
       expect.objectContaining({
         where: { projectId: "project-1" },

@@ -25,6 +25,8 @@ import {
   setFileSelectCache,
 } from "@/lib/cache/rag-file-select-cache";
 import { buildChunksFromBlocks } from "@/lib/document-pipeline/chunk-builder";
+import { getEffectiveFileContent } from "@/lib/files/content-fingerprint";
+import { safeTextPrefix } from "@/lib/text-boundary";
 import type { DocumentBlock } from "@/lib/document-pipeline/types";
 
 // ============================================================
@@ -417,12 +419,25 @@ export async function createDocumentChunks(params: CreateChunksParams): Promise<
 
   // Atomic rebuild (P1-C): delete + create inside one transaction so a failed
   // rebuild leaves the previous chunk set intact instead of a half-written one.
-  await prisma.$transaction(async (tx) => {
-    await tx.documentChunk.deleteMany({
-      where: { fileAssetId, userId },
+  // 并发重建由 (fileAssetId, chunkIndex) 唯一索引裁决：输家回滚，视为已由赢家写入。
+  try {
+    await prisma.$transaction(async (tx) => {
+      await tx.documentChunk.deleteMany({
+        where: { fileAssetId, userId },
+      });
+      await tx.documentChunk.createMany({ data });
     });
-    await tx.documentChunk.createMany({ data });
-  });
+  } catch (error) {
+    if (
+      error &&
+      typeof error === "object" &&
+      "code" in error &&
+      (error as { code?: string }).code === "P2002"
+    ) {
+      return candidates.length;
+    }
+    throw error;
+  }
 
   // Cache invalidation stays outside the transaction — it is a side effect on
   // the in-memory search cache, not part of the chunk write.
@@ -450,31 +465,26 @@ export async function searchSimilarChunks(
 
   const vectorStr = `[${queryEmbedding.join(",")}]`;
 
-  const projectFilter = projectId
-    ? `AND "projectId" = '${projectId}'`
-    : "";
-  const fileFilter = fileAssetIds?.length
-    ? `AND "fileAssetId" = ANY($4)`
-    : "";
-
-  // Use raw SQL for pgvector distance operator
+  // 全部过滤值走参数绑定；projectId 不得拼进 SQL 文本。
+  const args: unknown[] = [vectorStr, userId];
+  const conditions = [`"userId" = $2`, `embedding IS NOT NULL`];
+  if (projectId) {
+    args.push(projectId);
+    conditions.push(`"projectId" = $${args.length}`);
+  }
+  if (fileAssetIds?.length) {
+    args.push(fileAssetIds);
+    conditions.push(`"fileAssetId" = ANY($${args.length})`);
+  }
+  args.push(limit);
   const sql = `SELECT
     id, content, title, "fileAssetId", "projectId", "chunkIndex",
     embedding <-> $1::vector AS distance
   FROM "DocumentChunk"
-  WHERE "userId" = $2
-    AND embedding IS NOT NULL
-    ${projectFilter}
-    ${fileFilter}
+  WHERE ${conditions.join(" AND ")}
   ORDER BY embedding <-> $1::vector
-  LIMIT $3`;
-  const args = fileAssetIds?.length
-    ? [vectorStr, userId, limit, fileAssetIds]
-    : [vectorStr, userId, limit];
-  const rows = await prisma.$queryRawUnsafe<ChunkSearchResult[]>(
-    sql,
-    ...args
-  );
+  LIMIT $${args.length}`;
+  const rows = await prisma.$queryRawUnsafe<ChunkSearchResult[]>(sql, ...args);
 
   return rows || [];
 }
@@ -805,7 +815,7 @@ function parserNotice(file: {
   enhancedContent: string | null;
   enhancementStatus: string;
 }) {
-  if (file.enhancedContent && file.enhancementStatus === "enhanced") {
+  if (file.enhancementStatus === "enhanced" && file.enhancedContent?.trim()) {
     return "以下内容为基于解析原文整理的增强资料，解析原文可能存在识别误差。";
   }
 
@@ -913,9 +923,7 @@ export async function retrieveProjectContext(
   }
 
   const parsedCandidateFiles = candidateFiles.filter((file) => {
-    const content = file.enhancementStatus === "enhanced" && file.enhancedContent
-      ? file.enhancedContent
-      : file.textContent;
+    const content = getEffectiveFileContent(file);
     return Boolean(content) && ["parsed", "partial"].includes(file.status);
   });
   const candidateFileIds = candidateFiles
@@ -928,10 +936,7 @@ export async function retrieveProjectContext(
     : 0;
   const selectedFullDocumentChars = parsedCandidateFiles.reduce(
     (total, file) => {
-      const content = file.enhancementStatus === "enhanced" && file.enhancedContent
-        ? file.enhancedContent
-        : file.textContent;
-      return total + (content?.length ?? 0);
+      return total + getEffectiveFileContent(file).length;
     },
     0
   );
@@ -979,9 +984,7 @@ export async function retrieveProjectContext(
     );
     for (const file of candidateFiles) {
       const content =
-        file.enhancementStatus === "enhanced" && file.enhancedContent
-          ? file.enhancedContent
-          : file.textContent;
+        getEffectiveFileContent(file);
       if (!content) continue;
       const key = `${file.id}:corpus-sample`;
       if (seen.has(key)) continue;
@@ -1049,9 +1052,7 @@ export async function retrieveProjectContext(
     if (allowSmallFullFallback) {
       for (const file of parsedCandidateFiles) {
         const content =
-          file.enhancementStatus === "enhanced" && file.enhancedContent
-            ? file.enhancedContent
-            : file.textContent;
+          getEffectiveFileContent(file);
         if (!content) continue;
         const key = `${file.id}:enhanced-or-full`;
         if (seen.has(key)) continue;
@@ -1126,7 +1127,7 @@ export async function retrieveProjectContext(
       break;
     }
     if (section.markdown.length > remaining) {
-      context += `${separator}${section.markdown.slice(0, remaining)}`;
+      context += `${separator}${safeTextPrefix(section.markdown, remaining)}`;
       truncated = true;
       break;
     }

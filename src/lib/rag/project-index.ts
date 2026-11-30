@@ -132,7 +132,6 @@ export function buildProjectIndexEntries(files: IndexFile[]) {
         `  - 分类：${category}`,
         `  - 摘要：${summary}`,
         `  - 标签：${keywords.join("、") || "无"}`,
-        `  - 关键术语：${keywords.join("、") || "无"}`,
       ].join("\n"),
     };
   });
@@ -148,8 +147,12 @@ async function assertProjectAccess(input: RefreshProjectIndexInput) {
   }
 }
 
-async function getIndexableFiles(input: RefreshProjectIndexInput): Promise<IndexFile[]> {
-  return prisma.fileAsset.findMany({
+async function getIndexableFiles(
+  input: RefreshProjectIndexInput,
+  options: { includeContent?: boolean } = {}
+): Promise<IndexFile[]> {
+  const includeContent = options.includeContent ?? true;
+  const files = await prisma.fileAsset.findMany({
     where: {
       projectId: input.projectId,
       userId: input.userId,
@@ -161,12 +164,19 @@ async function getIndexableFiles(input: RefreshProjectIndexInput): Promise<Index
       category: true,
       categoryConfidence: true,
       status: true,
-      textContent: true,
-      enhancedContent: true,
+      textContent: includeContent,
+      enhancedContent: includeContent,
       enhancementStatus: true,
       processingMetadata: true,
     },
   });
+  if (includeContent) return files;
+  // 匹配只需要元数据；不把整份正文拉进 Node，缺少元数据时退化为文件名/分类。
+  return files.map((file) => ({
+    ...file,
+    textContent: null,
+    enhancedContent: null,
+  }));
 }
 
 export async function refreshProjectIndex(input: RefreshProjectIndexInput) {
@@ -296,7 +306,7 @@ function scoreEntry(entry: ReturnType<typeof buildProjectIndexEntries>[number], 
 
 export async function matchProjectIndex(input: MatchProjectIndexInput): Promise<ProjectIndexMatchResult> {
   await assertProjectAccess(input);
-  const files = await getIndexableFiles(input);
+  const files = await getIndexableFiles(input, { includeContent: false });
   const entries = buildProjectIndexEntries(
     files.filter((file) => ["parsed", "partial"].includes(file.status))
   );

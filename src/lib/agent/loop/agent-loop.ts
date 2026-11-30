@@ -53,6 +53,14 @@ export interface AgentLoopInput {
    * generating instead of replaying everything after the round completes.
    */
   onModelEvent?: (event: ProviderStreamEvent) => void;
+  /**
+   * 每一轮实际模型调用结束后回调，用于逐次入账。回调失败不阻断回答，
+   * 由调用方记录日志并继续；同一次调用由调用方按 round 生成幂等键。
+   */
+  onRoundUsage?: (input: {
+    round: number;
+    usage: AdapterUsage;
+  }) => Promise<number | void>;
   intelligentUI?: {
     surfaceId: string;
     projectFiles?: ProjectFilesProjection;
@@ -121,6 +129,14 @@ export async function runAgentLoop(input: AgentLoopInput): Promise<AgentLoopResu
       throw error;
     }
     captureRoundUsage(roundResult);
+    const roundUsage = roundResult.getUsage();
+    if (roundUsage && input.onRoundUsage) {
+      try {
+        await input.onRoundUsage({ round, usage: roundUsage });
+      } catch {
+        // 计量失败不能中断回答；缺失由对账脚本暴露。
+      }
+    }
     const normalizedCalls = roundResult.getToolCalls();
     const executable: NormalizedToolCall[] = [];
     const scheduledKeys = new Set(executedKeys);

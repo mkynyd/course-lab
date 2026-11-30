@@ -7,6 +7,7 @@ export interface ModelUsageLedgerInput {
   userId: string;
   projectId?: string;
   conversationId?: string;
+  messageId?: string;
   agentExecutionId?: string;
   taskRunId?: string;
   taskNodeId?: string;
@@ -51,6 +52,7 @@ export function buildModelUsageLedgerRecord(input: ModelUsageLedgerInput) {
     userId: input.userId,
     projectId: input.projectId,
     conversationId: input.conversationId,
+    messageId: input.messageId,
     agentExecutionId: input.agentExecutionId,
     taskRunId: input.taskRunId,
     taskNodeId: input.taskNodeId,

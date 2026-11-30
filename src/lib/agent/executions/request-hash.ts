@@ -24,7 +24,8 @@ export interface AgentExecutionRequestHashInput {
   options: Record<string, JsonValue | undefined>;
 }
 
-function canonicalize(value: JsonValue): string {
+function canonicalize(value: JsonValue | undefined): string {
+  if (value === undefined) return "null";
   if (value === null || typeof value !== "object") {
     return JSON.stringify(value);
   }
@@ -33,6 +34,7 @@ function canonicalize(value: JsonValue): string {
   }
   return `{${Object.keys(value)
     .sort()
+    .filter((key) => value[key] !== undefined)
     .map((key) => `${JSON.stringify(key)}:${canonicalize(value[key])}`)
     .join(",")}}`;
 }

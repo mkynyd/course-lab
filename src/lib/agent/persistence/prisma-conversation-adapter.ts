@@ -131,7 +131,7 @@ export class PrismaConversationAdapter implements ConversationPersistence {
           ? { id: { notIn: excludeMessageIds } }
           : {}),
       },
-      orderBy: { createdAt: "asc" },
+      orderBy: [{ createdAt: "asc" }, { id: "asc" }],
       select: {
         id: true,
         role: true,

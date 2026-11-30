@@ -258,6 +258,8 @@ const checkpointBaseSchema = z.object({
   request: durableRequestSchema.optional(),
   researchState: researchStateSchema.optional(),
   usage: checkpointUsageSchema.optional(),
+  /** 已逐次入账的信用点合计；用于取消/恢复时的消息级汇总，不参与二次扣费。 */
+  creditsConsumed: z.number().int().nonnegative().optional(),
   output: z
     .object({
       text: z.string(),

@@ -136,7 +136,7 @@ export async function resolveProjectMediaContext(input: {
         storageProvider: true,
         storagePath: true,
       },
-      orderBy: { createdAt: "asc" },
+      orderBy: [{ createdAt: "asc" }, { id: "asc" }],
     });
     const { attachments, missed } = await loadWithinBudget(assets);
     const missedNames = [
@@ -171,7 +171,7 @@ export async function resolveProjectMediaContext(input: {
       storageProvider: true,
       storagePath: true,
     },
-    orderBy: { createdAt: "asc" },
+    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
   });
   if (projectImages.length === 0) {
     return { attachments: [], coverageNote: null };

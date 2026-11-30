@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useRef, type ComponentProps, type MouseEvent as ReactMouseEvent } from "react";
+import { memo, useId, useRef, type ComponentProps, type MouseEvent as ReactMouseEvent } from "react";
 import ReactMarkdown from "react-markdown";
 import rehypeHighlight from "rehype-highlight";
 import rehypeKatex from "rehype-katex";
@@ -102,7 +102,7 @@ function rehypeKatexErrorFallback() {
   };
 }
 
-export function MarkdownContent({
+function MarkdownContentImpl({
   content,
   isStreaming = false,
   resolveImageUrl = (src) => src,
@@ -249,3 +249,6 @@ export function MarkdownContent({
     </div>
   );
 }
+
+// 已完成消息的 Markdown 内容不变时不重复解析；只有流式中的那条会变。
+export const MarkdownContent = memo(MarkdownContentImpl);

@@ -165,15 +165,21 @@ export class PrismaToolExecutionAdapter implements ToolExecutionPersistence {
   }
 
   async markExecuting(executionId: string) {
-    await prisma.toolExecution.update({
-      where: { id: executionId },
+    // 只有仍处于 proposed 的记录才能进入 executing。若审批线程已抢先认领或
+    // 已终态，这里必须失败，不能在状态不合法时继续执行有副作用的工具。
+    const updated = await prisma.toolExecution.updateMany({
+      where: { id: executionId, status: "proposed" },
       data: { status: "executing", executedAt: new Date() },
     });
+    if (updated.count !== 1) {
+      throw new Error("Tool execution is no longer executable");
+    }
   }
 
   async markSucceeded(executionId: string, result: Record<string, unknown>) {
-    await prisma.toolExecution.update({
-      where: { id: executionId },
+    // 旧 worker 回写不得覆盖已取消/已失败的终态。
+    await prisma.toolExecution.updateMany({
+      where: { id: executionId, status: "executing" },
       data: {
         status: "succeeded",
         completedAt: new Date(),
@@ -203,8 +209,11 @@ export class PrismaToolExecutionAdapter implements ToolExecutionPersistence {
     executionId: string,
     error: { code: string; message: string }
   ) {
-    await prisma.toolExecution.update({
-      where: { id: executionId },
+    await prisma.toolExecution.updateMany({
+      where: {
+        id: executionId,
+        status: { in: ["proposed", "pending_approval", "executing"] },
+      },
       data: {
         status: "failed",
         completedAt: new Date(),

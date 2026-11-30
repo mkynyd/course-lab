@@ -583,6 +583,80 @@ describe("runAgentLoop", () => {
       prompt_cache_miss_tokens: 250,
     });
   });
+
+  it("reports every actual model call to onRoundUsage and survives ledger failures", async () => {
+    const initialRound = providerRound({
+      rawContent: "",
+      toolCalls: [
+        {
+          id: "native-usage-round-1",
+          name: "project_files.list",
+          input: { projectId: "project-1" },
+          source: "native",
+        },
+      ],
+      usage: {
+        prompt_tokens: 10,
+        completion_tokens: 1,
+        total_tokens: 11,
+        prompt_cache_miss_tokens: 10,
+      },
+    });
+    const seen: Array<{ round: number; total: number }> = [];
+
+    const result = await runAgentLoop({
+      provider: {
+        provider: "deepseek",
+        stream: vi.fn(),
+        toolProtocol: () => "native",
+        startRound: vi.fn(),
+        continueRound: vi.fn().mockResolvedValue(
+          providerRound({
+            rawContent: "完成",
+            toolCalls: [],
+            usage: {
+              prompt_tokens: 20,
+              completion_tokens: 2,
+              total_tokens: 22,
+              prompt_cache_miss_tokens: 20,
+            },
+          })
+        ),
+      } as unknown as ProviderAdapter,
+      initialRound,
+      model: "deepseek-v4-pro",
+      thinkingEnabled: true,
+      reasoningEffort: "max",
+      activeTools: [tool("project_files.list")],
+      messages: initialRound.requestMessages,
+      context: {
+        userId: "user-1",
+        conversationId: "conversation-1",
+        projectId: "project-1",
+        sessionApprovals: new Map(),
+      },
+      signal: new AbortController().signal,
+      toolRunner: {
+        run: async () => ({
+          status: "succeeded",
+          executionId: "execution-usage-round-2",
+          summary: { files: [] },
+        }),
+      },
+      emit: () => {},
+      audit: async () => {},
+      onRoundUsage: async ({ round, usage }) => {
+        seen.push({ round, total: usage.total_tokens });
+        if (round === 0) throw new Error("ledger unavailable");
+      },
+    });
+
+    expect(result.status).toBe("completed");
+    expect(seen).toEqual([
+      { round: 0, total: 11 },
+      { round: 1, total: 22 },
+    ]);
+  });
 });
 
 function providerRound(input: {

@@ -4,6 +4,7 @@ const mocks = vi.hoisted(() => ({
   findMany: vi.fn(),
   findFirst: vi.fn(),
   create: vi.fn(),
+  updateMany: vi.fn(),
 }));
 
 vi.mock("@/lib/db", () => ({
@@ -12,6 +13,7 @@ vi.mock("@/lib/db", () => ({
       findMany: mocks.findMany,
       findFirst: mocks.findFirst,
       create: mocks.create,
+      updateMany: mocks.updateMany,
     },
   },
 }));
@@ -98,5 +100,33 @@ describe("PrismaToolExecutionAdapter session approvals", () => {
       })
     );
     expect(mocks.create).toHaveBeenCalledOnce();
+  });
+});
+
+describe("PrismaToolExecutionAdapter state transitions", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("refuses to execute a tool that already left proposed", async () => {
+    mocks.updateMany.mockResolvedValue({ count: 0 });
+
+    await expect(
+      new PrismaToolExecutionAdapter().markExecuting("tool-1")
+    ).rejects.toThrow("no longer executable");
+  });
+
+  it("does not let a late success overwrite a terminal status", async () => {
+    mocks.updateMany.mockResolvedValue({ count: 0 });
+
+    await new PrismaToolExecutionAdapter().markSucceeded("tool-1", {
+      ok: true,
+    });
+
+    expect(mocks.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: "tool-1", status: "executing" },
+      })
+    );
   });
 });

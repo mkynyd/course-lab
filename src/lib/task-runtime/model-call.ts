@@ -4,7 +4,14 @@ import { getProviderApiKey } from "@/lib/data/provider-access";
 import { resolveResponsesBaseUrl } from "@/lib/models/endpoints";
 import { estimateCostMicros } from "@/lib/models/pricing";
 import { calculateCredits } from "@/lib/tokens/credits";
-import { checkQuotaForRequest, recordTokenUsage } from "@/lib/tokens/quota";
+import {
+  checkQuotaForRequest,
+  recordTokenUsage,
+  releaseQuotaReservation,
+  reserveQuota,
+  settleQuotaReservation,
+} from "@/lib/tokens/quota";
+import { randomUUID } from "node:crypto";
 import type { ToolExecutionContext } from "@/lib/agent/tool-executor";
 import type { ServerFileAttachment } from "@/lib/chat/router";
 import type { NodeExecutionContext } from "./engine";
@@ -57,7 +64,20 @@ export async function callTaskModel(input: {
     inputCacheHitTokens: 0, inputCacheMissTokens: inputTokenBound, outputTokens: maxOutputTokens,
   }, { requestStartedAt: at }));
   if (!quota.allowed) throw new Error("账户可用积分不足");
-  const response = await streamResponses({
+  const runKey = `task:${step.runId ?? ctx.agentExecutionId ?? "run"}:${step.node.nodeKey}:${role}:${randomUUID()}`;
+  const reservation = await reserveQuota({
+    userId: ctx.userId,
+    runKey,
+    credits: calculateCredits(binding.logicalModelId, {
+      inputCacheHitTokens: 0,
+      inputCacheMissTokens: inputTokenBound,
+      outputTokens: maxOutputTokens,
+    }, { requestStartedAt: at }),
+  });
+  if (!reservation.allowed) throw new Error("账户可用积分不足");
+  let reservationSettled = false;
+  try {
+    const response = await streamResponses({
     apiKey: await getProviderApiKey(ctx.userId, binding.providerId),
     baseUrl: resolveResponsesBaseUrl(binding.providerId),
     signal: step.signal,
@@ -104,6 +124,16 @@ export async function callTaskModel(input: {
     ...pricing,
     usage: { uncachedInputTokens: totalInput - cached, cachedInputTokens: cached, outputTokens: output },
   })?.costMicros ?? estimate.costMicros;
+  if (reservation.reservationId) {
+    await settleQuotaReservation(runKey);
+    reservationSettled = true;
+  }
   if (interrupted) throw new Error("百炼响应中断，任务未收到完整输出");
   return { costMicros, text: accumulator.terminal?.status === "completed" ? accumulator.rawText.trim() : "" };
+  } catch (error) {
+    if (!reservationSettled && reservation.reservationId) {
+      await releaseQuotaReservation(runKey).catch(() => {});
+    }
+    throw error;
+  }
 }

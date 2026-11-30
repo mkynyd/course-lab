@@ -94,6 +94,11 @@ export type AgentExecutionRunnerHooks = {
     code: string;
     message: string;
   }) => void | Promise<void>;
+  /** 执行进入终态且已成功落库后触发，用于结算外部预留（额度等）。 */
+  onTerminal?: (input: {
+    execution: AgentExecutionRecord;
+    state: "completed" | "cancelled" | "failed";
+  }) => void | Promise<void>;
 };
 
 export class LeaseLostDuringRun extends Error {}
@@ -241,7 +246,16 @@ export class AgentExecutionRunner {
         now,
         ...(result.checkpoint ? { checkpoint: result.checkpoint } : {}),
       });
-      return completed ? { state: "completed" } : { state: "lease_lost" };
+      if (!completed) return { state: "lease_lost" };
+      try {
+        await this.hooks.onTerminal?.({
+          execution: input.execution,
+          state: "completed",
+        });
+      } catch {
+        // 外部结算失败不能把已完成的执行重新标成失败；预留由 TTL 兜底。
+      }
+      return { state: "completed" };
     }
 
     if (result.kind === "rescheduled") {
@@ -283,7 +297,14 @@ export class AgentExecutionRunner {
         now,
         ...(result.checkpoint ? { checkpoint: result.checkpoint } : {}),
       });
-      return cancelled ? { state: "cancelled" } : { state: "lease_lost" };
+      if (!cancelled) return { state: "lease_lost" };
+      try {
+        await this.hooks.onTerminal?.({
+          execution: input.execution,
+          state: "cancelled",
+        });
+      } catch {}
+      return { state: "cancelled" };
     }
 
     const retryDecision = result.retryable
@@ -334,6 +355,12 @@ export class AgentExecutionRunner {
         code: result.code,
         message: result.message,
       });
+      try {
+        await this.hooks.onTerminal?.({
+          execution: input.execution,
+          state: "failed",
+        });
+      } catch {}
       return { state: "failed" };
     }
     return { state: "lease_lost" };

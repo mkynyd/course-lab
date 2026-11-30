@@ -34,7 +34,7 @@ export async function POST(
       title: true,
       messages: {
         where: { role: { in: ["user", "assistant"] } },
-        orderBy: { createdAt: "asc" },
+        orderBy: [{ createdAt: "asc" }, { id: "asc" }],
         take: 4,
         select: {
           role: true,

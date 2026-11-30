@@ -57,6 +57,10 @@ export interface AgentRunInput {
   };
   durable?: {
     executionId: string;
+    /** 执行尝试序号；同一执行的每次领取递增，用于逐次入账幂等键。 */
+    attempt?: number;
+    /** 恢复执行前已逐次入账的信用点，用于消息级汇总。 */
+    priorCredits?: number;
     userMessageId: string;
     assistantMessageId: string;
     priorUsage?: AgentUsage;
@@ -99,6 +103,8 @@ export interface AgentCompletion {
   provider: ProviderName;
   model: AgentModel;
   usage: AgentUsage | null;
+  /** 本轮已逐次入账的信用点合计；仅用于消息级汇总，不重复扣额。 */
+  creditsConsumed?: number;
   /** Frozen binding for this continuous loop; persisted by callers. */
   modelBinding?: ModelBinding;
   sources: AgentSource[];

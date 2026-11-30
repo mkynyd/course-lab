@@ -484,27 +484,42 @@ export function useChat(options: UseChatOptions = {}) {
 
         const consumeStream = (
           activeReader: ReadableStreamDefaultReader<Uint8Array>
-        ) => readSSEStream(
+        ) => {
+          // 长回答每个 SSE chunk 都全量 setMessages 会让 React 每帧重渲染整条
+          // 消息列表。文本增量合并到下一帧提交；工具/审批等离散事件仍然实时。
+          let textFlushScheduled = false;
+          const flushStreamingText = () => {
+            textFlushScheduled = false;
+            setMessages((prev) =>
+              prev.map((m) =>
+                m.id === streamingId
+                  ? {
+                      ...m,
+                      content: fullContent,
+                      reasoningContent: fullReasoning || null,
+                    }
+                  : m
+              )
+            );
+          };
+          const scheduleStreamingText = () => {
+            if (textFlushScheduled) return;
+            textFlushScheduled = true;
+            if (typeof requestAnimationFrame === "function") {
+              requestAnimationFrame(flushStreamingText);
+            } else {
+              setTimeout(flushStreamingText, 16);
+            }
+          };
+
+          return readSSEStream(
           activeReader,
           (chunk) => {
             if (chunk.done || (!chunk.content && !chunk.reasoningContent)) return;
 
             fullContent += chunk.content;
             fullReasoning += chunk.reasoningContent;
-
-          // Update the streaming message in-place. If this stream was detached
-          // by a conversation switch, the id will not exist in the visible list.
-          setMessages((prev) =>
-            prev.map((m) =>
-              m.id === streamingId
-                ? {
-                    ...m,
-                    content: fullContent,
-                    reasoningContent: fullReasoning || null,
-                  }
-                : m
-            )
-          );
+            scheduleStreamingText();
           },
           {
             onMessageAttachments: updatePersistedAttachments,
@@ -620,7 +635,8 @@ export function useChat(options: UseChatOptions = {}) {
 
             },
           }
-        );
+          );
+        };
         let result;
         let activeReader = reader;
         let reconnectAttempts = 0;

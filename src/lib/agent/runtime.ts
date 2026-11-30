@@ -53,6 +53,8 @@ import { PrismaToolExecutionAdapter } from "@/lib/agent/persistence/prisma-tool-
 import { routeSkill } from "@/lib/agent/skill-router";
 import {
   checkContextBudget,
+  recordModelCallUsage,
+  recordMessageTokenUsage,
   recordTokenUsage,
 } from "@/lib/tokens";
 import {
@@ -275,6 +277,10 @@ export async function runAgentRuntime(input: AgentRunInput): Promise<AgentRun> {
   const attachments = input.prompt.attachments;
   const requestedModel = input.model.requestedModel;
   const runId = input.durable?.executionId ?? randomUUID();
+  const executionAttempt = input.durable?.attempt ?? 0;
+  const priorCredits = input.durable?.priorCredits ?? 0;
+  let callCreditsConsumed = 0;
+  let perCallUsageRecorded = false;
   // P1 路由只在请求边界发生一次；后续 Agent Loop 使用同一个 ModelBinding。
   const executionRoute = routeExecutionModel({
     selectionMode: input.model.selectionMode ?? "manual",
@@ -1299,6 +1305,34 @@ export async function runAgentRuntime(input: AgentRunInput): Promise<AgentRun> {
             audit: recordAuditEvent,
             preAttemptedCalls: preludeAttemptedCalls,
             onModelEvent: forwardModelEvent,
+            onRoundUsage: async ({ round, usage }) => {
+              const hit = usage.prompt_cache_hit_tokens ?? 0;
+              const miss = Math.max(
+                usage.prompt_cache_miss_tokens ?? 0,
+                usage.prompt_tokens - hit,
+                0
+              );
+              const recorded = await recordModelCallUsage({
+                userId,
+                conversationId: conversation.id,
+                projectId: project?.id,
+                messageId: assistantMessage.id,
+                model,
+                provider: adapter.provider,
+                inputCacheHitTokens: hit,
+                inputCacheMissTokens: miss,
+                outputTokens: usage.completion_tokens,
+                totalTokens: usage.total_tokens,
+                // 峰谷档按回合开始时间冻结，恢复执行也不重算。
+                requestStartedAt: new Date(runStartedAt),
+                agentExecutionId: input.durable?.executionId,
+                callRole: "main",
+                modelBinding,
+                callKey: `${runId}:${executionAttempt}:${round}:main`,
+              });
+              callCreditsConsumed += recorded.credits;
+              perCallUsageRecorded = true;
+            },
             ...(uiMessageId ? { intelligentUI: {
               surfaceId: uiMessageId,
               projectFiles: uiProjectFiles,
@@ -1350,13 +1384,16 @@ export async function runAgentRuntime(input: AgentRunInput): Promise<AgentRun> {
           // 峰谷计费档按请求开始时间冻结
           new Date(runStartedAt),
           modelBinding,
-          streamResult.getTruncationReason?.() ?? null
+          streamResult.getTruncationReason?.() ?? null,
+          priorCredits + callCreditsConsumed,
+          perCallUsageRecorded
         )
           .then(async (result) => {
             runMetrics.recordUsage(result.usage);
             await recordRunMetricOnce(result.status, conversation.id);
             resolveCompletion({
               ...result,
+              creditsConsumed: priorCredits + callCreditsConsumed,
               modelBinding,
               ...(loopResult.intelligentUI ? { intelligentUI: loopResult.intelligentUI } : {}),
             });
@@ -1548,6 +1585,9 @@ export async function accumulateAndSave(
     } | null;
     /** 请求开始时间；DeepSeek 峰谷计费档按它冻结 */
     requestStartedAt?: Date | null;
+    /** 已逐次入账的信用点合计；仅在 perCallUsageRecorded 时生效 */
+    creditsConsumed?: number;
+    perCallUsageRecorded?: boolean;
   } = {}
 ): Promise<AgentCompletion> {
   return accumulateAndSaveEvents(
@@ -1565,7 +1605,11 @@ export async function accumulateAndSave(
     options.persistTokenUsage ?? true,
     options.priorUsage ?? null,
     options.loopUsage ?? null,
-    options.requestStartedAt ?? null
+    options.requestStartedAt ?? null,
+    null,
+    null,
+    options.creditsConsumed ?? 0,
+    options.perCallUsageRecorded ?? false
   );
 }
 
@@ -1598,7 +1642,9 @@ async function accumulateAndSaveEvents(
   } | null = null,
   requestStartedAt: Date | null = null,
   binding: unknown = null,
-  truncationReason: string | null = null
+  truncationReason: string | null = null,
+  creditsConsumed = 0,
+  perCallUsageRecorded = false
 ): Promise<AgentCompletion> {
   const reader = stream.getReader();
   let fullContent = "";
@@ -1657,7 +1703,7 @@ async function accumulateAndSaveEvents(
     });
 
     if (persistTokenUsage && completionUsage) {
-      await recordTokenUsage({
+      const usageInput = {
         userId,
         conversationId,
         messageId,
@@ -1670,7 +1716,11 @@ async function accumulateAndSaveEvents(
         modelBinding: binding,
         // 峰谷计费档按请求开始时间冻结；缺省时按低谷计价（见 credits.ts）
         ...(requestStartedAt ? { requestStartedAt } : {}),
-      }).catch((err) => {
+      };
+      const writeUsage = perCallUsageRecorded
+        ? recordMessageTokenUsage({ ...usageInput, creditsConsumed })
+        : recordTokenUsage(usageInput);
+      await writeUsage.catch((err) => {
         logger.error("Token 用量记录失败", { error: String(err) });
       });
     }

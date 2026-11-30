@@ -21,6 +21,7 @@ const mocks = vi.hoisted(() => ({
   tokenUsageCreate: vi.fn(),
   toolExecutionCreate: vi.fn(),
   toolExecutionUpdate: vi.fn(),
+  toolExecutionUpdateMany: vi.fn(),
   agentAuditLogCreate: vi.fn(),
   transaction: vi.fn(),
   getProviderApiKey: vi.fn(),
@@ -62,6 +63,7 @@ vi.mock("@/lib/db", () => ({
     toolExecution: {
       create: mocks.toolExecutionCreate,
       update: mocks.toolExecutionUpdate,
+      updateMany: mocks.toolExecutionUpdateMany,
     },
     agentAuditLog: { create: mocks.agentAuditLogCreate },
     $transaction: mocks.transaction,
@@ -203,6 +205,7 @@ describe("POST /api/chat", () => {
     mocks.tokenUsageCreate.mockResolvedValue({ id: "usage-1" });
     mocks.toolExecutionCreate.mockResolvedValue({ id: "tool-execution-1" });
     mocks.toolExecutionUpdate.mockResolvedValue({});
+    mocks.toolExecutionUpdateMany.mockResolvedValue({ count: 1 });
     mocks.agentAuditLogCreate.mockResolvedValue({ id: "audit-1" });
     mocks.transaction.mockImplementation((ops: Array<Promise<unknown>>) =>
       Promise.all(ops)
@@ -940,6 +943,7 @@ describe("Streaming tool loop", () => {
     mocks.messageDelete.mockResolvedValue({});
     mocks.toolExecutionCreate.mockResolvedValue({ id: "tool-execution-1" });
     mocks.toolExecutionUpdate.mockResolvedValue({});
+    mocks.toolExecutionUpdateMany.mockResolvedValue({ count: 1 });
     mocks.agentAuditLogCreate.mockResolvedValue({ id: "audit-1" });
     mocks.getProviderApiKey.mockResolvedValue("sk-test");
     mocks.tokenUsageCreate.mockResolvedValue({ id: "usage-1" });

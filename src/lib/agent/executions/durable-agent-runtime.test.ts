@@ -168,11 +168,11 @@ describe("durable Agent runtime bridge", () => {
     expect(runMock).toHaveBeenCalledWith(
       expect.objectContaining({
         conversation: { id: "conversation-1" },
-        durable: {
+        durable: expect.objectContaining({
           executionId: "run-1",
           userMessageId: "message-user",
           assistantMessageId: "message-assistant",
-        },
+        }),
       })
     );
     expect(saved[saved.length - 1].output?.text).toBe("Kirchhoff law");

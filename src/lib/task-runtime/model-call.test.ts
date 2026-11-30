@@ -7,7 +7,11 @@ vi.mock("@/lib/data/provider-access", () => ({ getProviderApiKey: vi.fn(async ()
 vi.mock("@/lib/models/endpoints", () => ({ resolveResponsesBaseUrl: () => "https://mock.invalid/v1" }));
 vi.mock("@/lib/models/pricing", () => ({ estimateCostMicros: () => ({ costMicros: 1000 }) }));
 vi.mock("@/lib/tokens/quota", () => ({
-  checkQuotaForRequest: vi.fn(async () => ({ allowed: true })), recordTokenUsage: vi.fn(),
+  checkQuotaForRequest: vi.fn(async () => ({ allowed: true, remaining: null })),
+  reserveQuota: vi.fn(async () => ({ allowed: true, reservationId: null, remaining: null })),
+  settleQuotaReservation: vi.fn(async () => true),
+  releaseQuotaReservation: vi.fn(async () => true),
+  recordTokenUsage: vi.fn(),
 }));
 
 const input = {

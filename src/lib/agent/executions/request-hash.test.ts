@@ -69,4 +69,27 @@ describe("agent execution request hash", () => {
       })
     );
   });
+
+  it("treats nested undefined like an omitted key (JSON semantics)", () => {
+    const base = {
+      message: "同一请求",
+      model: "deepseek-v4-pro",
+      thinkingEnabled: true,
+      reasoningEffort: "high" as const,
+      selectedFiles: [],
+      attachments: [],
+    };
+
+    expect(
+      buildAgentExecutionRequestHash({
+        ...base,
+        options: { webSearchActive: true, skillOff: undefined },
+      })
+    ).toBe(
+      buildAgentExecutionRequestHash({
+        ...base,
+        options: { webSearchActive: true },
+      })
+    );
+  });
 });

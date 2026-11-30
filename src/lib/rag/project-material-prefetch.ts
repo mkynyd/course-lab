@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/db";
 import { buildProjectIndexEntries } from "@/lib/rag/project-index";
 import { getEffectiveFileContent } from "@/lib/files/content-fingerprint";
+import { safeTextPrefix } from "@/lib/text-boundary";
 
 interface PrefetchFile {
   id: string;
@@ -62,7 +63,7 @@ function readableFiles(files: PrefetchFile[]) {
 function snippetFor(file: PrefetchFile, maxChars: number) {
   const text = compactText(fileContent(file));
   if (text.length <= maxChars) return text;
-  return `${text.slice(0, maxChars)}...`;
+  return `${safeTextPrefix(text, maxChars)}...`;
 }
 
 function snippetBudget(fileCount: number, remainingChars: number) {

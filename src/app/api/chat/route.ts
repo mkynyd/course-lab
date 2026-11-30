@@ -19,6 +19,10 @@ import { startAgentExecutionWorker } from "@/lib/agent/executions/durable-agent-
 import { AgentExecutionStoreError } from "@/lib/agent/executions/agent-execution-store";
 import { CHAT_ATTACHMENT_EVENTS_HEADER } from "@/lib/agent/event-stream";
 import {
+  releaseQuotaReservation,
+  reserveQuota,
+} from "@/lib/tokens/quota";
+import {
   bindChatAttachmentsToMessage,
   encodeChatAttachmentsHeader,
   persistChatAttachments,
@@ -30,6 +34,8 @@ import {
 export { accumulateAndSave } from "@/lib/agent/runtime";
 
 export async function POST(request: NextRequest) {
+  let quotaRunKey: string | null = null;
+  let quotaReserved = false;
   try {
     const session = await auth();
     if (!session?.user?.id) {
@@ -64,6 +70,32 @@ export async function POST(request: NextRequest) {
     // 任务 08.3：附件先落对象存储并写入 pending 行；消息落库后再绑定。
     // 幂等键沿用客户端的 clientRunKey，缺失时按本轮生成，重试不会重复计费。
     const clientRunKey = parsed.body.clientRunKey ?? randomUUID();
+    const durableEnabled = process.env.AGENT_DURABLE_EXECUTION_ENABLED === "true";
+    if (durableEnabled && !parsed.body.clientRunKey) {
+      return NextResponse.json(
+        { error: "启用持久执行时缺少 clientRunKey" },
+        { status: 400 }
+      );
+    }
+    // 聊天请求发出前无法精确知道最终用量：按当前可用额度做原子占位，
+    // 单次最多占 100 信用点，实际结算可超出预留；余额耗尽后拒绝新请求。
+    quotaRunKey = `chat:${session.user.id}:${clientRunKey}`;
+    if (durableEnabled) {
+      const quota = await reserveQuota({
+        userId: session.user.id,
+        runKey: quotaRunKey,
+        credits: 0,
+        maxCredits: 100,
+        ttlMinutes: 120,
+      });
+      if (!quota.allowed) {
+        return NextResponse.json(
+          { error: "当前额度不足，请等待周期重置或联系管理员", code: "quota_exhausted" },
+          { status: 402 }
+        );
+      }
+      quotaReserved = Boolean(quota.reservationId);
+    }
     let persistedAttachments: PersistedChatAttachment[] = [];
     if (parsed.attachments.length > 0) {
       try {
@@ -107,16 +139,10 @@ export async function POST(request: NextRequest) {
       // The worker restores every current-turn attachment from its stored reference.
       runInput.prompt.mediaRefs = persistedAttachments.map(toMediaRef);
     }
-    if (process.env.AGENT_DURABLE_EXECUTION_ENABLED === "true") {
-      if (!parsed.body.clientRunKey) {
-        return NextResponse.json(
-          { error: "启用持久执行时缺少 clientRunKey" },
-          { status: 400 }
-        );
-      }
+    if (durableEnabled) {
       const dispatched = await dispatchDurableChat({
         userId: session.user.id,
-        clientRunKey: parsed.body.clientRunKey,
+        clientRunKey,
         runInput,
       });
       if (persistedAttachments.length > 0 && dispatched.execution.userMessageId) {
@@ -142,6 +168,9 @@ export async function POST(request: NextRequest) {
     const run = await agentRuntime.run(runInput);
     return createChatResponse(run, { extraHeaders: attachmentHeaders, messageAttachments });
   } catch (error) {
+    if (quotaRunKey && quotaReserved) {
+      await releaseQuotaReservation(quotaRunKey).catch(() => {});
+    }
     if (error instanceof AgentExecutionStoreError) {
       return NextResponse.json(
         { error: error.message, code: error.code },

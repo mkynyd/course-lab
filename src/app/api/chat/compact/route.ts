@@ -46,7 +46,7 @@ export async function POST(request: NextRequest) {
       conversationId: conversation.id,
       ...excludingSubtype("compressed-replaced"),
     },
-    orderBy: { createdAt: "asc" },
+    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
     select: { id: true, role: true, content: true },
   });
 

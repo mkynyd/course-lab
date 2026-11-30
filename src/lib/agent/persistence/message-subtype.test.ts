@@ -45,7 +45,7 @@ describe("PrismaConversationAdapter.loadHistory", () => {
         OR: [{ subtype: null }, { subtype: { not: "compressed-replaced" } }],
         id: { notIn: ["message-x"] },
       },
-      orderBy: { createdAt: "asc" },
+      orderBy: [{ createdAt: "asc" }, { id: "asc" }],
       select: expect.objectContaining({
         id: true,
         role: true,

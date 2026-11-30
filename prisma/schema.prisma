@@ -240,6 +240,8 @@ model Message {
   agentExecutionsAsAssistantMessage AgentExecution[]    @relation("AgentExecutionAssistantMessage")
 
   @@index([conversationId])
+  // 稳定排序：同一毫秒创建的消息按 id 兜底，避免分页/回放顺序漂移。
+  @@index([conversationId, createdAt, id])
 }
 
 // 任务 08：消息附件的持久化元数据。对象先落对象存储、行先以 pending 状态存在，
@@ -526,6 +528,8 @@ model DocumentChunk {
   @@index([projectId])
   @@index([fileAssetId])
   @@index([contentHash])
+  // 同一文件的 chunk 序号唯一；并发重建用 ON CONFLICT 保证幂等。
+  @@unique([fileAssetId, chunkIndex])
 }
 
 model QueryEmbeddingCache {
@@ -2122,11 +2126,27 @@ model BankQuestion {
 // P1 Usage Ledger：每次真实模型调用一条成本记录，价格版本冻结，历史成本
 // 不因后续调价被覆盖。与业务表的归属字段只存 ID，不建立跨模块外键，
 // 避免 Task Runtime/Workspace 尚未落地时扩大耦合。
+// 并发请求的额度预留。reserved 且在有效期内的行计入占用；
+// 结算/释放只改状态，崩溃遗留由 expiresAt 自然失效。
+model QuotaReservation {
+  id           String   @id @default(cuid())
+  userId       String
+  runKey       String   @unique
+  credits      Int
+  status       String   @default("reserved") // reserved | settled | released
+  expiresAt    DateTime
+  settledAt    DateTime?
+  createdAt    DateTime @default(now())
+
+  @@index([userId, status, expiresAt])
+}
+
 model ModelUsageRecord {
   id                    String   @id @default(cuid())
   userId                String
   projectId             String?
   conversationId        String?
+  messageId             String?
   agentExecutionId      String?
   taskRunId             String?
   taskNodeId            String?
@@ -2144,6 +2164,9 @@ model ModelUsageRecord {
   reasoningTokens       Int      @default(0)
   totalTokens           Int      @default(0)
   costMicros            Int?
+  creditsConsumed       Int      @default(0)
+  /** 单次实际模型调用的幂等键：execution:attempt:round:role；一次性调用可空。 */
+  callKey               String?  @unique
   latencyMs             Int?
   status                String   @default("completed")
   usageSource           String   @default("unknown")
@@ -2152,6 +2175,7 @@ model ModelUsageRecord {
   createdAt             DateTime @default(now())
 
   @@index([userId, createdAt])
+  @@index([messageId])
   @@index([logicalModelId, createdAt])
   @@index([agentExecutionId])
   @@index([projectId, createdAt])

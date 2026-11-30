@@ -24,7 +24,12 @@ export type { BudgetCheckResult, BudgetStatus } from "./budget";
 
 export {
   recordTokenUsage,
+  recordModelCallUsage,
+  recordMessageTokenUsage,
   checkQuotaForRequest,
+  reserveQuota,
+  settleQuotaReservation,
+  releaseQuotaReservation,
   getRemainingCredits,
   isQuotaEnforced,
   getCycleEndDate,

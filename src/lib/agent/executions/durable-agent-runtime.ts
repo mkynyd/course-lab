@@ -21,6 +21,7 @@ import {
   providerForChatModel,
   type CatalogModelId,
 } from "@/lib/chat/model-catalog";
+import { settleQuotaReservation } from "@/lib/tokens/quota";
 import { prisma } from "@/lib/db";
 import { loadExecutionAttachmentRefs } from "@/lib/chat/message-attachments";
 import { loadMediaRefsWithinBudget } from "@/lib/agent/context/media-ref";
@@ -28,6 +29,7 @@ import type { ServerFileAttachment } from "@/lib/chat/router";
 import { mergeAgentUsage } from "@/lib/agent/usage";
 import { logger } from "@/lib/logger";
 import {
+  recordMessageTokenUsage,
   recordTokenUsage,
   type RecordTokenUsageInput,
 } from "@/lib/tokens";
@@ -187,6 +189,9 @@ export function upgradeAgentCheckpoint(
       ? { researchState: checkpoint.researchState }
       : {}),
     ...(checkpoint.usage ? { usage: checkpoint.usage } : {}),
+    ...(checkpoint.creditsConsumed
+      ? { creditsConsumed: checkpoint.creditsConsumed }
+      : {}),
     ...(checkpoint.output ? { output: checkpoint.output } : {}),
     ...(checkpoint.version === 2 && checkpoint.partialOutput
       ? { partialOutput: checkpoint.partialOutput }
@@ -270,11 +275,15 @@ async function runInputFromExecution(
     },
     durable: {
       executionId: execution.id,
+      attempt: execution.attempt,
       userMessageId: execution.userMessageId,
       assistantMessageId: execution.assistantMessageId,
       ...(request.intelligentUI && process.env.CHAT_INTELLIGENT_UI_ENABLED !== "0" ?
         { intelligentUI: true } : {}),
       ...(checkpoint.usage ? { priorUsage: checkpoint.usage } : {}),
+      ...(checkpoint.creditsConsumed
+        ? { priorCredits: checkpoint.creditsConsumed }
+        : {}),
     },
     signal,
   };
@@ -454,6 +463,7 @@ function checkpointWithOutput(input: {
   text: string;
   reasoning: string;
   usage: AgentUsage | null;
+  creditsConsumed?: number;
   intelligentUI?: AgentCompletion["intelligentUI"];
 }): AgentCheckpoint {
   const base = { ...input.checkpoint };
@@ -464,6 +474,9 @@ function checkpointWithOutput(input: {
   return {
     ...base,
     round: input.checkpoint.round + 1,
+    ...(input.creditsConsumed !== undefined
+      ? { creditsConsumed: input.creditsConsumed }
+      : {}),
     output: {
       text: sanitizeModelText(input.text) || "（模型未输出正文）",
       reasoning: sanitizeModelText(input.reasoning),
@@ -480,6 +493,7 @@ function waitingCheckpoint(input: {
   checkpoint: AgentCheckpointV2;
   tool: DurableToolSnapshot;
   usage: AgentUsage | null;
+  creditsConsumed?: number;
   text: string;
   reasoning: string;
 }): AgentCheckpointV2 {
@@ -513,6 +527,9 @@ function waitingCheckpoint(input: {
     items,
     round: input.checkpoint.round + 1,
     ...(usage ? { usage } : {}),
+    ...(input.creditsConsumed !== undefined
+      ? { creditsConsumed: input.creditsConsumed }
+      : {}),
     partialOutput: {
       text: assistantText,
       reasoning: sanitizeModelText(input.reasoning),
@@ -527,8 +544,12 @@ function waitingCheckpoint(input: {
   };
 }
 
+type DurableUsageInput = RecordTokenUsageInput & {
+  /** 已逐次入账的信用点；undefined 表示旧 checkpoint，按旧口径结算。 */
+  creditsConsumed?: number;
+};
 type DurableUsageRecorder = (
-  input: RecordTokenUsageInput
+  input: DurableUsageInput
 ) => Promise<unknown>;
 
 /**
@@ -569,7 +590,9 @@ async function persistCompletedUsage(
       userId: execution.userId,
       conversationId: execution.conversationId,
       messageId: execution.assistantMessageId,
-      model: checkpoint.request?.model ?? checkpoint.model.name,
+      // 账本按实际执行的 active 模型计费；request.model 只表示用户最初选择，
+      // 退役模型升级后不能把费用记到未实际调用的模型上。
+      model: checkpoint.model.name ?? checkpoint.request?.model ?? checkpoint.model.name,
       provider: checkpoint.model.provider,
       inputCacheHitTokens: usage.promptCacheHitTokens ?? 0,
       inputCacheMissTokens: Math.max(
@@ -581,6 +604,7 @@ async function persistCompletedUsage(
       totalTokens: usage.totalTokens,
       // 峰谷计费档按执行创建（请求开始）时间冻结，不按结算时刻重算
       requestStartedAt: execution.createdAt,
+      creditsConsumed: checkpoint.creditsConsumed,
     });
   } catch (error) {
     if (!isUniqueConstraintError(error)) throw error;
@@ -783,7 +807,15 @@ export function createDurableAgentExecutionHandler(input: {
   ) => Promise<DurableToolSnapshot | null>;
 } = {}): AgentExecutionHandler {
   const run = input.run ?? runAgentRuntime;
-  const recordUsage = input.recordUsage ?? recordTokenUsage;
+  const recordUsage: DurableUsageRecorder =
+    input.recordUsage ??
+    ((usage) =>
+      usage.creditsConsumed === undefined
+        ? recordTokenUsage(usage)
+        : recordMessageTokenUsage({
+            ...usage,
+            creditsConsumed: usage.creditsConsumed,
+          }));
   const loadOutcome = input.loadApprovedToolOutcome ?? loadApprovedToolOutcome;
   const researchHandler =
     input.researchHandler ?? createDurableResearchExecutionHandler();
@@ -1076,6 +1108,7 @@ export function createDurableAgentExecutionHandler(input: {
           checkpoint,
           tool,
           usage: completion.usage ?? streamedUsage,
+          creditsConsumed: completion.creditsConsumed,
           text,
           reasoning,
         }),
@@ -1089,6 +1122,9 @@ export function createDurableAgentExecutionHandler(input: {
       checkpoint = {
         ...checkpoint,
         ...(cumulativeUsage ? { usage: cumulativeUsage } : {}),
+        ...(completion.creditsConsumed !== undefined
+          ? { creditsConsumed: completion.creditsConsumed }
+          : {}),
         partialOutput: {
           text: sanitizeModelText(text),
           reasoning: sanitizeModelText(reasoning),
@@ -1096,6 +1132,18 @@ export function createDurableAgentExecutionHandler(input: {
         },
       };
       await context.saveCheckpoint(checkpoint);
+      // 取消也要留下消息级用量；额度已在逐次调用时扣除，这里只补展示账。
+      if (cumulativeUsage) {
+        await persistCompletedUsage(
+          { ...context.execution, checkpoint },
+          cumulativeUsage,
+          recordUsage
+        ).catch((error) => {
+          logger.warn("cancelled usage record failed", {
+            error: String(error),
+          });
+        });
+      }
       await writeTerminalPlaceholder(
         context.execution.assistantMessageId,
         "（本次回答已取消）"
@@ -1113,6 +1161,7 @@ export function createDurableAgentExecutionHandler(input: {
       text,
       reasoning,
       usage: completion.usage ?? streamedUsage,
+      creditsConsumed: completion.creditsConsumed,
       intelligentUI: completion.intelligentUI,
     });
     await context.saveCheckpoint(finalCheckpoint);
@@ -1180,6 +1229,10 @@ export function startAgentExecutionWorker() {
       hooks: {
         onTerminalFailure: ({ execution, code, message }) =>
           projectResearchExecutionFailure(execution.checkpoint, code, message),
+        onTerminal: ({ execution }) =>
+          settleQuotaReservation(
+            `chat:${execution.userId}:${execution.clientRunKey}`
+          ).then(() => undefined),
       },
     });
     return new AgentExecutionWorker({

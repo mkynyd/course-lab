@@ -40,7 +40,7 @@ export async function GET(
       processingMetadata: true,
       createdAt: true,
     },
-    orderBy: { createdAt: "asc" },
+    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
   });
 
   const chunks = await prisma.documentChunk.findMany({
