@@ -15,6 +15,10 @@ export function StageDiagram({ title, lanes, stages, edges }: FigureProps<"diagr
   const canvas = useRef<HTMLDivElement>(null);
   const [paths, setPaths] = useState<string[]>([]);
   const columns = lanes && lanes.length <= 3 ? lanes : undefined;
+  const stageDetails = stages.map((nodes) => {
+    const detail = nodes[0].detail;
+    return nodes.length >= 5 && detail && nodes.every((node) => node.detail === detail) ? detail : undefined;
+  });
   const nodesById = new Map(stages.flatMap((nodes) => nodes.map((node, index) => [
     node.id, { label: node.label, tone: tones[(node.lane ?? index) % tones.length] },
   ] as const)));
@@ -75,37 +79,48 @@ export function StageDiagram({ title, lanes, stages, edges }: FigureProps<"diagr
               stroke="currentColor" strokeWidth="1.4" markerEnd={`url(#${marker})`} />
           ))}
         </svg>
-        {columns && <div className="-mb-5 grid gap-4 text-center text-xs font-semibold text-muted-foreground"
+        {columns && <div className="-mb-5 grid gap-4 @max-sm:gap-1 text-center text-xs font-semibold text-muted-foreground"
           style={{ gridTemplateColumns: `repeat(${columns.length}, minmax(0, 1fr))` }}>
           {columns.map((lane, index) => <span key={index}>{lane}</span>)}
         </div>}
-        {stages.map((nodes, stage) => (
-          <div key={stage} className={columns
-            ? "relative grid gap-4 items-stretch"
-            : "relative flex flex-wrap justify-center gap-2"}
-            style={columns ? { gridTemplateColumns: `repeat(${columns.length}, minmax(0, 1fr))` } : undefined}>
-            {nodes.map(({ id, label, detail, lane }) => {
-              const parents = parentsById.get(id) ?? [];
-              return (
-                <div key={id} data-stage-node={id}
-                  className="grid min-w-0 content-center justify-items-center gap-0.5 rounded-lg bg-[var(--color-surface)] px-2 py-2 text-center text-sm leading-snug [overflow-wrap:anywhere]"
-                  style={columns ? { gridColumn: lane === undefined ? "1 / -1" : lane + 1 }
-                    : { flex: nodes.length === 1 ? "0 1 16rem" : "0 1 5.5rem", order: lane }}>
-                  <span className="font-semibold" style={{ color: nodesById.get(id)?.tone }}>{label}</span>
-                  {detail && <span className="text-xs text-muted-foreground">{detail}</span>}
-                  {parents.length >= 3 && (
-                    <span className="my-1 flex h-1.5 w-full max-w-36 gap-0.5" aria-hidden="true">
-                      {parents.map((parent) => (
-                        <span key={parent} className="flex-1 rounded-[2px]" style={{ backgroundColor: nodesById.get(parent)?.tone }} />
-                      ))}
-                    </span>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        ))}
+        {stages.map((nodes, stage) => {
+          const dense = nodes.length >= 5;
+          const gridColumns = columns?.length ?? (dense ? nodes.length : undefined);
+          const sharedDetail = stageDetails[stage];
+          return (
+            <div key={stage}
+              className={gridColumns
+                ? "relative grid items-stretch gap-4 @max-sm:gap-1"
+                : "relative flex flex-wrap justify-center gap-2"}
+              style={gridColumns ? { gridTemplateColumns: `repeat(${gridColumns}, minmax(0, 1fr))` } : undefined}>
+              {nodes.map(({ id, label, detail, lane }) => {
+                const parents = parentsById.get(id) ?? [];
+                return (
+                  <div key={id} data-stage-node={id}
+                    className={dense
+                      ? "grid min-w-0 content-center justify-items-center gap-0.5 rounded-lg bg-[var(--color-surface)] px-1 py-2 text-center text-xs leading-snug [overflow-wrap:anywhere]"
+                      : "grid min-w-0 content-center justify-items-center gap-0.5 rounded-lg bg-[var(--color-surface)] px-2 py-2 text-center text-sm leading-snug [overflow-wrap:anywhere]"}
+                    style={columns ? { gridColumn: lane === undefined ? "1 / -1" : lane + 1 }
+                      : gridColumns ? { order: lane } : { flex: nodes.length === 1 ? "0 1 16rem" : "0 1 5.5rem", order: lane }}>
+                    <span className="font-semibold" style={{ color: nodesById.get(id)?.tone }}>{label}</span>
+                    {detail && <span className={sharedDetail ? "text-xs text-muted-foreground @max-sm:sr-only" : "text-xs text-muted-foreground"}>{detail}</span>}
+                    {parents.length >= 3 && (
+                      <span className="my-1 flex h-1.5 w-full max-w-36 gap-0.5" aria-hidden="true">
+                        {parents.map((parent) => (
+                          <span key={parent} className="flex-1 rounded-[2px]" style={{ backgroundColor: nodesById.get(parent)?.tone }} />
+                        ))}
+                      </span>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          );
+        })}
       </div>
+      {[...new Set(stageDetails.filter(Boolean))].map((detail) => (
+        <div key={detail} className="hidden text-xs text-muted-foreground @max-sm:block">各并行分支 · {detail}</div>
+      ))}
       <ul className="space-y-1 text-xs text-muted-foreground"
         aria-label="节点连接">
         {edges.map(({ from, to, label }) => (
@@ -160,7 +175,7 @@ export function MatrixDiagram({ title, inputs, steps }: FigureProps<"matrix">) {
               <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-2">
                 {step.args.map((id, operand) => (
                   <div key={operand} className="flex items-center gap-2">
-                    {operand > 0 && <span className="text-muted-foreground">{step.op === "multiply" ? "×" : "+"}</span>}
+                    {operand > 0 && <span className="text-muted-foreground">{step.op === "multiply" ? "×" : "∥"}</span>}
                     <MatrixTile {...tiles.get(id)!} shape={shapes.get(id)!} />
                   </div>
                 ))}
