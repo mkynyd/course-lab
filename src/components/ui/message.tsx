@@ -5,7 +5,7 @@ import { Check, Copy } from "lucide-react";
 import { copyText } from "@/lib/browser/copy-text";
 import { cn } from "@/lib/utils";
 
-export const messageActionClass = "inline-flex h-10 min-w-10 shrink-0 items-center justify-center gap-1.5 rounded-md text-text-secondary hover:bg-[var(--subtle)] hover:text-fg focus-visible:bg-[var(--subtle)] focus-visible:text-fg focus-visible:outline-none aria-expanded:bg-[var(--subtle)]";
+export const messageActionClass = "inline-flex h-10 min-w-10 shrink-0 items-center justify-center gap-1.5 rounded-md text-text-secondary hover:bg-[var(--color-interaction-hover)] hover:text-text-primary focus-visible:bg-[var(--color-interaction-hover)] focus-visible:text-text-primary focus-visible:outline-none aria-expanded:bg-[var(--color-interaction-hover)]";
 
 interface MessageProps {
   role: "user" | "assistant";

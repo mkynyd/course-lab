@@ -1,6 +1,6 @@
 "use client";
 
-import { Cpu } from "lucide-react";
+import { SparkleIcon, SparklesIcon } from "lucide-react";
 import { chatModelLabel } from "@/lib/chat/model-catalog";
 import type { AssistantModelUsage } from "@/lib/agent/assistant-process";
 import { messageActionClass } from "@/components/ui/message";
@@ -17,13 +17,13 @@ const PROFILE_LABELS = { fast: "快速", balanced: "均衡", deep: "深度" } as
 
 export function ModelUsageDisclosure({ model, provider, mode, profile }: AssistantModelUsage) {
   const label = chatModelLabel(model);
+  const ModelIcon = /\bflash\b/i.test(label) ? SparkleIcon : SparklesIcon;
   const modeLabel = mode === "auto" ? `自动 · ${PROFILE_LABELS[profile ?? "balanced"]}` : "手动选择";
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <button type="button" aria-label={`模型使用 · ${label}`} title="模型使用" className={`${messageActionClass} max-w-full px-2 text-xs`}>
-          <Cpu size={16} className="shrink-0" aria-hidden />
-          <span className="truncate">{label}</span>
+        <button type="button" aria-label={`模型使用 · ${label}`} title="模型使用" className={messageActionClass}>
+          <ModelIcon size={32} strokeWidth={1.5} aria-hidden />
         </button>
       </PopoverTrigger>
       <PopoverContent
@@ -34,13 +34,13 @@ export function ModelUsageDisclosure({ model, provider, mode, profile }: Assista
         className="w-max max-w-[min(18rem,var(--radix-popover-content-available-width))] rounded-xl border-0 p-3 shadow-lg! motion-reduce:animate-none"
       >
         <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1.5 text-xs">
-          <dt className="text-fg-muted">主模型</dt>
+          <dt className="text-text-secondary">主模型</dt>
           <dd className="break-words font-medium">{label}</dd>
-          <dt className="text-fg-muted">供应商</dt>
+          <dt className="text-text-secondary">供应商</dt>
           <dd className="break-words">{PROVIDER_LABELS[provider] ?? provider}</dd>
           {mode && (
             <>
-              <dt className="text-fg-muted">执行模式</dt>
+              <dt className="text-text-secondary">执行模式</dt>
               <dd>{modeLabel}</dd>
             </>
           )}

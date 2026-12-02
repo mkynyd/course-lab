@@ -187,11 +187,6 @@
   --rb-r-2xl: calc(var(--rb-radius) + min(4px, var(--rb-radius)));
   --rb-r-3xl: calc(var(--rb-radius) + min(6px, var(--rb-radius)));
   --rb-r-4xl: calc(var(--rb-radius) + min(8px, var(--rb-radius)));
-  /* UI Stacks aliases for message controls and citations. */
-  --fg: var(--color-text-primary);
-  --fg-muted: var(--color-text-secondary);
-  --subtle: var(--color-interaction-hover);
-  --surface: var(--color-control-menu);
 }
 
 /* ---- Dark Theme ---- */
@@ -387,9 +382,6 @@
   --radius-4xl: calc(var(--radius) * 2.6);
   --color-rb-accent-fg: var(--rb-accent-fg);
   --color-rb-accent: var(--rb-accent);
-  --color-fg: var(--fg);
-  --color-fg-muted: var(--fg-muted);
-  --color-subtle: var(--subtle);
 }
 
 /* ---- Base Styles ---- */
