@@ -153,7 +153,7 @@ const txMock = {
 
 vi.mock("@/lib/db", () => ({
   prisma: {
-    $transaction: vi.fn(async (callback: (tx: unknown) => Promise<unknown>) => callback(txMock)),
+    $transaction: vi.fn(async (callback: (tx: unknown) => Promise<unknown>) => callback({ ...txMock, researchRun: prisma.researchRun, researchReportSnapshot: prisma.researchReportSnapshot })),
     researchRun: {
       findFirst: vi.fn(async () => ({
         ...researchRunRow,
@@ -162,6 +162,7 @@ vi.mock("@/lib/db", () => ({
       })),
       findUnique: vi.fn(async () => ({ status: runStatus })),
       update: vi.fn(async () => ({})),
+      updateMany: vi.fn(async () => ({ count: 1 })),
     },
     researchTask: {
       updateMany: vi.fn(async () => ({ count: 0 })),
@@ -947,7 +948,7 @@ describe("durable research handler · verifying stage", () => {
     seedClaimWithEvidence("active");
     stageBehavior.verifier = { claims: { "claim-1": { status: "verified", reasonCode: "sufficient_support" } } };
     stageBehavior.reportArchitect = { thesis: "Transformer 的核心变化是以自注意力替代循环计算。", sections: [{ title: "机制与意义", question: "核心创新是什么", claimIds: ["claim-1"], comparisonDimensions: ["计算路径"], importance: "high" }], uncertainties: [], excludedClaimIds: [] };
-    stageBehavior.synthesizer = "## 综合判断\n\nTransformer 的核心架构变化是以自注意力机制替代循环结构，使序列位置之间能够直接建立依赖，并改善并行训练能力。[E1]\n\n这一判断来自当前已核验的直接证据。现有材料足以说明机制层面的变化，但不能单凭这一条证据推导所有任务上的性能优势，因此结论应限定在架构与计算路径层面。";
+    stageBehavior.synthesizer = "## 综合判断\n\nTransformer 的核心架构变化是以自注意力机制替代循环结构，使序列位置之间能够直接建立依赖，并改善并行训练能力。[E1]\n\n这一判断来自当前已核验的直接证据。现有材料足以说明机制层面的变化，但不能单凭这一条证据推导所有任务上的性能优势，因此结论应限定在架构与计算路径层面。进一步评估时应报告模型规模、训练预算与数据集，避免把结构变化直接等同于实际吞吐的提升。";
     stageBehavior.reportAuditor = { pass: true, issues: [], repairInstructions: [] };
     const handler = createDurableResearchExecutionHandler();
 
@@ -980,6 +981,25 @@ describe("durable research handler · verifying stage", () => {
     expect(state.report).toMatchObject({ reportDocument: { qualityState: "normal" }, modelConfiguration: { promptVersions: { reportWriter: "research-report-writer-v2" } } });
   });
 
+  it("gives writing and auditing the last two calls when optional finalization cannot run", async () => {
+    workspaceBudgetProfile = "deep";
+    runStatus = "verifying";
+    seedClaimWithEvidence("active");
+    stageBehavior.synthesizer = `## 研究结论
+
+${"Transformer 的自注意力架构可以直接关联序列位置，资料支持这一机制结论。".repeat(6)} [E1]`;
+    stageBehavior.reportAuditor = { pass: true, issues: [], repairInstructions: [] };
+    const handler = createDurableResearchExecutionHandler();
+    const result = await handler(createContext({
+      researchState: { ...claimExtractionState(), stage: "verifying", modelCalls: 38, totalTokens: 400_000, costCredits: 1000 },
+    }));
+
+    expect(result.kind).toBe("completed");
+    expect(vi.mocked(runResearchModelStage).mock.calls.map(([input]) => input.role)).toEqual(["research.synthesizer", "research.report_auditor"]);
+    expect(state.report).toMatchObject({ evidenceIds: ["ev-1"], verificationSummary: { reportAuditPass: true } });
+    expect(state.report?.reportDocument).toMatchObject({ body: expect.stringContaining("研究结论") });
+  });
+
   it("attributes skipped finalization to budget exhaustion and keeps the persisted stop reason", async () => {
     workspaceBudgetProfile = "deep";
     runStatus = "verifying";
@@ -1000,7 +1020,7 @@ describe("durable research handler · verifying stage", () => {
     expect(result.kind).toBe("completed");
     // 预算触顶：收尾模型一个都不点火，也不能记成「模型不可用」。
     expect(runResearchModelStage).not.toHaveBeenCalled();
-    const updateCalls = vi.mocked(prisma.researchRun.update).mock.calls;
+    const updateCalls = vi.mocked(prisma.researchRun.updateMany).mock.calls;
     const metricsCall = updateCalls.map(([args]) => (args as { data: Record<string, unknown> }).data).find((data) => data.metrics);
     const metrics = metricsCall!.metrics as Record<string, unknown>;
     expect(metrics.degradations).toEqual(expect.arrayContaining(["finalization_budget_exhausted"]));
@@ -1008,7 +1028,8 @@ describe("durable research handler · verifying stage", () => {
     expect(metrics.budgetStopReason).toBe("hard_budget");
     const report = state.report as { reportDocument: { qualityState: string; body: string } };
     expect(report.reportDocument.qualityState).toBe("degraded");
-    expect(report.reportDocument.body).toContain("综合阶段未执行");
+    expect(report.reportDocument.body).toContain("[E1]");
+    expect(report.reportDocument.body).toContain("Transformer");
   });
 
   it("keeps model-unavailable attribution when finalization was attempted but returned nothing", async () => {
@@ -1021,7 +1042,7 @@ describe("durable research handler · verifying stage", () => {
     const result = await handler(createContext({ researchState: { ...claimExtractionState(), stage: "verifying" } }));
 
     expect(result.kind).toBe("completed");
-    const updateCalls = vi.mocked(prisma.researchRun.update).mock.calls;
+    const updateCalls = vi.mocked(prisma.researchRun.updateMany).mock.calls;
     const metricsCall = updateCalls.map(([args]) => (args as { data: Record<string, unknown> }).data).find((data) => data.metrics);
     const metrics = metricsCall!.metrics as Record<string, unknown>;
     expect(metrics.degradations).toEqual(expect.arrayContaining(["research_verifier_unavailable"]));
@@ -1040,7 +1061,9 @@ describe("durable research handler · verifying stage", () => {
     const roles = vi.mocked(runResearchModelStage).mock.calls.map(([input]) => (input as { role: string }).role);
     // 空 claim 不点火 architect：任何架构归一化都必然 null，只会白烧一次调用。
     expect(roles).not.toContain("research.report_architect");
-    const updateCalls = vi.mocked(prisma.researchRun.update).mock.calls;
+    expect(roles).toContain("research.synthesizer");
+    expect(state.report).toMatchObject({ evidenceIds: ["ev-1"], reportDocument: { qualityState: "degraded" } });
+    const updateCalls = vi.mocked(prisma.researchRun.updateMany).mock.calls;
     const metricsCall = updateCalls.map(([args]) => (args as { data: Record<string, unknown> }).data).find((data) => data.metrics);
     const metrics = metricsCall!.metrics as Record<string, unknown>;
     expect(metrics.degradations).toEqual(expect.arrayContaining(["claim_extraction_empty"]));

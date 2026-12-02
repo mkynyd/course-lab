@@ -22,11 +22,24 @@ export function researchEvidenceIdFromAnchor(href: string) {
  * a link to evidence that is not part of the immutable report snapshot.
  */
 export function linkifyResearchEvidenceMarkers(body: string, evidenceIds: readonly string[]) {
-  return body.replace(/\[E(\d+)\](?!\()/g, (marker, indexText: string) => {
+  return body.replace(/(?<!\\)\[E(\d+)\](?!\()/g, (marker, indexText: string) => {
     const evidenceId = evidenceIds[Number(indexText) - 1];
     if (!evidenceId) return marker;
     return `[E${indexText}](${researchEvidenceAnchor(evidenceId)})`;
   });
+}
+
+/** Persist a compact bibliography in the same order as its numbered references. */
+export function compactResearchEvidenceMarkers(body: string, evidenceIds: readonly string[]) {
+  const indices = new Map<string, number>();
+  const markdown = body.replace(/(?<!\\)\[E(\d+)\](?!\()/g, (marker, indexText: string) => {
+    const evidenceId = evidenceIds[Number(indexText) - 1];
+    if (!evidenceId) return marker;
+    const index = indices.get(evidenceId) ?? indices.size + 1;
+    indices.set(evidenceId, index);
+    return `[E${index}]`;
+  });
+  return { markdown, evidenceIds: [...indices.keys()] };
 }
 
 export interface CitationMapSourceRef {

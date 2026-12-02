@@ -16,26 +16,18 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
-import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectLabel,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { GenerationProgress } from "@/components/ui/generation-progress";
 import { MarkdownContent } from "@/components/markdown/markdown-content";
 import { ResearchComposer, type ResearchComposerOptions } from "@/components/research/research-composer";
 import { ResearchPlanReviewCard } from "@/components/research/research-plan-review-card";
-import { ResearchSourcesPanel } from "@/components/research/research-sources-panel";
+import { CitationRow } from "@/components/ui/citation-row";
 import { ResearchActivityPanel } from "@/components/research/research-activity-panel";
 import { researchQuestionStatusFromEvent, researchRunStatusLabel } from "@/components/research/status-label";
 import { fetchJson } from "@/lib/api/client";
 import { MODEL_CATALOG_ENTRIES } from "@/lib/chat/model-catalog";
 import type { FileAttachment } from "@/lib/chat/router";
 import { uploadResearchAttachments, type ResearchAttachmentState } from "@/lib/hooks/use-research-launch";
-import { useAppendResearchDirective, useCancelResearchRun, useConfirmResearchPlan, useConfirmResearchScope, useCreateResearchFollowUp, useCreateResearchRun, useResearchRun, useResearchRunAssets, useResearchRunReport, useResearchWorkspace, useReviseResearchPlan, useUpdateResearchWorkspace } from "@/lib/hooks/use-research";
+import { useCancelResearchRun, useConfirmResearchPlan, useConfirmResearchScope, useCreateResearchFollowUp, useCreateResearchRun, useResearchRun, useResearchRunAssets, useResearchRunReport, useResearchWorkspace, useReviseResearchPlan, useUpdateResearchWorkspace } from "@/lib/hooks/use-research";
 import { buildResearchReportMarkdown, buildResearchBibliography, linkifyResearchEvidenceMarkers } from "@/lib/research/report-citations";
 import {
   buildResearchProgressSummary,
@@ -51,10 +43,12 @@ interface ResearchRunDetail {
   status: string;
   stage?: { key: string; label: string };
   failureReason?: string | null;
+  liveTotalTokens?: number | null;
   commanderModel?: string | null;
   degradations?: Array<{ code: string; message: string }>;
   visualEvidence?: { enabled: boolean; observations: number; resources: number };
   agentExecutionId?: string | null;
+  agentExecution?: { status: string } | null;
   startedAt?: string | null;
   completedAt?: string | null;
   activePlanVersion?: { plan: ResearchPlan } | null;
@@ -100,6 +94,7 @@ interface ResearchPublicEvent {
     sourceId?: string;
     questionId?: string;
     status?: string;
+    reportStage?: "writing" | "auditing";
   };
 }
 
@@ -126,8 +121,6 @@ interface ResearchPlan {
 
 const TERMINAL_STATUSES = ["completed", "failed", "cancelled"];
 const ResearchReportReader = dynamic(() => import("@/components/research/research-report-reader").then((m) => m.ResearchReportReader));
-const ResearchEvidencePanel = dynamic(() => import("@/components/research/research-evidence-panel").then((m) => m.ResearchEvidencePanel));
-const ResearchClaimsPanel = dynamic(() => import("@/components/research/research-claims-panel").then((m) => m.ResearchClaimsPanel));
 const ResearchPaperTransferPanel = dynamic(() => import("@/components/research/research-paper-transfer-panel").then((m) => m.ResearchPaperTransferPanel));
 
 function ProgressStat({ label, value }: { label: string; value: string }) {
@@ -139,23 +132,11 @@ function ProgressStat({ label, value }: { label: string; value: string }) {
   );
 }
 
-function PlanningSkeleton() {
-  return (
-    <div aria-busy="true" className="mt-5 rounded-[var(--radius-lg)] bg-[var(--color-panel-muted)] px-5 py-5 sm:px-7 sm:py-6">
-      <div className="flex items-center gap-2.5">
-        <span className="size-4 animate-spin rounded-full border-2 border-[var(--color-border-light)] border-t-[var(--color-accent)]" />
-        <p className="text-sm font-medium text-[var(--color-text-primary)]">正在生成研究计划</p>
-      </div>
-      <p className="mt-1.5 text-xs text-[var(--color-text-tertiary)]">系统正在拆解研究问题、规划来源策略，通常需要几秒到几十秒。</p>
-      <div className="mt-5 space-y-2.5">
-        <div className="h-3.5 w-2/5 animate-pulse rounded-full bg-[var(--color-panel-muted)]" />
-        <div className="h-3.5 w-3/5 animate-pulse rounded-full bg-[var(--color-panel-muted)]" />
-        <div className="h-3.5 w-1/2 animate-pulse rounded-full bg-[var(--color-panel-muted)]" />
-        <div className="h-3.5 w-4/6 animate-pulse rounded-full bg-[var(--color-panel-muted)]" />
-      </div>
-    </div>
-  );
-}
+const RESEARCH_PROGRESS_STAGES = ["规划", "查找资料", "分析证据", "写报告", "核查报告"];
+const RESEARCH_PROGRESS_PHASES: Record<string, number> = {
+  researching: 1, evaluating: 2, citation_expansion: 2,
+  visual_evidence: 2, claim_extraction: 2, verifying: 2, synthesizing: 3,
+};
 
 export function ResearchWorkspaceView({ workspaceId }: { workspaceId: string }) {
   const router = useRouter();
@@ -173,10 +154,9 @@ export function ResearchWorkspaceView({ workspaceId }: { workspaceId: string }) 
   const statusRun = runQuery.data as ResearchRunDetail | undefined;
   const terminal = Boolean(statusRun && TERMINAL_STATUSES.includes(statusRun.status));
   const [activityOpen, setActivityOpen] = useState(true);
-  const [advancedOpen, setAdvancedOpen] = useState(false);
   const [readerOpen, setReaderOpen] = useState(false);
   const reportQuery = useResearchRunReport(activeRunId, terminal);
-  const assetsQuery = useResearchRunAssets(activeRunId, terminal ? !reportQuery.isPending : activityOpen || advancedOpen, !terminal);
+  const assetsQuery = useResearchRunAssets(activeRunId, terminal ? !reportQuery.isPending : activityOpen, !terminal);
   const run = useMemo(() => statusRun ? ({
     ...statusRun,
     reportSnapshot: (reportQuery.data ?? statusRun.reportSnapshot ?? null) as ResearchRunDetail["reportSnapshot"],
@@ -188,19 +168,14 @@ export function ResearchWorkspaceView({ workspaceId }: { workspaceId: string }) 
   const createFollowUp = useCreateResearchFollowUp(activeRunId ?? "none", workspaceId);
   const confirmPlan = useConfirmResearchPlan(activeRunId ?? "none", workspaceId);
   const revisePlan = useReviseResearchPlan(activeRunId ?? "none", workspaceId);
-  const appendDirective = useAppendResearchDirective(activeRunId ?? "none", workspaceId);
   const confirmScope = useConfirmResearchScope(activeRunId ?? "none", workspaceId);
-  const [directive, setDirective] = useState("");
-  const [scopeBudget, setScopeBudget] = useState<"deep" | "comprehensive">("deep");
   const [followUpQuestion, setFollowUpQuestion] = useState("");
   const [composerError, setComposerError] = useState<string | null>(null);
   const [composerNotice, setComposerNotice] = useState<string | null>(null);
   const [composerUploads, setComposerUploads] = useState<ResearchAttachmentState[]>([]);
-  const [liveMessage, setLiveMessage] = useState("");
   const [liveBudget, setLiveBudget] = useState<{ runId: string; counters: ResearchBudgetCounters } | null>(null);
   const [publicEvents, setPublicEvents] = useState<ResearchPublicEvent[]>([]);
   const [publicEventsRunId, setPublicEventsRunId] = useState<string | null>(null);
-  const [selectedSourceId, setSelectedSourceId] = useState<string | null>(null);
   const [cancelDialogOpen, setCancelDialogOpen] = useState(false);
   const [exported, setExported] = useState(false);
   // 公开事件到达时即时投影的研究问题状态：主卡圆圈/进度不再等 4s 轮询，
@@ -221,7 +196,6 @@ export function ResearchWorkspaceView({ workspaceId }: { workspaceId: string }) 
     events.addEventListener("research", (event) => {
       try {
         const payload = JSON.parse((event as MessageEvent).data) as ResearchPublicEvent;
-        if (payload.message) setLiveMessage(payload.message);
         if (payload.publicData?.counters) setLiveBudget({ runId: run.id, counters: payload.publicData.counters });
         if (payload.publicData?.questionId) {
           const questionStatus = researchQuestionStatusFromEvent(payload.kind, payload.publicData.status);
@@ -280,7 +254,7 @@ export function ResearchWorkspaceView({ workspaceId }: { workspaceId: string }) 
     if (!activeRunStatus || TERMINAL_STATUSES.includes(activeRunStatus)) {
       return () => window.cancelAnimationFrame(frame);
     }
-    const timer = window.setInterval(() => setNowMs(Date.now()), 15_000);
+    const timer = window.setInterval(() => setNowMs(Date.now()), 1_000);
     return () => {
       window.cancelAnimationFrame(frame);
       window.clearInterval(timer);
@@ -325,7 +299,6 @@ export function ResearchWorkspaceView({ workspaceId }: { workspaceId: string }) 
       }
       const created = (await createRunMutation.mutateAsync({
         question: trimmed,
-        budgetProfile: options.budgetProfile,
         commanderModel: options.commanderModel,
       })) as { id: string };
       selectRun(created.id);
@@ -336,16 +309,19 @@ export function ResearchWorkspaceView({ workspaceId }: { workspaceId: string }) 
     }
   }
 
-  async function createFollowUpRun(event: React.FormEvent) {
-    event.preventDefault();
-    if (!followUpQuestion.trim()) return;
-    const created = await createFollowUp.mutateAsync(followUpQuestion.trim());
-    setFollowUpQuestion("");
-    selectRun(created.id);
+  async function startFollowUp(question: string) {
+    if (!question.trim() || createFollowUp.isPending) return;
+    try {
+      const created = await createFollowUp.mutateAsync(question.trim());
+      setFollowUpQuestion("");
+      selectRun(created.id);
+    } catch {
+      // The mutation error is rendered below the progress card.
+    }
   }
 
   async function exportReport() {
-    if (!run?.reportSnapshot) return;
+    if (!run?.reportSnapshot) return false;
     const markdown = buildResearchReportMarkdown({
       title: run.reportSnapshot.reportDocument.title ?? `研究报告：${run.question}`,
       body: run.reportSnapshot.reportDocument.body ?? "",
@@ -359,8 +335,10 @@ export function ResearchWorkspaceView({ workspaceId }: { workspaceId: string }) 
       await navigator.clipboard.writeText(markdown);
       setExported(true);
       window.setTimeout(() => setExported(false), 2_000);
+      return true;
     } catch {
       setExported(false);
+      return false;
     }
   }
 
@@ -381,55 +359,34 @@ export function ResearchWorkspaceView({ workspaceId }: { workspaceId: string }) 
   const commanderLabel = run?.commanderModel
     ? MODEL_CATALOG_ENTRIES.find((entry) => entry.id === run.commanderModel)?.displayName ?? run.commanderModel
     : null;
-  const overallProgress = mergedQuestions.length
-    ? Math.round(mergedQuestions.reduce((sum, question) => sum + researchQuestionCompletion(question.status), 0) / mergedQuestions.length)
-    : 0;
+  const reportStage = visiblePublicEvents.find((event) => event.publicData?.reportStage)?.publicData?.reportStage;
+  const phase = reportStage === "auditing" ? 4 : reportStage === "writing" ? 3 : RESEARCH_PROGRESS_PHASES[run?.stage?.key ?? run?.status ?? ""] ?? 0;
+  const stageProgress = phase === 1 && progress.questionTotal ? Math.min(0.95, progress.questionsResolved / progress.questionTotal) : 0;
+  const elapsedSeconds = run?.startedAt && nowMs !== null
+    ? Math.max(0, Math.floor(((run.completedAt ? new Date(run.completedAt).getTime() : nowMs) - new Date(run.startedAt).getTime()) / 1000))
+    : undefined;
+  const observedTokens = Math.max(run?.liveTotalTokens ?? 0, liveCounters?.totalTokens ?? 0);
+  const totalTokens = run?.metrics?.totalTokens ?? (observedTokens || undefined);
+  const queued = run?.status === "queued" || (run?.status === "planning" && run.agentExecution?.status === "queued");
+  const publicTail = visiblePublicEvents.slice(0, 3).reverse().flatMap((event) => event.message ? [event.message] : []).join("\n");
   const reportTitle = run?.reportSnapshot?.reportDocument.title ?? (run ? `研究报告：${run.question}` : "");
   const citationCount = run?.reportSnapshot?.reportDocument.evidenceRefs?.length ?? 0;
 
-  const publicEventsPanel = (
-    <div className="mt-5 bg-[var(--color-panel)] px-5 py-5">
-      <div className="flex items-center justify-between gap-3">
-        <h2 className="text-base font-semibold text-[var(--color-text-primary)]">公开执行事件</h2>
-        <span className="text-xs text-[var(--color-text-tertiary)]">仅显示公开状态、检索词和来源，不含隐藏推理</span>
-      </div>
-      <div className="mt-3 max-h-80 space-y-2 overflow-y-auto">
-        {visiblePublicEvents.length === 0 ? <p className="text-xs text-[var(--color-text-tertiary)]">运行期间这里会显示公开进度事件；刷新后仍可从报告与来源面板查看结果。</p> : visiblePublicEvents.map((event, index) => (
-          <div key={`${event.createdAt ?? "event"}-${index}`} className="rounded-[var(--radius-sm)] bg-[var(--color-bg)] px-3 py-2 text-xs">
-            <div className="flex items-start justify-between gap-3">
-              <p className="leading-5 text-[var(--color-text-secondary)]">{event.message ?? event.kind ?? "研究事件"}</p>
-              {event.createdAt ? <time className="shrink-0 text-[10px] text-[var(--color-text-tertiary)]">{new Date(event.createdAt).toLocaleTimeString("zh-CN")}</time> : null}
-            </div>
-            {event.publicData?.queries?.length ? <p className="mt-1 text-[11px] text-[var(--color-accent)]">检索词：{event.publicData.queries.join(" · ")}</p> : null}
-            {event.publicData?.query ? <p className="mt-1 text-[11px] text-[var(--color-accent)]">检索词：{event.publicData.query}</p> : null}
-            {event.publicData?.provider ? <p className="mt-1 text-[11px] text-[var(--color-text-tertiary)]">Provider：{event.publicData.provider}{event.publicData.snapshotId ? ` · Snapshot ${event.publicData.snapshotId.slice(0, 10)}` : ""}</p> : null}
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-
-  const directivePanel = (
-    <div className="mt-5 bg-[var(--color-panel)] px-5 py-5">
-      <h2 className="text-base font-semibold text-[var(--color-text-primary)]">追加研究方向</h2>
-      <p className="mt-1 text-xs leading-5 text-[var(--color-text-tertiary)]">系统会在本次预算内处理新的研究方向。</p>
-      <form className="mt-3 flex gap-2" onSubmit={(event) => { event.preventDefault(); if (!directive.trim()) return; appendDirective.mutate(directive.trim(), { onSuccess: () => setDirective("") }); }}>
-        <input value={directive} onChange={(event) => setDirective(event.target.value)} placeholder="例如：补充近三年的官方数据" className="min-w-0 flex-1 rounded-[var(--radius-md)] bg-[var(--color-bg)] px-3 py-2 text-sm text-[var(--color-text-primary)] outline-none ring-1 ring-transparent placeholder:text-[var(--color-text-tertiary)] focus:ring-[var(--color-accent)]" />
-        <Button type="submit" variant="secondary" size="sm" disabled={appendDirective.isPending}>追加</Button>
-      </form>
-      {appendDirective.isError ? (
-        <p role="alert" className="mt-2 text-xs text-[var(--color-danger)]">{appendDirective.error.message}</p>
-      ) : null}
-    </div>
-  );
-
+  const sourceLinks = sources.map((source) => {
+    let url: URL | undefined;
+    try {
+      const parsed = source.url ? new URL(source.url) : null;
+      if (parsed && ["https:", "http:"].includes(parsed.protocol)) url = parsed;
+    } catch { /* A source without a public URL is still listed. */ }
+    return { id: source.id, title: source.title, domain: url?.hostname.replace(/^www\./, "") ?? source.kindLabel, href: url?.href };
+  });
   const followUpPanel = (
     <section className="mt-5 bg-[var(--color-panel)] px-5 py-5">
       <h2 className="text-base font-semibold text-[var(--color-text-primary)]">继续研究</h2>
-      <p className="mt-1 text-xs leading-5 text-[var(--color-text-tertiary)]">创建新的 Follow-up Run；当前 Run、Plan 和 Report 保持不可修改，并继承已有研究资产作为待重新评估的上下文。</p>
-      <form className="mt-4 flex flex-wrap gap-2" onSubmit={createFollowUpRun}>
+      <p className="mt-1 text-xs leading-5 text-[var(--color-text-tertiary)]">在已有资料的基础上提出新问题。</p>
+      <form className="mt-4 flex flex-wrap gap-2" onSubmit={(event) => { event.preventDefault(); void startFollowUp(followUpQuestion); }}>
         <input value={followUpQuestion} onChange={(event) => setFollowUpQuestion(event.target.value)} required minLength={3} placeholder="例如：补充反方证据，或更新到最近一年" className="min-w-0 flex-1 rounded-[var(--radius-md)] bg-[var(--color-bg)] px-3 py-2 text-sm text-[var(--color-text-primary)] outline-none ring-1 ring-transparent placeholder:text-[var(--color-text-tertiary)] focus:ring-[var(--color-accent)]" />
-        <Button type="submit" variant="secondary" size="sm" disabled={createFollowUp.isPending}>创建 Follow-up Run</Button>
+        <Button type="submit" variant="secondary" size="sm" disabled={createFollowUp.isPending}>继续研究</Button>
       </form>
     </section>
   );
@@ -447,10 +404,10 @@ export function ResearchWorkspaceView({ workspaceId }: { workspaceId: string }) 
         </header>
 
         {workspace.runs.length > 1 ? (
-          <nav aria-label="研究运行历史" className="mt-5 flex gap-1 overflow-x-auto pb-1">
+          <nav aria-label="研究运行历史" className="mt-5 flex min-w-0 flex-wrap gap-1">
               {workspace.runs.map((item) => (
-                <button key={item.id} type="button" aria-current={activeRunId === item.id ? "true" : undefined} onClick={() => selectRun(item.id)} className={`shrink-0 rounded-full px-3 py-1.5 text-xs ${activeRunId === item.id ? "bg-[var(--color-interaction-selected)] text-[var(--color-text-primary)]" : "text-[var(--color-text-secondary)] hover:bg-[var(--color-surface-hover)]"}`}>
-                  <span className="max-w-52 truncate">{item.question}</span>
+                <button key={item.id} type="button" aria-current={activeRunId === item.id ? "true" : undefined} onClick={() => selectRun(item.id)} title={item.question} className={`min-w-0 max-w-full rounded-full px-3 py-1.5 text-xs ${activeRunId === item.id ? "bg-[var(--color-interaction-selected)] text-[var(--color-text-primary)]" : "text-[var(--color-text-secondary)] hover:bg-[var(--color-surface-hover)]"}`}>
+                  <span className="block max-w-52 truncate">{item.question}</span>
                 </button>
               ))}
           </nav>
@@ -460,14 +417,14 @@ export function ResearchWorkspaceView({ workspaceId }: { workspaceId: string }) 
           {run ? (
             <div className="ml-auto max-w-3xl rounded-[var(--radius-lg)] bg-[var(--color-accent-muted)] px-5 py-4 sm:px-6">
               <p className="text-[11px] font-medium text-[var(--color-accent)]">深度研究</p>
-              <p className="mt-1 text-sm leading-6 text-[var(--color-text-primary)]">{run.question}</p>
+              <p className="mt-1 text-sm leading-6 text-[var(--color-text-primary)] [overflow-wrap:anywhere]">{run.question}</p>
             </div>
           ) : null}
 
           <section className="mt-7 min-w-0">
             {runQuery.isError ? (
               <div className="py-20 text-center">
-                <p role="alert" className="text-sm text-[var(--color-danger)]">这次 Research Run 加载失败，请稍后重试。</p>
+                <p role="alert" className="text-sm text-[var(--color-danger)]">这次研究加载失败，请稍后重试。</p>
                 <Button type="button" variant="secondary" size="sm" className="mt-3" onClick={() => runQuery.refetch()}>重新加载</Button>
               </div>
             ) : runQuery.isPending && !run ? (
@@ -482,32 +439,31 @@ export function ResearchWorkspaceView({ workspaceId }: { workspaceId: string }) 
               </div>
               {/* 状态变化通过 polite live region 播报（含转入终态时可见区域卸载的情况） */}
               <p aria-live="polite" className="sr-only">{`研究状态：${stageLabel}`}</p>
-              {!isTerminal ? (
-                <p aria-live="polite" role="status" className="mt-2 min-h-5 px-1 text-xs text-[var(--color-text-secondary)]">{liveMessage}</p>
-              ) : null}
-
-              {run.degradations && run.degradations.length > 0 ? (
-                <div role="status" className="mt-4 space-y-1 bg-[var(--color-info-muted)] px-4 py-3">
-                  {run.degradations.map((item) => (
-                    <p key={item.code} className="text-xs leading-5 text-[var(--color-warning)]">{item.message}</p>
-                  ))}
+              {!["awaiting_confirmation", "awaiting_scope_confirmation"].includes(run.status) && (!isTerminal || hasReport || run.status !== "completed") ? (
+                <div className="mt-4">
+                  <GenerationProgress
+                    key={run.id}
+                    className="research-generation-progress"
+                    title="深度研究"
+                    doneTitle={run.reportSnapshot?.reportDocument.qualityState === "degraded" ? "已保存研究结果，部分结论待核实" : "研究报告已完成"}
+                    status={run.status === "completed" ? "done" : run.status === "failed" ? "failed" : run.status === "cancelled" ? "canceled" : queued ? "queued" : "generating"}
+                    stages={RESEARCH_PROGRESS_STAGES}
+                    stage={phase}
+                    progress={(phase + stageProgress) / RESEARCH_PROGRESS_STAGES.length}
+                    elapsed={elapsedSeconds}
+                    tokens={totalTokens}
+                    output={run.status === "completed" ? run.reportSnapshot?.reportDocument.body : publicTail}
+                    error={run.failureReason ?? "本次研究未能完成，已保存的资料仍可查看。"}
+                    onCancel={!isTerminal && !cancelRun.isPending ? () => setCancelDialogOpen(true) : undefined}
+                    onRetry={!createFollowUp.isPending ? () => void startFollowUp(plan?.originalRequest ?? run.question) : undefined}
+                    onCopy={exportReport}
+                    onOpenOutput={() => setReaderOpen(true)}
+                  />
+                  {run.reportSnapshot?.reportDocument.qualityState === "degraded" ? (
+                    <Button type="button" variant="secondary" size="sm" className="mt-2" disabled={createFollowUp.isPending} onClick={() => void startFollowUp(plan?.originalRequest ?? run.question)}>用已有资料重试</Button>
+                  ) : null}
+                  {createFollowUp.isError ? <p role="alert" className="mt-2 text-xs text-[var(--color-danger)]">暂时无法开始新的研究，请重试。</p> : null}
                 </div>
-              ) : null}
-
-              {run.reportSnapshot?.reportDocument.qualityState === "degraded" ? (
-                <div role="alert" className="mt-4 bg-[var(--color-info-muted)] px-4 py-3">
-                  <p className="text-xs leading-5 text-[var(--color-warning)]">研究资料已经保存，但最终综合或质量审计未完整通过。本页不会把诊断性证据摘要伪装成正常高质量报告。</p>
-                </div>
-              ) : null}
-
-              {run.status === "failed" ? (
-                <div role="alert" className="mt-4 bg-[var(--color-info-muted)] px-4 py-3">
-                  <p className="text-xs leading-5 text-[var(--color-danger)]">本次研究未能完成{run.failureReason ? `：${run.failureReason}` : "。"}已保存的来源、Evidence 与 Claim 仍可查看，也可以创建 Follow-up Run 继续。</p>
-                </div>
-              ) : null}
-
-              {run.status === "cancelled" ? (
-                <div className="mt-4 bg-[var(--color-panel)] px-4 py-3"><p className="text-xs leading-5 text-[var(--color-text-secondary)]">这次研究已被取消，已保存的研究资产仍然保留。</p></div>
               ) : null}
 
               <AlertDialog open={cancelDialogOpen} onOpenChange={setCancelDialogOpen}>
@@ -528,8 +484,6 @@ export function ResearchWorkspaceView({ workspaceId }: { workspaceId: string }) 
                   <p className="text-xs leading-5 text-[var(--color-danger)]">取消失败：{cancelRun.error instanceof Error ? cancelRun.error.message : "请稍后重试"}</p>
                 </div>
               ) : null}
-
-              {run.status === "planning" ? <PlanningSkeleton /> : null}
 
               {run.status === "awaiting_confirmation" && plan ? (
                 <div className="mt-5">
@@ -552,14 +506,8 @@ export function ResearchWorkspaceView({ workspaceId }: { workspaceId: string }) 
                   <p className="mt-1 text-sm leading-6 text-[var(--color-text-secondary)]">当前 Durable Execution 已暂停在队列中；确认后会复用同一个执行记录继续，不会创建第二套 Worker。</p>
                   <div className="mt-4 space-y-2">{run.directives.filter((item) => item.status === "needs_confirmation").map((item) => <div key={item.id} className="text-sm text-[var(--color-text-primary)]">{item.text}<span className="ml-2 text-xs text-[var(--color-text-tertiary)]">{item.impact === "budget_expansion" ? "预算扩大" : "范围扩大"}</span></div>)}</div>
                   <div className="mt-5 flex flex-wrap items-center gap-2">
-                    <Button type="button" variant="primary" size="sm" onClick={() => confirmScope.mutate({ approved: true, ...(run.directives.some((item) => item.impact === "budget_expansion") ? { budgetProfile: scopeBudget } : {}) })} disabled={confirmScope.isPending}><Check width={16} height={16} />确认并继续</Button>
+                    <Button type="button" variant="primary" size="sm" onClick={() => confirmScope.mutate({ approved: true })} disabled={confirmScope.isPending}><Check width={16} height={16} />确认并继续</Button>
                     <Button type="button" variant="secondary" size="sm" onClick={() => confirmScope.mutate({ approved: false })} disabled={confirmScope.isPending}>拒绝扩大，继续原计划</Button>
-                    {run.directives.some((item) => item.impact === "budget_expansion") ? (
-                      <Select value={scopeBudget} onValueChange={(value) => setScopeBudget(value as "deep" | "comprehensive")}>
-                        <SelectTrigger aria-label="范围扩大后的预算配置" size="sm" className="min-w-36 bg-[var(--color-bg)] text-sm text-[var(--color-text-primary)]"><SelectValue /></SelectTrigger>
-                        <SelectContent position="popper" align="start"><SelectGroup><SelectLabel>预算配置</SelectLabel><SelectItem value="deep">Deep 预算</SelectItem><SelectItem value="comprehensive">Comprehensive 预算</SelectItem></SelectGroup></SelectContent>
-                      </Select>
-                    ) : null}
                   </div>
                 </div>
               ) : null}
@@ -568,10 +516,7 @@ export function ResearchWorkspaceView({ workspaceId }: { workspaceId: string }) 
                 <>
                   <div className="mt-5 rounded-[var(--radius-lg)] bg-[var(--color-panel-muted)] px-5 py-5 sm:px-7 sm:py-6">
                     <div className="flex items-start justify-between gap-3">
-                      <div className="min-w-0">
-                        <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-[var(--color-text-tertiary)]">正在研究</p>
-                        <h2 className="mt-1 text-lg font-semibold text-[var(--color-text-primary)]">{plan?.objective ?? run.question}</h2>
-                      </div>
+                      <h2 className="text-base font-semibold text-[var(--color-text-primary)]">研究问题</h2>
                       <Button ref={activityToggleRef} type="button" variant="ghost" size="sm" aria-expanded={activityOpen} onClick={() => setActivityOpen((open) => !open)}>
                         <List width={14} height={14} />{activityOpen ? "收起活动" : "研究活动"}
                       </Button>
@@ -596,32 +541,18 @@ export function ResearchWorkspaceView({ workspaceId }: { workspaceId: string }) 
                       })}
                     </ol>
 
-                    <div className="mt-6 flex items-center justify-between gap-4 text-xs text-[var(--color-text-tertiary)]">
-                      <span className="min-w-0 truncate">{liveMessage || "系统正在按计划检索、阅读与核验来源"}</span>
-                      <span className="shrink-0 tabular-nums">{progress.searchCalls} 次搜索</span>
-                    </div>
-                    <div className="mt-2 flex items-center gap-3">
-                      <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-[var(--color-border-light)]" role="progressbar" aria-label="研究总体进度" aria-valuenow={overallProgress} aria-valuemin={0} aria-valuemax={100}>
-                        <div className="h-full rounded-full bg-[var(--color-text-primary)] transition-[width] duration-500" style={{ width: `${Math.max(3, overallProgress)}%` }} />
-                      </div>
-                      <Button type="button" variant="ghost" size="icon-sm" aria-label="取消运行" onClick={() => setCancelDialogOpen(true)} disabled={cancelRun.isPending}>
-                        <span className="block size-2.5 rounded-[3px] bg-current" aria-hidden="true" />
-                      </Button>
-                    </div>
-
                     <details className="mt-6">
-                      <summary className="cursor-pointer select-none text-xs text-[var(--color-text-tertiary)] hover:text-[var(--color-text-secondary)]">查看详细计数与追加研究方向</summary>
-                      <p className="mt-3 text-xs text-[var(--color-text-tertiary)]">仅公开状态与计数，不含隐藏推理</p>
+                      <summary className="cursor-pointer select-none text-xs text-[var(--color-text-tertiary)] hover:text-[var(--color-text-secondary)]">研究进度明细</summary>
+
                       <div className="mt-4 grid gap-3 sm:grid-cols-3 lg:grid-cols-4">
                         <ProgressStat label="研究问题" value={`${progress.questionsResolved}/${progress.questionTotal} 已解决`} />
                         <ProgressStat label="待处理任务" value={String(progress.activeTasks)} />
-                        <ProgressStat label="Evidence" value={String(progress.evidenceCount)} />
-                        <ProgressStat label="Claim" value={String(progress.claimCount)} />
+                        <ProgressStat label="证据" value={String(progress.evidenceCount)} />
+                        <ProgressStat label="论点" value={String(progress.claimCount)} />
                         <ProgressStat label="引用图扩展" value={progress.citationExpansionEdges > 0 ? `${progress.citationExpansionEdges} 条边 · ${progress.citationExpansionSources} 个来源` : "本次未发生"} />
                         <ProgressStat label="图表视觉证据" value={progress.visualObservations > 0 ? `${progress.visualObservations} 条观察` : "本次未使用"} />
                         <ProgressStat label="检索 / 读取 / 模型" value={`${progress.searchCalls} / ${progress.fetchCalls} / ${progress.modelCalls}`} />
                       </div>
-                      {directivePanel}
                     </details>
                   </div>
 
@@ -642,7 +573,6 @@ export function ResearchWorkspaceView({ workspaceId }: { workspaceId: string }) 
                         <Page width={18} height={18} />
                       </span>
                       <h2 className="min-w-0 flex-1 truncate text-base font-semibold text-[var(--color-text-primary)]">{reportTitle}</h2>
-                      <span className="hidden shrink-0 text-xs text-[var(--color-text-tertiary)] sm:inline">{run._count.sourceSnapshots} 来源 · {run._count.evidence} 条证据</span>
                       <Button type="button" variant="ghost" size="icon-sm" aria-label="复制报告 Markdown" onClick={exportReport}>
                         {exported ? <Check width={16} height={16} /> : <Copy width={16} height={16} />}
                       </Button>
@@ -676,9 +606,11 @@ export function ResearchWorkspaceView({ workspaceId }: { workspaceId: string }) 
                     />
                   ) : null}
 
+                  <div className="mt-3 flex flex-wrap items-center gap-3">
+                    <CitationRow sources={sourceLinks} />
+                    {sourceLinks.length ? <ResearchPaperTransferPanel key={run.id} runId={run.id} workspaceId={workspaceId} /> : null}
+                  </div>
                   {followUpPanel}
-
-                  <div className="mt-5"><ResearchSourcesPanel sources={sources} selectedSourceId={selectedSourceId} onSelectSource={setSelectedSourceId} /></div>
                 </>
               ) : null}
 
@@ -694,43 +626,14 @@ export function ResearchWorkspaceView({ workspaceId }: { workspaceId: string }) 
 
               {isTerminal && !hasReport && !reportQuery.isPending && !reportQuery.isError ? (
                 <>
-                  <div className="mt-5"><ResearchSourcesPanel sources={sources} selectedSourceId={selectedSourceId} onSelectSource={setSelectedSourceId} /></div>
+                  <div className="mt-3 flex flex-wrap items-center gap-3">
+                    <CitationRow sources={sourceLinks} />
+                    {sourceLinks.length ? <ResearchPaperTransferPanel key={run.id} runId={run.id} workspaceId={workspaceId} /> : null}
+                  </div>
                   {followUpPanel}
                 </>
               ) : null}
 
-              {isTerminal ? (
-                <details className="mt-5" data-testid="advanced-operations" onToggle={(event) => setAdvancedOpen(event.currentTarget.open)}>
-                  <summary className="cursor-pointer select-none rounded-[var(--radius-md)] bg-[var(--color-panel)] px-5 py-4 text-sm font-semibold text-[var(--color-text-primary)]">
-                    高级操作
-                    <span className="ml-2 text-xs font-normal text-[var(--color-text-tertiary)]">Evidence / Claims / 追加方向 / 预算 / 转移到论文 / 执行事件</span>
-                  </summary>
-                  {advancedOpen && plan ? (
-                    <div className="mt-5">
-                      <ResearchPlanReviewCard plan={plan} questions={run.questions} />
-                    </div>
-                  ) : null}
-
-                  {advancedOpen && run.budgetSnapshot ? (
-                    <div className="mt-5 bg-[var(--color-panel)] px-5 py-4">
-                      <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-sm font-semibold text-[var(--color-text-primary)]">预算状态</h2><span className="text-xs text-[var(--color-text-tertiary)]">{run.budgetSnapshot.profile}</span></div>
-                      {(() => {
-                        const counters = liveBudget?.runId === run.id ? liveBudget.counters : run.metrics ?? {};
-                        return <div className="mt-3 grid gap-3 text-xs text-[var(--color-text-secondary)] sm:grid-cols-3"><span>模型调用 {counters.modelCalls ?? 0}/{run.budgetSnapshot!.modelCalls}</span><span>检索 {counters.searchCalls ?? 0}/{run.budgetSnapshot!.searchCalls}</span><span>读取 {counters.fetchCalls ?? 0}/{run.budgetSnapshot!.fetchCalls}</span><span>来源 {counters.sourceCount ?? run._count.sourceSnapshots}/{run.budgetSnapshot!.maxSources}</span><span>Token {counters.totalTokens ?? 0}/{run.budgetSnapshot!.maxTokens}</span><span>Repair {counters.verificationRepairs ?? 0}/{run.budgetSnapshot!.maxVerificationRepairs}</span></div>;
-                      })()}
-                    </div>
-                  ) : null}
-
-                  {advancedOpen ? directivePanel : null}
-
-                  {advancedOpen && !assetsQuery.isPending ? <ResearchEvidencePanel runId={run.id} workspaceId={workspaceId} evidence={run.evidence as never} /> : null}
-                  {advancedOpen && !assetsQuery.isPending ? <ResearchClaimsPanel runId={run.id} workspaceId={workspaceId} claims={run.claims} evidence={run.evidence as never} /> : null}
-
-                  {advancedOpen ? publicEventsPanel : null}
-
-                  {advancedOpen ? <ResearchPaperTransferPanel runId={run.id} workspaceId={workspaceId} /> : null}
-                </details>
-              ) : null}
             </>}
           </section>
 

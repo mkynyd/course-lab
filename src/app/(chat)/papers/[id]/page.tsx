@@ -25,6 +25,17 @@ export default async function PaperArchivePage({ params }: { params: Promise<{ i
   if (!session?.user?.id) return <main className="h-full overflow-y-auto bg-[var(--color-bg)]"><div className="mx-auto max-w-3xl px-5 py-10 sm:px-8"><p className="text-sm text-[var(--color-text-secondary)]">请先登录后查看论文。</p><Link href="/login" className="mt-4 inline-block text-xs text-[var(--color-accent)] hover:underline">去登录</Link></div></main>;
   const workspace = await prisma.paperWorkspace.findFirst({ where: { id, userId: session.user.id }, include: { project: { select: { name: true } }, document: { include: { currentVersion: true } } } });
   if (!workspace) notFound();
+  const linkedResearch = await prisma.researchRun.findMany({
+    where: { userId: session.user.id, paperMaterials: { some: { paperWorkspaceId: id } } },
+    orderBy: { updatedAt: "desc" },
+    take: 30,
+    select: {
+      id: true,
+      question: true,
+      workspaceId: true,
+      _count: { select: { paperMaterials: { where: { paperWorkspaceId: id } } } },
+    },
+  });
   const document = workspace.document;
   const content = document?.currentVersion ? parseAcademicDocument(document.currentVersion.content) : null;
   const compilation = document?.currentVersionId ? await prisma.paperCompilation.findFirst({ where: { documentVersionId: document.currentVersionId, status: "succeeded" }, orderBy: { createdAt: "desc" }, select: { id: true } }) : null;
@@ -36,6 +47,21 @@ export default async function PaperArchivePage({ params }: { params: Promise<{ i
         <Link href="/papers" className="text-xs text-[var(--color-text-tertiary)] hover:text-[var(--color-text-primary)]">返回论文排版</Link>
         <h1 className="mt-5 truncate text-2xl font-semibold tracking-[-0.025em] text-[var(--color-text-primary)]">{workspace.name}</h1>
         <p className="mt-2 text-xs text-[var(--color-text-secondary)]">{workspace.project?.name ? `项目：${workspace.project.name}` : "独立论文工作区"} · 历史论文为只读，编辑入口已下线</p>
+        {linkedResearch.length > 0 && (
+          <section id="research-materials" className="mt-6 rounded-lg bg-[var(--color-panel)] px-5 py-5">
+            <h2 className="text-sm font-semibold text-[var(--color-text-primary)]">研究资料</h2>
+            <ul className="mt-3 flex flex-col gap-1">
+              {linkedResearch.map((run) => (
+                <li key={run.id}>
+                  <Link href={`/research/${run.workspaceId}?run=${run.id}`} className="flex items-center justify-between gap-3 rounded-md px-2 py-2 text-sm text-text-primary hover:bg-[var(--color-interaction-hover)] focus-visible:bg-[var(--color-interaction-hover)] focus-visible:outline-none">
+                    <span className="min-w-0 [overflow-wrap:anywhere]">{run.question}</span>
+                    <span className="shrink-0 text-xs text-text-secondary">{run._count.paperMaterials} 项资料</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
         <div className="mt-6 grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
           <section className="bg-[var(--color-panel)] px-5 py-5">
             <h2 className="text-sm font-semibold text-[var(--color-text-primary)]">只读大纲</h2>

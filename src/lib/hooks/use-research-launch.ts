@@ -9,7 +9,7 @@ export type ResearchBudgetProfile = "quick" | "deep" | "comprehensive";
 export interface ResearchLaunchInput {
   question: string;
   attachments: FileAttachment[];
-  budgetProfile: ResearchBudgetProfile;
+  budgetProfile?: ResearchBudgetProfile;
   commanderModel?: string;
   domainProfileKey?: string;
 }

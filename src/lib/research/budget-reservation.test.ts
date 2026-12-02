@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getResearchBudget, getResearchExplorationBudget, getResearchFinalizationReserve, releaseResearchBudgetCounter, tryReserveResearchBudgetCounter, type ResearchBudgetCounters } from "./budget";
+import { getResearchBudget, getResearchClaimExtractionBudget, getResearchExplorationBudget, getResearchOptionalFinalizationBudget, getResearchFinalizationReserve, releaseResearchBudgetCounter, tryReserveResearchBudgetCounter, type ResearchBudgetCounters } from "./budget";
 
 function counters(): ResearchBudgetCounters {
   return { modelCalls: 0, searchCalls: 0, fetchCalls: 0, sourceCount: 0 };
@@ -18,10 +18,16 @@ describe("research budget reservations", () => {
   it.each(["deep", "comprehensive"] as const)("reserves model, token and credit budget for %s finalization", (profile) => {
     const total = getResearchBudget(profile);
     const exploration = getResearchExplorationBudget(profile);
+    const extraction = getResearchClaimExtractionBudget(profile);
+    const optional = getResearchOptionalFinalizationBudget(profile);
     const reserve = getResearchFinalizationReserve(profile);
-    expect(total.modelCalls - exploration.modelCalls).toBe(reserve.modelCalls);
-    expect(total.maxTokens - exploration.maxTokens).toBe(reserve.maxTokens);
-    expect(total.maxCostCredits - exploration.maxCostCredits).toBe(reserve.maxCostCredits);
+    expect(extraction.modelCalls).toBeGreaterThan(exploration.modelCalls);
+    expect(extraction.maxTokens).toBeGreaterThan(exploration.maxTokens);
+    expect(extraction.maxCostCredits).toBeGreaterThan(exploration.maxCostCredits);
+    expect(total.modelCalls - extraction.modelCalls).toBe(reserve.modelCalls);
+    expect(total.maxTokens - extraction.maxTokens).toBe(reserve.maxTokens);
+    expect(total.maxCostCredits - extraction.maxCostCredits).toBe(reserve.maxCostCredits);
+    expect(total.modelCalls - optional.modelCalls).toBe(2);
     expect(reserve.modelCalls).toBeGreaterThanOrEqual(5);
   });
 

@@ -3,6 +3,7 @@ import {
   buildResearchBibliography,
   buildResearchCitationMap,
   buildResearchReportMarkdown,
+  compactResearchEvidenceMarkers,
   linkifyResearchEvidenceMarkers,
   renderResearchBibliographyMarkdown,
   researchEvidenceIdFromAnchor,
@@ -211,4 +212,11 @@ describe("citation map source metadata", () => {
     expect(map["claim-1"]).toHaveLength(1);
     expect(map["claim-1"][0].relation).toBe("contradicts");
   });
+});
+
+
+it("compacts sparse and repeated evidence markers without linking quoted markers", () => {
+  const result = compactResearchEvidenceMarkers("先看 [E3]，再看 [E1]；重复 [E3]。原文 \\[E2\\]", ["a", "b", "c"]);
+  expect(result).toEqual({ markdown: "先看 [E1]，再看 [E2]；重复 [E1]。原文 \\[E2\\]", evidenceIds: ["c", "a"] });
+  expect(linkifyResearchEvidenceMarkers(result.markdown, result.evidenceIds)).toContain("[E1](#research-evidence-c)");
 });

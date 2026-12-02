@@ -193,7 +193,7 @@ export function useUpdateResearchEvidence(runId: string, workspaceId: string) {
 export function useTransferResearchMaterials(runId: string, paperWorkspaceId: string, workspaceId: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (input: { sourceIds?: string[]; claimIds?: string[]; evidenceIds?: string[] }) => (await fetchJson<{ transfer: unknown }>(`/api/research/runs/${runId}/transfer`, { method: "POST", body: JSON.stringify({ paperWorkspaceId, ...input }) })).transfer,
+    mutationFn: async (input: { sourceIds?: string[]; claimIds?: string[]; evidenceIds?: string[] }) => (await fetchJson<{ transfer: { createdCount: number } }>(`/api/research/runs/${runId}/transfer`, { method: "POST", body: JSON.stringify({ paperWorkspaceId, ...input }) })).transfer,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.research.run(runId) });
       queryClient.invalidateQueries({ queryKey: queryKeys.papers.workspace(paperWorkspaceId) });

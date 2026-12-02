@@ -1,3 +1,4 @@
+import type { ResearchBriefEvidence } from "../report-document";
 import type { ResearchPlanSnapshot } from "../contracts";
 import type { ResearchQueryStrategyItem, ResearchSourceRole } from "../model-stage";
 import type { ResearchCandidate } from "../source-provider";
@@ -90,7 +91,7 @@ export function buildSourceTriagePrompt(input: { plan: ResearchPlanSnapshot; que
     `Research Brief：${JSON.stringify(input.plan)}`,
     `Research Question：${input.question}`,
     `Query purpose=${input.strategy.purpose}，期望角色=${input.strategy.sourceRole}`,
-    `候选：${JSON.stringify(candidates.map(({ id, candidate }) => ({ id, title: candidate.title, abstractPreview: capExcerpt(typeof candidate.metadata.abstract === "string" ? candidate.metadata.abstract : typeof candidate.metadata.abstractPreview === "string" ? candidate.metadata.abstractPreview : null), year: candidate.metadata.year ?? null, venue: candidate.metadata.venue ?? null, provider: candidate.provider, identifiers: { doi: candidate.metadata.doi ?? null, externalId: candidate.externalId } })))}`,
+    `候选：${JSON.stringify(candidates.map(({ id, candidate }) => ({ id, title: candidate.title, abstractPreview: capExcerpt(typeof candidate.metadata.discoveryExcerpt === "string" ? candidate.metadata.discoveryExcerpt : typeof candidate.metadata.abstract === "string" ? candidate.metadata.abstract : typeof candidate.metadata.abstractPreview === "string" ? candidate.metadata.abstractPreview : null), year: candidate.metadata.year ?? null, venue: candidate.metadata.venue ?? null, provider: candidate.provider, identifiers: { doi: candidate.metadata.doi ?? null, externalId: candidate.externalId } })))}`,
     ...methodology(input.methodology),
   ].join("\n");
 }
@@ -149,7 +150,7 @@ export function buildReportArchitectPrompt(input: { plan: ResearchPlanSnapshot; 
   ].join("\n");
 }
 
-export function buildReportWriterPrompt(input: { plan: ResearchPlanSnapshot; architecture: unknown; claims: ReportClaimPacket[]; profile: string; methodology?: string }) {
+export function buildReportWriterPrompt(input: { plan: ResearchPlanSnapshot; architecture: unknown; claims: ReportClaimPacket[]; directEvidence?: ResearchBriefEvidence[]; profile: string; methodology?: string }) {
   return [
     "You are LumenLab Deep Research Report Writer. Your job is not to summarize the retrieved papers one by one. Your job is to answer the user's original research question by synthesizing verified evidence across sources.",
     `promptVersion=${RESEARCH_PROMPT_VERSIONS.reportWriter}`,
@@ -158,16 +159,17 @@ export function buildReportWriterPrompt(input: { plan: ResearchPlanSnapshot; arc
     "直接写研究答案，不介绍 Run、Agent、工具、预算或工作流。必须跨来源综合，并按概念、机制、趋势和比较维度组织；解释相对 baseline 改进了什么、为何重要、证据有多强。",
     "遇到‘主要/最佳/领先/趋势’先建立判定标准，再区分 strong evidence、emerging proposal、insufficient evidence。单篇弱来源不能支撑‘主要’。",
     "定量比较必须说明 benchmark/model/dataset/metric/实验条件是否可比；不可比时明确说明。verified 正常陈述；needs_qualification 写出限定；conflicted 呈现争议；unsupported 不进入肯定性正文。",
-    "只能使用 Claim packet 内允许的 [E#] marker；事实段落自然附引用。不要编造过渡事实，不要输出 Claim ID 或内部 reasonCode。使用逻辑标题和正常短段落，不把全文写成 bullet list。",
+    "只能使用资料包内的 [E#] marker。未形成 Claim 的摘录必须明确归因于具体来源，只用来描述来源内容，并标明尚缺交叉核验。事实段落自然附引用。不要编造过渡事实，不要输出 Claim ID 或内部 reasonCode。使用逻辑标题和正常短段落，不把全文写成 bullet list。",
     `研究强度：${input.profile}`,
     `Research Brief：${JSON.stringify(input.plan)}`,
     `Report Architecture：${JSON.stringify(input.architecture)}`,
     `Final Claim packets：${JSON.stringify(input.claims)}`,
+    `未形成 Claim 的来源摘录：${JSON.stringify(input.directEvidence ?? [])}`,
     ...methodology(input.methodology),
   ].join("\n");
 }
 
-export function buildReportAuditorPrompt(input: { plan: ResearchPlanSnapshot; report: string; architecture: unknown; claims: ReportClaimPacket[]; bibliographySourceIds: string[]; methodology?: string }) {
+export function buildReportAuditorPrompt(input: { plan: ResearchPlanSnapshot; report: string; architecture: unknown; claims: ReportClaimPacket[]; directEvidence?: ResearchBriefEvidence[]; bibliographySourceIds: string[]; methodology?: string }) {
   return [
     "你是 LumenLab Report Quality Auditor。只返回严格 JSON，不联网、不重新研究、不调用工具。",
     `promptVersion=${RESEARCH_PROMPT_VERSIONS.reportAuditor}`,
@@ -178,6 +180,7 @@ export function buildReportAuditorPrompt(input: { plan: ResearchPlanSnapshot; re
     `Research Brief：${JSON.stringify(input.plan)}`,
     `Architecture：${JSON.stringify(input.architecture)}`,
     `Claims：${JSON.stringify(input.claims)}`,
+    `来源摘录：${JSON.stringify(input.directEvidence ?? [])}`,
     `Bibliography sourceIds：${JSON.stringify(input.bibliographySourceIds)}`,
     `Report：\n${input.report}`,
     ...methodology(input.methodology),

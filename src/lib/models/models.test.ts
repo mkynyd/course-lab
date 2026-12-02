@@ -57,6 +57,9 @@ describe("model routing", () => {
     expect(() => routeModel({ selectionMode: "manual", requestedModel: "kimi-k3.1-pro", executionProfile: "balanced" })).toThrow(ModelSelectionError);
     expect(() => routeModel({ selectionMode: "manual", requestedModel: "kimi-k3.1-pro", executionProfile: "balanced", usageScope: "background" })).toThrow(ModelSelectionError);
     expect(routeModel({ selectionMode: "manual", requestedModel: "kimi-k3.1-pro", executionProfile: "balanced", usageScope: "deep_research" }).logicalModelId).toBe("kimi-k3.1-pro");
+    for (const requestedModel of ["qwen3.8-flash", "deepseek-flash", "qwen4-max"]) {
+      expect(routeModel({ selectionMode: "manual", requestedModel, executionProfile: "balanced", usageScope: "deep_research" }).logicalModelId).toBe(requestedModel);
+    }
   });
 });
 

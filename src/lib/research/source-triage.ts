@@ -43,7 +43,9 @@ export function assessSourceQuality(candidate: ResearchCandidate): SourceQuality
 }
 
 export function deterministicSourceAssessment(input: { question: string; strategy: ResearchQueryStrategyItem; candidate: ResearchCandidate }): SourceAssessment {
-  const abstract = typeof input.candidate.metadata.abstract === "string"
+  const abstract = typeof input.candidate.metadata.discoveryExcerpt === "string"
+    ? input.candidate.metadata.discoveryExcerpt
+    : typeof input.candidate.metadata.abstract === "string"
     ? input.candidate.metadata.abstract
     : typeof input.candidate.metadata.abstractPreview === "string"
       ? input.candidate.metadata.abstractPreview

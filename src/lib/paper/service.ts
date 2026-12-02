@@ -382,12 +382,22 @@ export async function listResearchTransferCandidates(userId: string, runId: stri
   const run = await prisma.researchRun.findFirst({ where: { id: runId, userId }, select: { id: true, workspaceId: true } });
   if (!run) throw new PaperServiceError("NOT_FOUND", "Research Run 不存在或无权访问");
   const [sources, claims, evidence, report] = await Promise.all([
-    prisma.researchSource.findMany({ where: { workspaceId: run.workspaceId, candidates: { some: { runId } } }, select: { id: true, title: true, canonicalKey: true, canonicalUrl: true, doi: true, arxivId: true } }),
+    prisma.researchSource.findMany({ where: { workspaceId: run.workspaceId, snapshots: { some: { runId, status: "fetched" } } }, select: { id: true, title: true, canonicalKey: true, canonicalUrl: true, doi: true, arxivId: true } }),
     prisma.claim.findMany({ where: { runId, status: "active" }, select: { id: true, statement: true, verificationStatus: true, questionId: true } }),
     prisma.evidence.findMany({ where: { runId, status: { in: ["active", "disputed"] } }, select: { id: true, statement: true, excerpt: true, sourceSnapshotId: true, questionId: true, status: true } }),
-    prisma.researchReportSnapshot.findUnique({ where: { runId }, select: { id: true, generatedAt: true, contentHash: true } }),
+    prisma.researchReportSnapshot.findUnique({ where: { runId }, select: { id: true, generatedAt: true, contentHash: true, sourceSnapshotIds: true, evidenceIds: true } }),
   ]);
-  return { researchWorkspaceId: run.workspaceId, sources, claims, evidence, report };
+  const citedEvidence = new Set(report?.evidenceIds ?? []);
+  const selectedEvidence = evidence.filter((item) => item.status === "active" && (citedEvidence.size === 0 || citedEvidence.has(item.id))).slice(0, 200);
+  const citedSourceIds = report?.sourceSnapshotIds.length
+    ? new Set((await prisma.researchSourceSnapshot.findMany({ where: { runId, id: { in: report.sourceSnapshotIds } }, select: { sourceId: true } })).map((item) => item.sourceId))
+    : null;
+  const recommended = {
+    sourceIds: sources.filter((item) => !citedSourceIds || citedSourceIds.has(item.id)).slice(0, 200).map((item) => item.id),
+    claimIds: claims.filter((item) => item.verificationStatus === "verified").slice(0, 200).map((item) => item.id),
+    evidenceIds: selectedEvidence.map((item) => item.id),
+  };
+  return { researchWorkspaceId: run.workspaceId, sources, claims, evidence, report, recommended };
 }
 
 export async function transferResearchMaterials(input: {
@@ -405,14 +415,15 @@ export async function transferResearchMaterials(input: {
   const claimIds = [...new Set(input.claimIds ?? [])];
   const evidenceIds = [...new Set(input.evidenceIds ?? [])];
   const [sources, claims, evidence] = await Promise.all([
-    prisma.researchSource.findMany({ where: { id: { in: sourceIds }, workspaceId: run.workspaceId, candidates: { some: { runId: run.id } } }, select: { id: true } }),
+    prisma.researchSource.findMany({ where: { id: { in: sourceIds }, workspaceId: run.workspaceId, OR: [{ snapshots: { some: { runId: run.id, status: "fetched" } } }, { candidates: { some: { runId: run.id } } }] }, select: { id: true } }),
     prisma.claim.findMany({ where: { id: { in: claimIds }, runId: run.id }, select: { id: true } }),
     prisma.evidence.findMany({ where: { id: { in: evidenceIds }, runId: run.id }, select: { id: true } }),
   ]);
   if (sources.length !== sourceIds.length || claims.length !== claimIds.length || evidence.length !== evidenceIds.length) {
-    throw new PaperServiceError("INVALID_INPUT", "只能发送当前用户本次 Research Run 的材料");
+    throw new PaperServiceError("INVALID_INPUT", "只能发送本次研究的资料");
   }
   return prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM "PaperWorkspace" WHERE id = ${input.paperWorkspaceId} FOR UPDATE`;
     await tx.paperResearchLink.upsert({ where: { paperWorkspaceId_researchWorkspaceId: { paperWorkspaceId: input.paperWorkspaceId, researchWorkspaceId: run.workspaceId } }, create: { paperWorkspaceId: input.paperWorkspaceId, researchWorkspaceId: run.workspaceId }, update: {} });
     const created = [];
     for (const sourceId of sourceIds) {

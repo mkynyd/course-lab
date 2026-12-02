@@ -22,9 +22,9 @@ function latestChatInputProps(): ChatInputProps {
 }
 
 describe("ResearchComposer", () => {
-  it("renders budget and domain selects with defaults and passes the research placeholder", () => {
+  it("renders the domain select without a budget selector and passes the research placeholder", () => {
     render(<ResearchComposer onSend={vi.fn()} showDomainSelect />);
-    expect(screen.getByLabelText("研究强度")).toHaveTextContent("Deep · 深入");
+    expect(screen.queryByLabelText("研究强度")).not.toBeInTheDocument();
     expect(screen.getByLabelText("研究领域 Profile")).toBeInTheDocument();
     expect(screen.getByPlaceholderText("输入研究问题")).toBeInTheDocument();
   });
@@ -32,7 +32,7 @@ describe("ResearchComposer", () => {
   it("hides the domain select by default", () => {
     render(<ResearchComposer onSend={vi.fn()} />);
     expect(screen.queryByLabelText("研究领域 Profile")).not.toBeInTheDocument();
-    expect(screen.getByLabelText("研究强度")).toBeInTheDocument();
+    expect(screen.queryByLabelText("研究强度")).not.toBeInTheDocument();
   });
 
   it("never exposes a commander model to the composer", () => {
@@ -44,12 +44,11 @@ describe("ResearchComposer", () => {
 
   it("submits question, attachments and options, including the domain key only when shown", async () => {
     const onSend = vi.fn(async () => true);
-    render(<ResearchComposer onSend={onSend} showDomainSelect initialDomainProfileKey="computer_science" initialBudgetProfile="comprehensive" />);
+    render(<ResearchComposer onSend={onSend} showDomainSelect initialDomainProfileKey="computer_science" />);
     const attachment = { id: "a1", name: "paper.pdf", mimeType: "application/pdf", size: 12, data: new File(["x"], "paper.pdf") };
     const props = latestChatInputProps();
     await props.onSend("比较两种路由方法", [attachment]);
     expect(onSend).toHaveBeenCalledWith("比较两种路由方法", [attachment], {
-      budgetProfile: "comprehensive",
       domainProfileKey: "computer_science",
     });
   });
@@ -58,9 +57,7 @@ describe("ResearchComposer", () => {
     const onSend = vi.fn(async () => true);
     render(<ResearchComposer onSend={onSend} />);
     await latestChatInputProps().onSend("问题", []);
-    expect(onSend).toHaveBeenCalledWith("问题", [], {
-      budgetProfile: "deep",
-    });
+    expect(onSend).toHaveBeenCalledWith("问题", [], {});
   });
 
   it("propagates a false result so ChatInput keeps the draft for retry", async () => {

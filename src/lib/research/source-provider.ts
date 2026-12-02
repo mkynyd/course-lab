@@ -282,7 +282,42 @@ export function createToolBackedResearchSourceProvider(input: { toolRunner?: Too
         const candidate = sciverseCandidate(paper as Record<string, unknown>);
         return candidate ? [candidate] : [];
       });
-      if (mapped.length > 0) return mapped;
+      if (mapped.length > 0) {
+        const docIds = [...new Set(mapped.flatMap((candidate) => {
+          const id = stringValue(candidate.metadata.docId);
+          return id ? [id] : [];
+        }))].slice(0, 6);
+        if (docIds.length < 2) return mapped;
+        const semanticQuestion = context.question?.trim() || question;
+        const semantic = await runTool(context, "sciverse.semantic_search", {
+          query: semanticQuestion, mode: "balanced", topK: 12, filters: { docIds },
+        });
+        const hits = Array.isArray(semantic?.hits) ? semantic.hits as unknown[] : [];
+        const selected = new Set(docIds);
+        const byDoc = new Map<string, Record<string, unknown>[]>();
+        for (const raw of hits) {
+          if (!raw || typeof raw !== "object") continue;
+          const hit = raw as Record<string, unknown>;
+          const docId = stringValue(hit.docId);
+          if (!docId || !selected.has(docId)) continue;
+          const matches = byDoc.get(docId) ?? [];
+          if (matches.length >= SCIVERSE_SEMANTIC_TOP_K) continue;
+          matches.push({ ...hit, chunk: stringValue(hit.chunk)?.slice(0, 800) });
+          byDoc.set(docId, matches);
+        }
+        return mapped.map((candidate) => {
+          const hits = byDoc.get(stringValue(candidate.metadata.docId) ?? "");
+          if (!hits?.length) return candidate;
+          return {
+            ...candidate,
+            metadata: {
+              ...candidate.metadata,
+              discoveryExcerpt: hits.map((hit) => hit.chunk).filter(Boolean).join(" ").slice(0, 800),
+              semanticPreview: { question: semanticQuestion, hits },
+            },
+          };
+        });
+      }
       context.recordDegradation?.("sciverse_empty");
     } else if (sciverse && typeof sciverse === "object" && "error" in sciverse) {
       const code = (sciverse as Record<string, unknown>).error;
@@ -310,18 +345,23 @@ export function createToolBackedResearchSourceProvider(input: { toolRunner?: Too
     const doi = normalizeDoi(stringValue(metadata.doi));
     const year = numberValue(metadata.year);
     const sourceVersion = year ? String(year) : null;
-    const baseMetadata = { provider: "sciverse", ...metadata };
+    const { semanticPreview, discoveryExcerpt: _discoveryExcerpt, ...sourceMetadata } = metadata;
+    void _discoveryExcerpt;
+    const baseMetadata = { provider: "sciverse", ...sourceMetadata };
 
     // 生产实测：meta-search 的 `is_content_accessible` 即使对带 doc_id 且
     // /content 可读的论文也返回 false，因此读取门槛改为「有 doc_id」；语义检索或
     // read 失败时仍然安全回退到 metadata-only，不伪造全文。
     if (docId) {
       const question = context.question?.trim() || candidate.title;
-      const semantic = await runTool(context, "sciverse.semantic_search", {
-        query: question,
-        topK: SCIVERSE_SEMANTIC_TOP_K,
-        filters: { docIds: [docId] },
-      });
+      const preview = semanticPreview as { question?: string; hits?: unknown[] } | undefined;
+      const semantic = preview?.question === question && Array.isArray(preview.hits)
+        ? preview
+        : await runTool(context, "sciverse.semantic_search", {
+          query: question,
+          topK: SCIVERSE_SEMANTIC_TOP_K,
+          filters: { docIds: [docId] },
+        });
       const hits = semantic && typeof semantic === "object" && !("error" in semantic) && Array.isArray((semantic as Record<string, unknown>).hits)
         ? (semantic as Record<string, unknown>).hits as unknown[]
         : [];
@@ -464,19 +504,36 @@ export function createToolBackedResearchSourceProvider(input: { toolRunner?: Too
   return {
     async search(context, question) {
       const candidates = new Map<string, ResearchCandidate>();
-      const web = await runTool(context, "web.search", { query: question, maxResults: 5 });
-      if (web && typeof web === "object" && "error" in web) context.recordDegradation?.("web_error");
+      const [webResult, arxivResult, projectResult, academicResult] = await Promise.allSettled([
+        runTool(context, "web.search", { query: question, maxResults: 5 }),
+        runTool(context, "arxiv.search", { query: question, maxResults: 5 }),
+        context.projectId
+          ? runTool(context, "project_rag.search", { projectId: context.projectId, query: question, maxResults: 5 })
+          : null,
+        searchAcademic(context, question),
+      ]);
+      const web = webResult.status === "fulfilled" ? webResult.value : null;
+      const arxiv = arxivResult.status === "fulfilled" ? arxivResult.value : null;
+      const rag = projectResult.status === "fulfilled" ? projectResult.value : null;
+      const academic = academicResult.status === "fulfilled" ? academicResult.value : [];
+      if (academicResult.status === "rejected" && !context.signal.aborted) {
+        logger.warn("Research academic search failed", { errorName: academicResult.reason?.name });
+      }
+      const discoveryExcerpts = web?.discoveryExcerpts && typeof web.discoveryExcerpts === "object"
+        ? web.discoveryExcerpts as Record<string, unknown>
+        : {};
+      if (webResult.status === "rejected" || (web && "error" in web)) context.recordDegradation?.("web_error");
       const webSources = Array.isArray(web?.sources) ? web.sources : [];
       for (const item of webSources) {
         if (!item || typeof item !== "object") continue;
         const url = typeof item.url === "string" ? item.url : null;
         if (!url) continue;
         const title = typeof item.title === "string" ? item.title : url;
-        candidates.set(`web:${url}`, { provider: "web", kind: "web", externalId: url, title, url, metadata: {} });
+        const excerpt = discoveryExcerpts[url];
+        candidates.set(`web:${url}`, { provider: "web", kind: "web", externalId: url, title, url, metadata: typeof excerpt === "string" ? { abstractPreview: excerpt.slice(0, 800) } : {} });
       }
 
-      const arxiv = await runTool(context, "arxiv.search", { query: question, maxResults: 5 });
-      if (arxiv && typeof arxiv === "object" && "error" in arxiv) context.recordDegradation?.("arxiv_error");
+      if (arxivResult.status === "rejected" || (arxiv && "error" in arxiv)) context.recordDegradation?.("arxiv_error");
       const arxivResults = Array.isArray(arxiv?.results) ? arxiv.results : [];
       for (const item of arxivResults) {
         if (!item || typeof item !== "object") continue;
@@ -494,8 +551,7 @@ export function createToolBackedResearchSourceProvider(input: { toolRunner?: Too
         });
       }
 
-      if (context.projectId) {
-        const rag = await runTool(context, "project_rag.search", { projectId: context.projectId, query: question, maxResults: 5 });
+      if (rag) {
         const hits = Array.isArray(rag?.hits) ? rag.hits : [];
         for (const item of hits) {
           if (!item || typeof item !== "object") continue;
@@ -512,7 +568,7 @@ export function createToolBackedResearchSourceProvider(input: { toolRunner?: Too
           });
         }
       }
-      for (const result of await searchAcademic(context, question)) {
+      for (const result of academic) {
         candidates.set(`${result.provider}:${result.externalId}`, result);
       }
       return [...candidates.values()];

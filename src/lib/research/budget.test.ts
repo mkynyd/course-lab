@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { evaluateResearchStop, getResearchBudget, getResearchExplorationBudget, getResearchFinalizationReserve, hasResearchModelBudgetHeadroom, hasResearchModelCallBudget, RESEARCH_CALL_ESTIMATE_SAFETY_FACTOR } from "./budget";
+import { evaluateResearchStop, getResearchBudget, getResearchClaimExtractionBudget, getResearchExplorationBudget, getResearchFinalizationReserve, hasResearchModelBudgetHeadroom, hasResearchModelCallBudget, RESEARCH_CALL_ESTIMATE_SAFETY_FACTOR } from "./budget";
 
 describe("research budget", () => {
   it("keeps comprehensive concurrency bounded at four", () => {
@@ -8,20 +8,17 @@ describe("research budget", () => {
   });
 
   it("sizes the deep profile for isolated-turn stage calls with a protected finalization reserve", () => {
-    // 校准依据（token-composition probe，24 evidence/12 claim 的 deep Run）：
-    // 阶段调用改为 isolatedTurn（不重放历史）+ 摘录分级截断后，17 次调用完整
-    // 序列约 289k tokens；15 来源重证据 Run 约 400-450k。deep 总额 480k =
-    // 探索 352k + 收尾预留 128k（verifier/architect/writer/auditor 实测
-    // 20-28k/次 × 4 ≈ 98k + 30% 余量）。
     const total = getResearchBudget("deep");
     const reserve = getResearchFinalizationReserve("deep");
     const exploration = getResearchExplorationBudget("deep");
     expect(total.maxTokens).toBe(480_000);
     expect(reserve.maxTokens).toBe(128_000);
-    expect(exploration.maxTokens).toBe(352_000);
+    expect(getResearchClaimExtractionBudget("deep").maxTokens).toBe(352_000);
+    expect(exploration.maxTokens).toBe(281_600);
     expect(total.maxCostCredits).toBe(1_440);
-    expect(reserve.maxCostCredits).toBe(384);
-    expect(exploration.maxCostCredits).toBe(1_056);
+    expect(reserve.maxCostCredits).toBe(900);
+    expect(getResearchClaimExtractionBudget("deep").maxCostCredits).toBe(540);
+    expect(exploration.maxCostCredits).toBe(432);
   });
 
   it("keeps comprehensive strictly above deep", () => {

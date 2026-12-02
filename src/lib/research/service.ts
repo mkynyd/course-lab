@@ -6,7 +6,7 @@ import {
   ClaimEvidenceRelationType as PrismaClaimEvidenceRelationType,
   ResearchRunStatus as PrismaResearchRunStatus,
 } from "@/generated/prisma/client";
-import { getResearchBudget } from "./budget";
+import { DEFAULT_RESEARCH_BUDGET_PROFILE, getResearchBudget } from "./budget";
 import { buildResearchPlan, applyResearchDirective, classifyResearchDirective } from "./plan";
 import { assertResearchRunTransition, describeResearchDegradation, resolveResearchPublicStage } from "./state-machine";
 import { createResearchAgentExecution, resumeResearchAgentExecution } from "./durable-dispatcher";
@@ -255,7 +255,7 @@ export async function createResearchRun(input: {
   if (!workspace) throw new ResearchServiceError("NOT_FOUND", "研究工作区不存在或无权访问");
   const commanderModel = input.commanderModel == null ? null : resolveCommanderModel(input.commanderModel);
   if (input.commanderModel != null && !commanderModel) throw new ResearchServiceError("INVALID_INPUT", "指挥模型必须是当前可用的聊天模型");
-  const profile = input.budgetProfile ?? workspace.budgetProfile;
+  const profile = input.budgetProfile ?? DEFAULT_RESEARCH_BUDGET_PROFILE;
   const plan = buildResearchPlan({ question: input.question, profile, domainProfileKey: workspace.domainProfileKey });
   const budget = getResearchBudget(profile);
   const researchSkills = await buildResearchSkillRunConfiguration(plan);
@@ -302,6 +302,9 @@ export async function createResearchRun(input: {
     });
   });
   try {
+    if (input.followUpOfId) {
+      await inheritFollowUpResearchAssets({ userId: input.userId, workspaceId: workspace.id, fromRunId: input.followUpOfId, toRunId: created.id });
+    }
     await createResearchAgentExecution(input.userId, created.id, { stage: "planning" });
     return prisma.researchRun.findUniqueOrThrow({
       where: { id: created.id },
@@ -451,13 +454,12 @@ export async function confirmResearchScope(input: {
     ? currentPlan.researchIntensity
     : run.workspace.budgetProfile;
   const hasBudgetExpansion = run.directives.some((directive) => directive.impact === "budget_expansion");
-  const nextBudget = input.approved ? input.budgetProfile ?? currentBudget : currentBudget;
+  const nextBudget = input.approved
+    ? input.budgetProfile ?? (hasBudgetExpansion ? "comprehensive" : currentBudget)
+    : currentBudget;
   if (input.approved && hasBudgetExpansion) {
-    if (!input.budgetProfile) {
-      throw new ResearchServiceError("INVALID_INPUT", "确认预算扩大时必须选择新的预算配置");
-    }
     try {
-      assertBudgetExpansion(currentBudget, input.budgetProfile);
+      assertBudgetExpansion(currentBudget, nextBudget);
     } catch (error) {
       throw new ResearchServiceError("INVALID_INPUT", error instanceof Error ? error.message : "新的预算配置无效");
     }
@@ -763,22 +765,24 @@ export async function cancelResearchRun(userId: string, runId: string) {
   if (!run) throw new ResearchServiceError("NOT_FOUND", "研究运行不存在或无权访问");
   assertResearchRunTransition(run.status as ResearchRunStatus, "cancelled");
   const now = new Date();
-  const updated = await prisma.researchRun.update({ where: { id: runId }, data: { status: "cancelled", completedAt: now } });
+  const updated = await prisma.researchRun.updateMany({
+    where: { id: runId, status: { notIn: ["completed", "cancelled", "failed"] } },
+    data: { status: "cancelled", completedAt: now },
+  });
+  if (updated.count === 0) throw new ResearchServiceError("INVALID_STATE", "本次研究已结束");
   if (run.agentExecutionId) {
     await new PrismaAgentExecutionStore().cancelOwned({ executionId: run.agentExecutionId, userId, now });
   }
-  return updated;
+  return prisma.researchRun.findUniqueOrThrow({ where: { id: runId } });
 }
 
 export async function createFollowUpResearchRun(userId: string, runId: string, question: string) {
   const run = await prisma.researchRun.findFirst({ where: { id: runId, userId }, select: { id: true, workspaceId: true, status: true, commanderModel: true } });
   if (!run) throw new ResearchServiceError("NOT_FOUND", "研究运行不存在或无权访问");
-  if (run.status !== "completed" && run.status !== "failed") {
-    throw new ResearchServiceError("INVALID_STATE", "只有已完成或失败的运行可以创建 Follow-up Run");
+  if (run.status !== "completed" && run.status !== "failed" && run.status !== "cancelled") {
+    throw new ResearchServiceError("INVALID_STATE", "研究结束后才能再次运行");
   }
-  const followUp = await createResearchRun({ userId, workspaceId: run.workspaceId, question, followUpOfId: run.id, commanderModel: run.commanderModel });
-  await inheritFollowUpResearchAssets({ userId, workspaceId: run.workspaceId, fromRunId: run.id, toRunId: followUp.id });
-  return followUp;
+  return createResearchRun({ userId, workspaceId: run.workspaceId, question, followUpOfId: run.id, commanderModel: run.commanderModel });
 }
 
 export async function getResearchRun(userId: string, runId: string) {
@@ -811,12 +815,13 @@ export async function getResearchRun(userId: string, runId: string) {
   });
   if (!run) throw new ResearchServiceError("NOT_FOUND", "研究运行不存在或无权访问");
   const { agentExecution, tasks, ...rest } = run;
-  // Project only the two public JSON paths in SQL. Transferring the entire
+  // Project only the public JSON paths in SQL. Transferring the entire
   // checkpoint through Prisma used to serialize megabytes on every poll.
   const publicCheckpoint = agentExecution && !["completed", "failed", "cancelled"].includes(run.status)
-    ? (await prisma.$queryRaw<Array<{ stage: string | null; degradations: unknown }>>`
+    ? (await prisma.$queryRaw<Array<{ stage: string | null; degradations: unknown; totalTokens: number | null }>>`
         SELECT checkpoint #>> '{researchState,stage}' AS stage,
-               checkpoint #> '{researchState,degradations}' AS degradations
+               checkpoint #> '{researchState,degradations}' AS degradations,
+               checkpoint #> '{researchState,totalTokens}' AS "totalTokens"
         FROM "AgentExecution" WHERE id = ${agentExecution.id} LIMIT 1
       `)[0] : null;
   const checkpointStage = publicCheckpoint?.stage;
@@ -831,6 +836,7 @@ export async function getResearchRun(userId: string, runId: string) {
     // 细分阶段：run.status 之外的 durable checkpoint stage（citation expansion /
     // visual evidence / claim extraction 都在 evaluating 之下运行）。
     stage,
+    liveTotalTokens: publicCheckpoint?.totalTokens ?? null,
     degradations,
     failureReason,
     agentExecution: agentExecution ? { id: agentExecution.id, status: agentExecution.status, scheduledAt: agentExecution.scheduledAt } : null,

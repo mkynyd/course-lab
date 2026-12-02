@@ -39,6 +39,7 @@ export interface ResearchModelStageResult<T> {
 export async function runResearchModelStage<T>(input: ResearchModelStageInput): Promise<ResearchModelStageResult<T>> {
   const selection = selectResearchModel(input.role, input.modelOverride);
   let attempted = false;
+  let usage: AgentUsage | null = null;
   try {
     attempted = true;
     const run = await runAgentRuntime({
@@ -59,6 +60,7 @@ export async function runResearchModelStage<T>(input: ResearchModelStageInput): 
       if (event.type === "completed") break;
     }
     const completion = await run.completion;
+    usage = completion.usage;
     if (completion.status !== "completed") return { value: null, model: selection.model, usage: completion.usage, attempted };
     const message = await prisma.message.findUnique({ where: { id: completion.messageId }, select: { content: true } });
     return {
@@ -75,7 +77,7 @@ export async function runResearchModelStage<T>(input: ResearchModelStageInput): 
       errorName: error instanceof Error ? error.name : typeof error,
       errorCause: error instanceof Error && error.cause ? (error.cause instanceof Error ? error.cause.message : String(error.cause)) : undefined,
     });
-    return { value: null, model: selection.model, usage: null, attempted };
+    return { value: null, model: selection.model, usage, attempted };
   }
 }
 
