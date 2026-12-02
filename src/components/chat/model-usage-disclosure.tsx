@@ -23,7 +23,7 @@ export function ModelUsageDisclosure({ model, provider, mode, profile }: Assista
     <Popover>
       <PopoverTrigger asChild>
         <button type="button" aria-label={`模型使用 · ${label}`} title="模型使用" className={messageActionClass}>
-          <ModelIcon size={32} strokeWidth={1.5} aria-hidden />
+          <ModelIcon size={17} aria-hidden />
         </button>
       </PopoverTrigger>
       <PopoverContent
