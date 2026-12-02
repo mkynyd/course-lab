@@ -4,6 +4,7 @@ import type { AgentCheckpoint } from "@/lib/agent/executions/agent-execution-sto
 import type { AgentModel, AgentUsage } from "@/lib/agent/contracts";
 import type { AgentExecutionHandler, AgentExecutionHandlerContext, AgentExecutionHandlerResult } from "@/lib/agent/executions/agent-execution-runner";
 import type { ChatModel } from "@/lib/chat/model-catalog";
+import { modelForTask } from "@/lib/models/task-routing";
 import { evaluateResearchStop, finalizationBudgetRemaining, getResearchBudget, getResearchClaimExtractionBudget, getResearchExplorationBudget, getResearchFinalizationReserve, getResearchOptionalFinalizationBudget, RESEARCH_CALL_ESTIMATE_SAFETY_FACTOR, hasResearchModelCallBudget, RESEARCH_DEFAULT_CALL_ESTIMATE_TOKENS, releaseResearchBudgetCounter, tryReserveResearchBudgetCounter } from "./budget";
 import { ingestResearchReadSource, markCandidateFetched, markCandidateRejected } from "./evidence-ingestion";
 import { buildClaimExtractionPrompt, buildQuestionEvidenceFingerprint, normalizeClaimExtractorOutput, type ClaimExtractorDecision } from "./claim-extraction";
@@ -24,7 +25,7 @@ import { assertResearchRunTransition, isTerminalResearchRunStatus } from "./stat
 import type { ResearchBudgetLimits, ResearchPlanSnapshot, ResearchQuestionStatus, ResearchRunStatus } from "./contracts";
 import { nextResearchTaskRetryStatus } from "./task-retry";
 import { addResearchUsage, EMPTY_RESEARCH_USAGE } from "./accounting";
-import { resolveCommanderModel } from "./model-routing";
+import { resolveCommanderModel, selectResearchModel } from "./model-routing";
 import { applyResearchPlannerDecision } from "./plan";
 import { selectVerificationRepairTargets, verificationRepairInstruction } from "./verification-repair";
 import { buildResearchEvidenceBrief, buildResearchReportStructure, selectResearchBriefEvidence, type ResearchBriefEvidence } from "./report-document";
@@ -253,7 +254,7 @@ async function writeFinalReportWithExistingRuntime(input: {
     userId: input.userId,
     conversationId: input.conversationId,
     projectId: input.projectId,
-    signal: input.signal,
+    signal: AbortSignal.any([input.signal, AbortSignal.timeout(95_000)]),
     modelOverride: input.modelOverride,
     prompt: input.repair ? `${prompt}\n\n受控修订要求：${JSON.stringify(input.repair.instructions)}\n当前草稿：\n${input.repair.draft}` : prompt,
     parse: (content) => content.trim() || null,
@@ -1486,12 +1487,27 @@ export function createDurableResearchExecutionHandler(options: { provider?: Rese
     const auditBody = (report: string) => deterministicReportAudit({ report, evidenceRefs, claims: auditClaims, directEvidenceMarkers });
     const bibliographySourceIdsFor = (body: string) => [...new Set(evidenceMarkersInReport(body).flatMap((marker) => evidence[marker - 1]?.sourceSnapshot.sourceId ? [evidence[marker - 1].sourceSnapshot.sourceId] : []))];
     let draft = state.draftReport && auditBody(state.draftReport).pass ? state.draftReport : null;
+    let writerOverride = modelOverride;
     if (!draft && canWrite) {
       if (reserveFinalizationCall(limits)) {
         await appendPublicEvent(context, { key: "research:report:writing", kind: "stage_changed", runId: run.id, message: "正在写研究报告", publicData: { reportStage: "writing" } });
-        const writer = await writeFinalReportWithExistingRuntime({ ...finalizationInput, profile, methodology: methodology("writer") });
-        recordResearchModelStage(state, writer, { modelCallReserved: true, estimateRole: "research.synthesizer" });
-        draft = writer.value;
+        const write = async () => {
+          const writer = await writeFinalReportWithExistingRuntime({ ...finalizationInput, modelOverride: writerOverride, profile, methodology: methodology("writer") });
+          recordResearchModelStage(state, writer, { modelCallReserved: true, estimateRole: "research.synthesizer" });
+          return writer.value;
+        };
+        draft = await write();
+        if (!draft && !context.signal.aborted) {
+          const defaultWriter = selectResearchModel("research.synthesizer", modelOverride);
+          if (defaultWriter.source === "default") {
+            const fallbackWriter = modelForTask("general_chat");
+            if (defaultWriter.model !== fallbackWriter && reserveFinalizationCall({ ...limits, modelCalls: limits.modelCalls - 1 })) {
+              writerOverride = fallbackWriter;
+              await appendPublicEvent(context, { key: "research:report:writing-recovery", kind: "stage_changed", runId: run.id, message: "正在继续整理报告", publicData: { reportStage: "writing" } });
+              draft = await write();
+            }
+          }
+        }
         if (draft) {
           state.draftReport = draft;
           await context.saveCheckpoint(checkpointWithResearch(checkpoint, state));
@@ -1516,7 +1532,7 @@ export function createDurableResearchExecutionHandler(options: { provider?: Rese
       && state.verificationRepairs < limits.maxVerificationRepairs
       && reserveFinalizationCall({ ...limits, modelCalls: limits.modelCalls - 1 }, 24_000)) {
       state.verificationRepairs += 1;
-      const repair = await writeFinalReportWithExistingRuntime({ ...finalizationInput, profile, repair: { draft, instructions: repairInstructions }, methodology: methodology("writer") });
+      const repair = await writeFinalReportWithExistingRuntime({ ...finalizationInput, modelOverride: writerOverride, profile, repair: { draft, instructions: repairInstructions }, methodology: methodology("writer") });
       recordResearchModelStage(state, repair, { modelCallReserved: true, estimateRole: "research.synthesizer" });
       if (repair.value && auditBody(repair.value).pass) {
         const repairAudit = await audit(repair.value);

@@ -1000,6 +1000,31 @@ ${"Transformer 的自注意力架构可以直接关联序列位置，资料支�
     expect(state.report?.reportDocument).toMatchObject({ body: expect.stringContaining("研究结论") });
   });
 
+  it("retries a failed default writer with the fallback while saving a call for audit", async () => {
+    workspaceBudgetProfile = "deep";
+    runStatus = "verifying";
+    seedClaimWithEvidence("active");
+    const healthy = { usage: null, attempted: true } as const;
+    vi.mocked(runResearchModelStage)
+      .mockResolvedValueOnce({ ...healthy, model: "kimi-k3.1-pro", value: null })
+      .mockResolvedValueOnce({ ...healthy, model: "deepseek-flash", value: `## 研究结论
+
+${"Transformer 的自注意力机制连接序列中任意位置，引用证据支持这一架构特征。".repeat(6)} [E1]` })
+      .mockResolvedValueOnce({ ...healthy, model: "deepseek-flash", value: { pass: true, issues: [], repairInstructions: [] } });
+    const handler = createDurableResearchExecutionHandler();
+    const result = await handler(createContext({
+      researchState: { ...claimExtractionState(), stage: "verifying", modelCalls: 37, totalTokens: 400_000, costCredits: 1000 },
+    }));
+
+    expect(result.kind).toBe("completed");
+    expect(vi.mocked(runResearchModelStage).mock.calls.map(([input]) => [input.role, input.modelOverride ?? null])).toEqual([
+      ["research.synthesizer", null],
+      ["research.synthesizer", "deepseek-flash"],
+      ["research.report_auditor", null],
+    ]);
+    expect(state.report).toMatchObject({ verificationSummary: { reportAuditPass: true } });
+  });
+
   it("attributes skipped finalization to budget exhaustion and keeps the persisted stop reason", async () => {
     workspaceBudgetProfile = "deep";
     runStatus = "verifying";
