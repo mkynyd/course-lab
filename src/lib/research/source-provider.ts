@@ -221,6 +221,21 @@ export function createToolBackedResearchSourceProvider(input: { toolRunner?: Too
   const unreadableDocIds = new Set<string>();
   const MAX_UNREADABLE_DOC_IDS = 64;
 
+  let arxivRetryAt = 0;
+
+  async function searchArxiv(context: ResearchProviderContext, query: string) {
+    if (Date.now() < arxivRetryAt || context.signal.aborted) return null;
+    const signal = AbortSignal.any([context.signal, AbortSignal.timeout(6_000)]);
+    try {
+      const result = await runTool({ ...context, signal }, "arxiv.search", { query, maxResults: 5 });
+      if (!context.signal.aborted && (!result || "error" in result)) arxivRetryAt = Date.now() + 120_000;
+      return result;
+    } catch (error) {
+      if (!context.signal.aborted) arxivRetryAt = Date.now() + 120_000;
+      throw error;
+    }
+  }
+
   async function searchAcademic(context: ResearchProviderContext, question: string): Promise<ResearchCandidate[]> {
     // Sciverse 是学术检索主通道：返回有效结果时不再 fan-out 到 legacy adapters；
     // 未配置 / 明确不可用 / 空结果时才回退 OpenAlex/Crossref/Semantic Scholar/PubMed。
@@ -506,7 +521,7 @@ export function createToolBackedResearchSourceProvider(input: { toolRunner?: Too
       const candidates = new Map<string, ResearchCandidate>();
       const [webResult, arxivResult, projectResult, academicResult] = await Promise.allSettled([
         runTool(context, "web.search", { query: question, maxResults: 5 }),
-        runTool(context, "arxiv.search", { query: question, maxResults: 5 }),
+        searchArxiv(context, question),
         context.projectId
           ? runTool(context, "project_rag.search", { projectId: context.projectId, query: question, maxResults: 5 })
           : null,

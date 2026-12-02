@@ -1468,14 +1468,18 @@ export function createDurableResearchExecutionHandler(options: { provider?: Rese
       marker: `E${index + 1}`, questionId: item.questionId, sourceId: item.sourceSnapshot.sourceId,
       title: item.sourceSnapshot.source.title, statement: item.excerpt || item.statement,
     }));
-    const coveredQuestionIds = new Set(selectedClaims.map((claim) => claim.questionId));
-    const directEvidence = selectResearchBriefEvidence(briefEvidence.filter((item) => !coveredQuestionIds.has(item.questionId)))
+    const excludedClaimIds = new Set(architecture.excludedClaimIds);
+    const reportPackets = claimPackets.filter((claim) => !excludedClaimIds.has(claim.id));
+    const reportClaimIds = new Set(reportPackets.map((claim) => claim.id));
+    const excludedMarkers = new Set(claimPackets.filter((claim) => excludedClaimIds.has(claim.id)).flatMap((claim) => claim.evidence.map((item) => item.marker)));
+    const coveredQuestionIds = new Set(selectedClaims.filter((claim) => reportClaimIds.has(claim.id)).map((claim) => claim.questionId));
+    const directEvidence = selectResearchBriefEvidence(briefEvidence.filter((item) => !coveredQuestionIds.has(item.questionId) && !excludedMarkers.has(item.marker)))
       .map((item) => ({ ...item, statement: capEvidenceExcerpt(item.statement, 600) }));
-    const canWrite = claimPackets.length > 0 || directEvidence.length > 0;
-    const finalizationInput = { userId: context.execution.userId, conversationId: context.execution.conversationId, projectId: run.workspace.projectId, signal: context.signal, modelOverride, plan: planSnapshot!, architecture, claims: claimPackets, directEvidence };
+    const canWrite = reportPackets.length > 0 || directEvidence.length > 0;
+    const finalizationInput = { userId: context.execution.userId, conversationId: context.execution.conversationId, projectId: run.workspace.projectId, signal: context.signal, modelOverride, plan: planSnapshot!, architecture, claims: reportPackets, directEvidence };
     const evidenceRefs = evidence.map((item) => item.id);
     const auditClaims: ReportClaimPacket[] = [
-      ...claimPackets,
+      ...reportPackets,
       ...unsupportedClaims.map((claim) => ({ id: claim.id, statement: claim.statement, status: "unsupported", qualifiers: [], evidence: [] })),
     ];
     const directEvidenceMarkers = directEvidence.map((item) => item.marker);
@@ -1536,14 +1540,14 @@ export function createDurableResearchExecutionHandler(options: { provider?: Rese
     const citedEvidenceIds = compacted.evidenceIds;
     const citedEvidenceSet = new Set(citedEvidenceIds);
     const citationMap = Object.fromEntries(Object.entries(fullCitationMap).flatMap(([claimId, entries]) => {
-      if (needsEvidenceBrief || !allowedClaimIds.has(claimId)) return [];
+      if (needsEvidenceBrief || !reportClaimIds.has(claimId)) return [];
       const filtered = entries.filter((entry) => citedEvidenceSet.has(entry.evidenceId));
       return filtered.length > 0 ? [[claimId, filtered]] : [];
     }));
     const citedSnapshots = [...new Set(evidence.filter((item) => citedEvidenceSet.has(item.id)).map((item) => item.sourceSnapshotId))];
     const verificationSummary = { citationExistence: citedEvidenceIds.length > 0 ? "verified" : "needs_qualification", citationSupport: unsupportedClaims.length === 0 ? "verified" : "unsupported", citationAdequacy: conflictedClaims.length > 0 ? "conflicted" : citedSnapshots.length > 0 ? "verified" : "unsupported", unsupportedClaims: unsupportedClaims.length, conflictedClaims: conflictedClaims.length, needsQualification: qualifiedClaims.length, verificationRepairs: state.verificationRepairs, verifierAvailable, verifierReasons: claimStatuses, reportAuditPass, auditIssues: [...deterministicAudit.issues, ...(modelAudit?.issues ?? [])] };
     const reportClaims = needsEvidenceBrief ? [] : selectedClaims.filter((claim) =>
-      claim.evidenceRelations.some((relation) => citedEvidenceSet.has(relation.evidenceId))
+      reportClaimIds.has(claim.id) && claim.evidenceRelations.some((relation) => citedEvidenceSet.has(relation.evidenceId))
     );
     const reportStructure = buildResearchReportStructure(reportClaims.map((claim) => ({ id: claim.id, statement: claim.statement, questionId: claim.questionId, questionTitle: claim.question?.title ?? null, evidenceRelations: claim.evidenceRelations.filter((relation) => citedEvidenceSet.has(relation.evidenceId)).map((relation) => ({ evidenceId: relation.evidenceId, sourceSnapshotId: relation.evidence.sourceSnapshotId, relation: relation.relation })) })));
     const qualityState = reportAuditPass && verifierAvailable ? "normal" : "degraded";
