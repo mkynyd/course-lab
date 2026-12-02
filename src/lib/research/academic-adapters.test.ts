@@ -23,7 +23,7 @@ describe("academic source adapters", () => {
     const candidates = await adapter!.search(context, "evidence");
     expect(candidates[0]).toMatchObject({ externalId: "10.1234/abc", title: "A paper", kind: "academic_paper" });
     const read = await adapter!.read(context, candidates[0]);
-    expect(read).toMatchObject({ sourceVersion: "2024", locator: { kind: "openalex" } });
+    expect(read).toMatchObject({ sourceVersion: "2024", locator: { kind: "openalex" }, snapshotScope: { type: "metadata_only" } });
     expect(read?.excerpt).toBe("Evidence matters");
     expect(fetcher).toHaveBeenCalledTimes(2);
   });

@@ -161,7 +161,7 @@ export function buildReportWriterPrompt(input: { plan: ResearchPlanSnapshot; arc
     "遇到‘主要/最佳/领先/趋势’先建立判定标准，再区分 strong evidence、emerging proposal、insufficient evidence。单篇弱来源不能支撑‘主要’。",
     "定量比较必须说明 benchmark/model/dataset/metric/实验条件是否可比；不可比时明确说明。verified 正常陈述；needs_qualification 写出限定；conflicted 呈现争议；unsupported 不进入肯定性正文。",
     "只能使用资料包内的 [E#] marker。未形成 Claim 的摘录必须明确归因于具体来源，只用来描述来源内容，并标明尚缺交叉核验。事实段落自然附引用。不要编造过渡事实，不要输出 Claim ID 或内部 reasonCode。使用逻辑标题和正常短段落，不把全文写成 bullet list。",
-    "架构是组织建议。允许增加小节交代证据缺口，但不得恢复 excludedClaimIds；只有标题或元数据的材料只描述能看到的元数据，不推断实验结果或推荐优先级。可以给出明确标为待验证的实施方案和验收指标，避免写成已有实测结论。",
+    "架构是组织建议。正文直接使用引用编号，系统会自动生成参考来源，无需再写证据索引或参考文献。允许增加小节交代证据缺口，但不得恢复 excludedClaimIds；标为 metadata_only 的材料只描述明确可见的题名或摘要，禁止猜测测量结果、归属或实现。可以给出明确标为待验证的实施方案和验收指标，避免写成已有实测结论。",
     `研究强度：${input.profile}`,
     `Research Brief：${JSON.stringify(input.plan)}`,
     `Report Architecture：${JSON.stringify(input.architecture)}`,
@@ -171,7 +171,7 @@ export function buildReportWriterPrompt(input: { plan: ResearchPlanSnapshot; arc
   ].join("\n");
 }
 
-export function buildReportAuditorPrompt(input: { plan: ResearchPlanSnapshot; report: string; architecture: unknown; claims: ReportClaimPacket[]; directEvidence?: ResearchBriefEvidence[]; bibliographySourceIds: string[]; methodology?: string }) {
+export function buildReportAuditorPrompt(input: { plan: ResearchPlanSnapshot; report: string; architecture: unknown; claims: ReportClaimPacket[]; directEvidence?: ResearchBriefEvidence[]; citationSources: Array<{ marker: string; sourceId: string }>; methodology?: string }) {
   return [
     "你是 LumenLab Report Quality Auditor。只返回严格 JSON，不联网、不重新研究、不调用工具。",
     `promptVersion=${RESEARCH_PROMPT_VERSIONS.reportAuditor}`,
@@ -179,13 +179,13 @@ export function buildReportAuditorPrompt(input: { plan: ResearchPlanSnapshot; re
     UNTRUSTED_EVIDENCE_BOUNDARY,
     "检查是否回答 originalRequest、critical questions、跨来源综合、无关段落、弱证据夸大、目标/证据时间混淆、citation relation、unsupported 事实、限定/冲突表达、bibliography 精确性、模板化语言和 profile 深度。",
     "引用可以来自已纳入的 Claim 或下方单列的来源摘录。摘录不需要虚构 Claim 关系；只有明确归因于对应来源且保留局限时才能使用。标题或元数据无法支持实证结果或强推荐。",
-    "架构用于组织内容，允许补充证据缺口小节。合理说明暂缺证据仍可通过审计；明确标为待验证的实施方案可以提出工程步骤和验收指标。对当作事实的推断、无效引用与被排除论点标记错误。Bibliography sourceIds 是本次引用解析出的内部来源 ID，禁止凭标题、文风猜测 ID。",
+    "架构用于组织内容，允许补充证据缺口小节。合理说明暂缺证据仍可通过审计；明确标为待验证的实施方案可以提出工程步骤和验收指标。对当作事实的推断、无效引用与被排除论点标记错误。Bibliography sourceIds 是本次引用解析出的内部来源 ID，只核对提供的编号与来源映射。参考来源由系统生成，正文无需另写索引表。",
     "格式：{pass,issues:[{code,severity,message}],repairInstructions:[string]}。severity 仅使用 error 或 warning；明确每条错误如何修复。",
     `Research Brief：${JSON.stringify(input.plan)}`,
     `Architecture：${JSON.stringify(input.architecture)}`,
     `Claims：${JSON.stringify(input.claims)}`,
     `来源摘录：${JSON.stringify(input.directEvidence ?? [])}`,
-    `Bibliography sourceIds：${JSON.stringify(input.bibliographySourceIds)}`,
+    `引用对应的来源 ID：${JSON.stringify(input.citationSources)}`,
     `Report：\n${input.report}`,
     ...methodology(input.methodology),
   ].join("\n");

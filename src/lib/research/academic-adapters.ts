@@ -127,8 +127,9 @@ function readResult(input: {
 }): ReadResearchSource | null {
   const content = input.content.trim();
   if (!content) return null;
-  const excerpt = (input.abstract?.trim() || content.replace(/\s+/g, " ")).slice(0, 1_200);
-  return { candidate: input.candidate, title: input.title?.trim() || input.candidate.title, content, excerpt, locator: input.locator, sourceVersion: input.sourceVersion ?? null, metadata: input.metadata };
+  const title = input.title?.trim() || input.candidate.title;
+  const excerpt = (input.abstract?.trim() || title).slice(0, 1_200);
+  return { candidate: input.candidate, title, content, excerpt, locator: input.locator, sourceVersion: input.sourceVersion ?? null, metadata: input.metadata, snapshotScope: { type: "metadata_only", provider: input.candidate.provider } };
 }
 
 export function createAcademicSourceAdapters(input: { fetcher?: Fetcher } = {}): AcademicSourceAdapter[] {

@@ -271,7 +271,7 @@ async function auditFinalReportWithExistingRuntime(input: {
   claims: ReportClaimPacket[];
   directEvidence: ResearchBriefEvidence[];
   report: string;
-  bibliographySourceIds: string[];
+  citationSources: Array<{ marker: string; sourceId: string }>;
   modelOverride?: ChatModel | null;
   methodology?: string;
 }) {
@@ -282,7 +282,7 @@ async function auditFinalReportWithExistingRuntime(input: {
     projectId: input.projectId,
     signal: input.signal,
     modelOverride: input.modelOverride,
-    prompt: buildReportAuditorPrompt({ plan: input.plan, report: input.report, architecture: input.architecture, claims: input.claims, directEvidence: input.directEvidence, bibliographySourceIds: input.bibliographySourceIds, methodology: input.methodology }),
+    prompt: buildReportAuditorPrompt({ plan: input.plan, report: input.report, architecture: input.architecture, claims: input.claims, directEvidence: input.directEvidence, citationSources: input.citationSources, methodology: input.methodology }),
     parse: (content) => {
       const decision = parseStructuredJson<{ pass?: unknown }>(content);
       return typeof decision?.pass === "boolean" ? normalizeReportAuditDecision(decision) : null;
@@ -1440,7 +1440,7 @@ export function createDurableResearchExecutionHandler(options: { provider?: Rese
           if (!marker || relation.evidence.status !== "active") return [];
           const sourceMetadata = relation.evidence.sourceSnapshot.source.metadata && typeof relation.evidence.sourceSnapshot.source.metadata === "object" && !Array.isArray(relation.evidence.sourceSnapshot.source.metadata) ? relation.evidence.sourceSnapshot.source.metadata as Record<string, unknown> : {};
           const provenance = relation.evidence.provenance && typeof relation.evidence.provenance === "object" && !Array.isArray(relation.evidence.provenance) ? relation.evidence.provenance as Record<string, unknown> : {};
-          return [{ marker, relation: relation.relation, statement: relation.evidence.statement, excerpt: capEvidenceExcerpt(relation.evidence.excerpt, EVIDENCE_EXCERPT_CAPS.reportPacket), source: { title: relation.evidence.sourceSnapshot.source.title, canonicalKey: relation.evidence.sourceSnapshot.source.canonicalKey, year: sourceMetadata.year ?? null, venue: sourceMetadata.venue ?? null, assessment: provenance.sourceAssessment ?? sourceMetadata.sourceAssessment ?? null } }];
+          return [{ marker, relation: relation.relation, statement: relation.evidence.statement, excerpt: capEvidenceExcerpt(relation.evidence.excerpt, EVIDENCE_EXCERPT_CAPS.reportPacket), source: { title: relation.evidence.sourceSnapshot.source.title, canonicalKey: relation.evidence.sourceSnapshot.source.canonicalKey, year: sourceMetadata.year ?? null, venue: sourceMetadata.venue ?? null, scope: snapshotScopeTypeOf(relation.evidence.sourceSnapshot.metadata), assessment: provenance.sourceAssessment ?? sourceMetadata.sourceAssessment ?? null } }];
         }).slice(0, 3),
       };
     });
@@ -1467,7 +1467,7 @@ export function createDurableResearchExecutionHandler(options: { provider?: Rese
 
     const briefEvidence = evidence.map((item, index) => ({
       marker: `E${index + 1}`, questionId: item.questionId, sourceId: item.sourceSnapshot.sourceId,
-      title: item.sourceSnapshot.source.title, statement: item.excerpt || item.statement,
+      title: item.sourceSnapshot.source.title, scope: snapshotScopeTypeOf(item.sourceSnapshot.metadata), statement: item.excerpt || item.statement,
     }));
     const excludedClaimIds = new Set(architecture.excludedClaimIds);
     const reportPackets = claimPackets.filter((claim) => !excludedClaimIds.has(claim.id));
@@ -1485,7 +1485,10 @@ export function createDurableResearchExecutionHandler(options: { provider?: Rese
     ];
     const directEvidenceMarkers = directEvidence.map((item) => item.marker);
     const auditBody = (report: string) => deterministicReportAudit({ report, evidenceRefs, claims: auditClaims, directEvidenceMarkers });
-    const bibliographySourceIdsFor = (body: string) => [...new Set(evidenceMarkersInReport(body).flatMap((marker) => evidence[marker - 1]?.sourceSnapshot.sourceId ? [evidence[marker - 1].sourceSnapshot.sourceId] : []))];
+    const citationSourcesFor = (body: string) => [...new Set(evidenceMarkersInReport(body))].flatMap((marker) => {
+      const sourceId = evidence[marker - 1]?.sourceSnapshot.sourceId;
+      return sourceId ? [{ marker: `E${marker}`, sourceId }] : [];
+    });
     let draft = state.draftReport && auditBody(state.draftReport).pass ? state.draftReport : null;
     let writerOverride = modelOverride;
     if (!draft && canWrite) {
@@ -1516,7 +1519,7 @@ export function createDurableResearchExecutionHandler(options: { provider?: Rese
     }
     const audit = async (report: string) => {
       if (!reserveFinalizationCall(limits)) return null;
-      const result = await auditFinalReportWithExistingRuntime({ ...finalizationInput, report, bibliographySourceIds: bibliographySourceIdsFor(report), methodology: methodology("auditor") });
+      const result = await auditFinalReportWithExistingRuntime({ ...finalizationInput, report, citationSources: citationSourcesFor(report), methodology: methodology("auditor") });
       recordResearchModelStage(state, result, { modelCallReserved: true, estimateRole: "research.report_auditor" });
       return result.value ? normalizeReportAuditDecision(result.value) : null;
     };
@@ -1546,8 +1549,14 @@ export function createDurableResearchExecutionHandler(options: { provider?: Rese
     const reportAuditPass = deterministicAudit.pass && modelAudit?.pass === true;
     if (!reportAuditPass) degradationCodes.add("research_report_quality_gate_failed");
     const needsEvidenceBrief = !deterministicAudit.pass || modelAudit?.pass === false;
+    const questionByClaim = new Map(selectedClaims.map((claim) => [claim.id, claim.questionId]));
+    const verifiedClaimsForBrief = needsEvidenceBrief && verifierAvailable ? reportPackets.flatMap((claim) => {
+      if (claim.status !== "verified" || verifierDecision.claims[claim.id]?.status !== "verified") return [];
+      const markers = [...new Set(claim.evidence.filter((item) => item.relation === "supports").map((item) => item.marker))];
+      return markers.length ? [{ id: claim.id, questionId: questionByClaim.get(claim.id) ?? null, statement: claim.statement, qualifiers: claim.qualifiers, markers }] : [];
+    }) : [];
     if (needsEvidenceBrief) {
-      reportBody = buildResearchEvidenceBrief({ questions: reportQuestions, evidence: briefEvidence });
+      reportBody = buildResearchEvidenceBrief({ questions: reportQuestions, evidence: briefEvidence, verifiedClaims: verifiedClaimsForBrief });
     }
     if (context.signal.aborted) return { kind: "cancelled", message: "研究已取消", checkpoint };
 
@@ -1555,19 +1564,20 @@ export function createDurableResearchExecutionHandler(options: { provider?: Rese
     reportBody = compacted.markdown;
     const citedEvidenceIds = compacted.evidenceIds;
     const citedEvidenceSet = new Set(citedEvidenceIds);
+    const displayedClaimIds = needsEvidenceBrief ? new Set(verifiedClaimsForBrief.map((claim) => claim.id)) : reportClaimIds;
     const citationMap = Object.fromEntries(Object.entries(fullCitationMap).flatMap(([claimId, entries]) => {
-      if (needsEvidenceBrief || !reportClaimIds.has(claimId)) return [];
+      if (!displayedClaimIds.has(claimId)) return [];
       const filtered = entries.filter((entry) => citedEvidenceSet.has(entry.evidenceId));
       return filtered.length > 0 ? [[claimId, filtered]] : [];
     }));
     const citedSnapshots = [...new Set(evidence.filter((item) => citedEvidenceSet.has(item.id)).map((item) => item.sourceSnapshotId))];
     const verificationSummary = { citationExistence: citedEvidenceIds.length > 0 ? "verified" : "needs_qualification", citationSupport: unsupportedClaims.length === 0 ? "verified" : "unsupported", citationAdequacy: conflictedClaims.length > 0 ? "conflicted" : citedSnapshots.length > 0 ? "verified" : "unsupported", unsupportedClaims: unsupportedClaims.length, conflictedClaims: conflictedClaims.length, needsQualification: qualifiedClaims.length, verificationRepairs: state.verificationRepairs, verifierAvailable, verifierReasons: claimStatuses, reportAuditPass, auditIssues: [...deterministicAudit.issues, ...(modelAudit?.issues ?? [])] };
-    const reportClaims = needsEvidenceBrief ? [] : selectedClaims.filter((claim) =>
-      reportClaimIds.has(claim.id) && claim.evidenceRelations.some((relation) => citedEvidenceSet.has(relation.evidenceId))
+    const reportClaims = selectedClaims.filter((claim) =>
+      displayedClaimIds.has(claim.id) && claim.evidenceRelations.some((relation) => citedEvidenceSet.has(relation.evidenceId))
     );
     const reportStructure = buildResearchReportStructure(reportClaims.map((claim) => ({ id: claim.id, statement: claim.statement, questionId: claim.questionId, questionTitle: claim.question?.title ?? null, evidenceRelations: claim.evidenceRelations.filter((relation) => citedEvidenceSet.has(relation.evidenceId)).map((relation) => ({ evidenceId: relation.evidenceId, sourceSnapshotId: relation.evidence.sourceSnapshotId, relation: relation.relation })) })));
     const qualityState = reportAuditPass && verifierAvailable ? "normal" : "degraded";
-    const reportDocument = { schemaVersion: "2", citationFormat: "evidence-marker-v1", title: `${needsEvidenceBrief ? "研究资料摘要" : "研究报告"}：${run.question}`, format: "markdown", body: reportBody, qualityState, architecture, claimRefs: reportClaims.map((claim) => claim.id), citationRefs: citedSnapshots, evidenceRefs: citedEvidenceIds, ...reportStructure };
+    const reportDocument = { schemaVersion: "2", citationFormat: "evidence-marker-v1", title: `${needsEvidenceBrief ? verifiedClaimsForBrief.length ? "证据核验结果" : "研究资料摘要" : "研究报告"}：${run.question}`, format: "markdown", body: reportBody, qualityState, architecture, claimRefs: reportClaims.map((claim) => claim.id), citationRefs: citedSnapshots, evidenceRefs: citedEvidenceIds, ...reportStructure };
     const contentHash = createHash("sha256").update(JSON.stringify({ reportDocument, citationMap, verificationSummary })).digest("hex");
     const graphMetrics = state.citationExpansion?.metrics ?? {};
     const visualMetrics = state.visualEvidence?.metrics ?? {};
