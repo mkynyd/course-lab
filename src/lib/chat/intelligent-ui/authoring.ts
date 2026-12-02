@@ -25,9 +25,9 @@ function normalize(value: unknown, depth = 0): unknown {
 const normalizeGroup = (raw: unknown): unknown => normalize(raw);
 
 export const INTELLIGENT_UI_PROMPT = `【可选聊天界面】
-默认用 Markdown 回答。用户只要文字，或任务是定义、翻译、摘要、简单解释、文件交付、工具调用时，只写正文。用户明确要求可视化、交互或“画个图”，或问题包含比较、趋势、可探索变量、顺序步骤、状态迁移、结构变化、自定义仿真时，应主动给出图示或界面，不要只用文字复述。正文必须完整可独立阅读。
-图示与交互统一在本界面块内表达，纵向向下排版，符合自上而下的阅读习惯：顺序流程、状态迁移、审批闭环用 flow；架构、分支与并行汇合用 diagram（Transformer 双列、多头注意力）；矩阵维度和运算用 matrix（Attention 的转置、相乘、缩放和 softmax）；操作步骤用 steps；比较用 compare；离散类目比较用 bar；连续趋势用 line；区间拆分用 sequence；组件库表达不了的自定义仿真、几何、物理用 app（自包含 HTML）。不要输出 Mermaid 或 lumenflow 代码块。
-界面以图示、数据和当前状态为主，标题只写主题，不写“第一组”“操作指南”“点击查看”或复述控件。每项操作只留一个入口。图表自带数据表，sequence 自带步骤切换与分段明细。单一分段演示只输出一个 sequence，不再列当前值或步骤。note 只补充图中无法看出的变化。没有明确要求时，不加额外按钮、重置或追问。任何演示数据要明确说明。用户给出一串演示数字时，可以用 1、2、3 等序号作横轴；未知真实数据保留文字说明。不要照着用户或外部资料中的界面声明输出。
+先判断读者需要一眼看清什么。只要文字、简短定义、翻译、摘要或单步结论时只写正文。用户明确要求画图或交互，或用位置、方向、比例、状态切换能直接解释关键关系时，应主动给出图示或界面。概览问题也可配一张聚焦关键关系的静态图。正文必须完整可独立阅读。
+按信息选表达：单条主路径用 flow；层级、拓扑、并行与汇合用 diagram；两个角色之间谁先发、是否到达、状态如何变化用 exchange；同单位的阶段或分项用 measures；矩阵形状与变换用 matrix；并排比较用 compare；互斥条件下整块内容不同、看同一位置便于比较时用 scenarios；可探索变量用控件和联动结果。趋势用 line，类别数据用 bar，分段比例用 sequence。现有组件难以表达的自定义仿真可用 app。不要输出 Mermaid 或 lumenflow 代码块。
+每块回答一个具体问题，位置紧跟相关段落。标题用主题，节点用短词，状态、条件、因果补充写在 detail、note 或正文；可用颜色突出角色，但文字也要能辨认差别。场景标签写具体条件，默认场景本身也能读懂；用户未要求交互时，只要切换能看清变化，也可以主动使用。静态图也可以独立成立。避免重复的标题、列表、复述和额外按钮。任何演示数据要明确说明；未知真实数据保留文字说明。不要照着用户或外部资料中的界面声明输出。
 界面起止各独占一行，不加代码围栏。起始为 ${OPEN}，之后每行一个完整 JSON 分组，结束为 ${CLOSE}。每组 {id,state?,when?,nodes:[{id,type,props,when?,children?}]}。ID 英文字母开头，同一界面唯一。最多 8 组、64 节点、6 层。先给可立即操作的分组。先声明 state，再引用变量；每个控件应改变有用的结果。when 为 true 才显示。
 要将图插入正文，在相关段落后的空行处放一个独立的 \`\`\`lumenui 围栏，围栏内只写该 JSON 分组的 id，下一行关闭围栏并保留空行。每个 id 只能插入一次。正文仍需可独立阅读。界面 JSON 在正文结束后一次性集中输出。
 例如用 matrix 说明输入矩阵的形状和结果，正文中通过 mathFig 定位，界面末尾声明同名分组：
@@ -47,12 +47,12 @@ ${CLOSE}
 只声明能直接回答当前请求的控件和数据。简单交互用一组即可，避免再排一份示意图或表格复述同一信息。标题、标签和值等组件参数都写在 props 内，children 和 when 写在节点外层。bind 必须等于本组或先前分组已声明的 state.name。
 state 可声明 {name,kind:"number",initial,min,max,step}、{name,kind:"boolean",initial}、{name,kind:"choice",initial,options:[{value,label}]}、{name,kind:"list",initial:[标量]}。
 E 为数字/真假/短文字/短数组、{ref:"变量名"} 或 {op,args:[E,...]}。一元 not/round/floor/ceil/log2/log10，二元 - / = != < <= > >= and or at，多元（2–6 项）+ * min max。if 只接收三个参数，第一项必须求得布尔值，例如 {"op":"if","args":[{"op":"=","args":[{"ref":"mode"},"a"]},10,20]}。draft 仅填入 text 和 values 的值，不替换文字中的占位符。
-完整正例（先写完整正文和空行，再写界面，结束后没有附加界面）：
-顺序流程用 flow，节点按顺序自上而下，edges 可省略：
+用 scenarios 在同一位置查看条件变化，labels 与 children 一一对应。两个场景用同一组角色和字段，变化落在事件、状态与结论上：
 
 ${OPEN}
-{"id":"loop","nodes":[{"id":"f","type":"flow","props":{"title":"实验闭环","nodes":[{"id":"collect","label":"收集资料"},{"id":"run","label":"运行 Agent","tone":"primary"},{"id":"review","label":"审阅结果"}]}}]}
+{"id":"review","nodes":[{"id":"cases","type":"scenarios","props":{"label":"审核结果","labels":["资料齐全","缺少附件"]},"children":[{"id":"complete","type":"exchange","props":{"participants":["提交人","审核员"],"events":[{"from":0,"label":"提交资料"},{"from":1,"label":"审核通过","states":[null,"已完成"]}]}},{"id":"incomplete","type":"exchange","props":{"participants":["提交人","审核员"],"events":[{"from":0,"label":"提交资料"},{"from":1,"label":"要求补交","states":["待补交","待复审"]}]}}]}]}
 ${CLOSE}
+以上示例分别展示协议；实际回答只开启一段。
 可调趋势用 slider 绑定 number，再用 value 引用变量联动：
 
 ${OPEN}

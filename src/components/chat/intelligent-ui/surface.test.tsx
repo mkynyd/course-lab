@@ -2,7 +2,7 @@ import { useRef } from "react";
 import { MarkdownContent } from "@/components/markdown/markdown-content";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { makeSurface, readUIGroup, type UIGroup } from "@/lib/chat/intelligent-ui/catalog";
+import { makeSurface, readStoredUI, readUIGroup, type UIGroup } from "@/lib/chat/intelligent-ui/catalog";
 import IntelligentSurface from "./surface";
 
 function surface(...descriptions: unknown[]) {
@@ -109,6 +109,74 @@ describe("one host renderer for unrelated chat output", () => {
     expect(screen.getByText("审阅结果")).toBeTruthy();
     const figure = screen.getByText("实验闭环").closest("figure")!;
     expect(figure.querySelector(".flex-col")).toBeTruthy();
+  });
+
+  it("renders an embedded flow with a single frame even for older long labels", () => {
+    const label = "等待对方完成手头工作，随后发出结束通知，并在收到确认以后关闭连接";
+    render(<IntelligentSurface surface={surface({
+      id: "flowg",
+      nodes: [{ id: "steps", type: "flow", props: { title: "关闭过程", nodes: [{ id: "wait", label }] } }],
+    })} />);
+    const figure = screen.getByText("关闭过程").closest("figure")!;
+    expect(figure.classList.contains("min-w-0")).toBe(true);
+    expect(figure.className).not.toContain("bg-");
+    expect(screen.queryByText(/图表文字超出长度限制/)).toBeNull();
+    expect(within(figure).getByText(label)).toBeTruthy();
+  });
+
+  it("replays native scenarios and switches the whole panel", () => {
+    const saved = surface({
+      id: "outcomes",
+      nodes: [{ id: "tabs", type: "scenarios", props: { label: "提交结果", labels: ["资料齐全", "缺少附件"] }, children: [
+        { id: "approved", type: "exchange", props: { participants: ["提交人", "审核员"], events: [
+          { from: 1, label: "审核通过", states: [null, "已完成"] },
+        ] } },
+        { id: "retry", type: "stack", props: {}, children: [
+          { id: "blocked", type: "exchange", props: { participants: ["提交人", "审核员"], events: [
+            { from: 0, label: "提交附件", outcome: "blocked", detail: "附件缺失" },
+          ] } },
+          { id: "note", type: "text", props: { text: "请补交附件" } },
+        ] },
+      ] }],
+    });
+    const replay = readStoredUI(JSON.stringify(saved));
+    expect(replay).toEqual(saved);
+    render(<IntelligentSurface surface={replay!} />);
+    const tabs = screen.getByRole("tablist", { name: "提交结果" });
+    expect(within(tabs).getByRole("tab", { name: "资料齐全", selected: true })).toBeTruthy();
+    expect(within(screen.getByRole("tabpanel")).getByText("已完成")).toBeTruthy();
+    fireEvent.mouseDown(within(tabs).getByRole("tab", { name: "缺少附件" }), { button: 0, ctrlKey: false });
+    expect(within(tabs).getByRole("tab", { name: "缺少附件", selected: true })).toBeTruthy();
+    expect(within(screen.getByRole("tabpanel")).getByText("请补交附件")).toBeTruthy();
+    expect(screen.getByText(/未到达/)).toBeTruthy();
+    expect(screen.queryByText("审核通过")).toBeNull();
+  });
+
+  it("discards an invalid scenario but keeps valid sibling content", () => {
+    const group = readUIGroup({
+      id: "mixed",
+      nodes: [
+        { id: "cases", type: "scenarios", props: { label: "结果", labels: ["A", "B"] }, children: [
+          { id: "reused", type: "text", props: { text: "有效场景" } },
+          { id: "bad", type: "exchange", props: { participants: ["A", "B"], events: [{ from: 3, label: "无效发送者" }] } },
+        ] },
+        { id: "reused", type: "text", props: { text: "保留说明" } },
+      ],
+    }, []);
+    expect(group?.nodes.map(({ id }) => id)).toEqual(["reused"]);
+  });
+
+  it("draws comparable bars at the supplied values, including zero", () => {
+    render(<IntelligentSurface surface={surface({
+      id: "schedule",
+      nodes: [{ id: "time", type: "measures", props: { title: "时间安排", unit: "分钟", items: [
+        { label: "准备", value: 5 }, { label: "练习", value: 10, detail: "独立完成" }, { label: "等待", value: 0 },
+      ] } }],
+    })} />);
+    const figure = screen.getByRole("figure", { name: "时间安排" });
+    const rows = within(figure).getAllByRole("listitem");
+    expect(rows.map((row) => row.querySelector<HTMLElement>('[style]')?.style.width)).toEqual(["50%", "100%", "0%"]);
+    expect(within(rows[1]).getByText("独立完成")).toBeTruthy();
   });
 
   it("anchors a validated matrix at the first matching Markdown slot", async () => {
