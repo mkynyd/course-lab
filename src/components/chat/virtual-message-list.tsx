@@ -1,6 +1,6 @@
 "use client";
 
-import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ArrowDown } from "lucide-react";
 import { MessageBubble } from "@/components/chat/message-bubble";
 import type { ChatUIStream } from "@/lib/chat/intelligent-ui/client-state";
@@ -80,14 +80,12 @@ export function VirtualMessageList({
   onSkillFollowUp,
   intelligentUIStream,
   onIntelligentDraft,
-  footer,
 }: {
   messages: ChatMessage[];
   onSaveArtifact?: SaveArtifact;
   onSkillFollowUp?: SkillFollowUp;
   intelligentUIStream?: ChatUIStream;
   onIntelligentDraft?: (text: string) => void;
-  footer?: ReactNode;
 }) {
   const parentRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
@@ -208,7 +206,6 @@ export function VirtualMessageList({
             onIntelligentDraft={onIntelligentDraft}
           />
         ))}
-        {footer}
       </div>
       {pinned && (
         <button

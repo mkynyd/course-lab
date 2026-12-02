@@ -8,12 +8,14 @@ import { TaskList } from "iconoir-react";
 import {
   Archive,
   BookOpen,
-  ExternalLink,
   FileText,
   GraduationCap,
   Lightbulb,
   Save,
 } from "lucide-react";
+import { CitationRow, type CitationSource } from "@/components/ui/citation-row";
+import { Message, messageActionClass } from "@/components/ui/message";
+import { ModelUsageDisclosure } from "./model-usage-disclosure";
 import { MarkdownContent } from "@/components/markdown/markdown-content";
 import { LoadingIndicator } from "@/components/workbench/loading-indicator";
 import type { OrbState } from "thinking-orbs";
@@ -94,56 +96,36 @@ const ARTIFACT_TYPES = [
   ["code_explanation", "代码说明"],
 ] as const;
 
-function sourceIcon(type: AgentSource["type"]) {
-  if (type === "web") return <ExternalLink size={12} />;
-  if (type === "project_file") return <FileText size={12} />;
-  if (type === "arxiv") return <BookOpen size={12} />;
-  if (type === "sciverse") return <BookOpen size={12} />;
-  return <Archive size={12} />;
-}
+const SOURCE_DETAILS = {
+  web: ["网页", undefined],
+  project_file: ["项目资料", FileText],
+  arxiv: ["arXiv", BookOpen],
+  sciverse: ["Sciverse", BookOpen],
+  artifact: ["项目成果", Archive],
+} as const;
 
-function MessageSources({ sources }: { sources?: AgentSource[] | null }) {
-  const visible = (sources ?? []).slice(0, 5);
-  if (visible.length === 0) return null;
+function toCitationSource(source: AgentSource, index: number): CitationSource {
+  const [label, Icon] = SOURCE_DETAILS[source.type] ?? SOURCE_DETAILS.web;
+  let url: URL | undefined;
+  if (source.url) {
+    try {
+      const parsed = new URL(source.url);
+      if (parsed.protocol === "https:" || parsed.protocol === "http:") url = parsed;
+    } catch {
+      // Old citations can have labels or malformed URLs. Keep their text readable.
+    }
+  }
+  const localHref = source.type === "project_file" && source.fileId
+    ? `/files/${encodeURIComponent(source.fileId)}`
+    : undefined;
 
-  return (
-    <div className="message-source-tray">
-      <div className="message-source-title">来源 · {sources?.length ?? 0}</div>
-      <div className="message-source-list">
-        {visible.map((source, index) => {
-          const label = source.title || source.url || source.fileId || `来源 ${index + 1}`;
-          const content = (
-            <>
-              {sourceIcon(source.type)}
-              <span className="max-w-[18rem] truncate">{label}</span>
-            </>
-          );
-          const className = "message-source-item";
-
-          return source.url ? (
-            <a
-              key={`${source.type}-${source.url}-${index}`}
-              href={source.url}
-              target="_blank"
-              rel="noreferrer"
-              className={className}
-            >
-              {content}
-            </a>
-          ) : (
-            <span key={`${source.type}-${source.fileId ?? source.artifactId ?? index}`} className={className}>
-              {content}
-            </span>
-          );
-        })}
-        {(sources?.length ?? 0) > visible.length && (
-          <span className="message-source-more">
-            +{(sources?.length ?? 0) - visible.length}
-          </span>
-        )}
-      </div>
-    </div>
-  );
+  return {
+    id: `source-${index}`,
+    title: source.title || url?.hostname || source.fileId || `来源 ${index + 1}`,
+    domain: url?.hostname.replace(/^www\./, "") || label,
+    href: url?.href ?? localHref,
+    icon: Icon && <Icon size={12} />,
+  };
 }
 
 const FOLLOW_UP_ACTIONS = [
@@ -229,10 +211,10 @@ function MessageBubbleComponent({
   const summaryParts: string[] = [];
   if (!isStreaming) {
     if (toolsUsed) summaryParts.push(`使用 ${toolsUsed} 个工具`);
-    if (sources?.length) summaryParts.push(`${sources.length} 个来源`);
   }
 
   if (!isUser && !isAssistant) return null;
+  const canShowSave = canSaveArtifact && Boolean(onSaveArtifact && id);
 
   async function saveArtifact() {
     if (!id || !onSaveArtifact) return;
@@ -250,133 +232,132 @@ function MessageBubbleComponent({
 
   return (
     <div className="w-full px-4 py-3 md:px-6 md:py-4">
-      <div
-        className={cn(
-          "mx-auto flex w-full max-w-[48rem]",
-          isUser && "justify-end"
-        )}
-      >
-        <div className={cn("min-w-0", isUser ? "flex w-full flex-col items-end" : "w-full")}>
-        {isAssistant && showProcess && (
-          <AssistantProcess
-            trace={process}
-            reasoningContent={reasoningContent}
-            isStreaming={isStreaming}
-            hasResponse={Boolean(content)}
-          />
-        )}
-
-        {isUser && attachments && attachments.length > 0 && (
-          <MessageAttachments attachments={attachments} />
-        )}
-
-        <div
-          ref={markdownRoot}
-          className={cn(
-            "chat-message-text",
-            isUser
-              ? "w-fit max-w-[85%] rounded-[22px] bg-[var(--color-interaction-active)] px-4 py-2.5 sm:max-w-[70%]"
-              : "w-full"
-          )}
-          data-cursor={
-            isAssistant && isStreaming && content && !toolStatus ? "true" : undefined
-          }
-        >
-          {content ? (
-            <MarkdownContent content={content} isStreaming={isStreaming} intelligentUISlots={isAssistant} />
-          ) : isStreaming && !showProcess ? (
-            <div className="py-1">
-              {toolStatus ? (
-                <LoadingIndicator size="sm" orb={toolStatus.orb} label={toolStatus.label} />
-              ) : (
-                <LoadingIndicator
-                  size="sm"
-                  orb="working"
-                  label="等待模型响应"
-                  detail="正在建立输出流"
-                />
-              )}
-            </div>
-          ) : null}
-          {isStreaming && content && toolStatus && (
-            <div className="py-1">
-              <LoadingIndicator size="sm" orb={toolStatus.orb} label={toolStatus.label} />
-            </div>
-          )}
-        </div>
-
-        {isAssistant && id && (intelligentUI || intelligentUIStream) && (
-          <MessageUI id={id} saved={intelligentUI} stream={intelligentUIStream} anchorRoot={markdownRoot} inlineMarkup={content.includes("```lumenui")} onDraft={onIntelligentDraft} />
-        )}
-
-        {isAssistant && !isStreaming && <MessageSources sources={sources} />}
-
-        {isAssistant && !isStreaming && content && sources && sources.length > 0 && (
-          <SkillFollowUpButtons onSkillFollowUp={onSkillFollowUp} />
-        )}
-
-        {canSaveArtifact && onSaveArtifact && id && (
-          <div className="mt-2">
-            <button
-              type="button"
-              onClick={() => setShowSave((current) => !current)}
-              className="flex items-center gap-1 rounded-[var(--radius-md)] px-2 py-1 text-xs text-[var(--color-text-tertiary)] hover:bg-[var(--color-interaction-hover)] hover:text-[var(--color-text-primary)]"
-              aria-expanded={showSave}
-            >
-              <Save size={12} />
-              保存为成果
-            </button>
-            {showSave && (
-              <div className="mt-2 flex flex-wrap items-center gap-2 border-t border-[var(--color-border-light)] pt-3">
-                <Input
-                  value={title}
-                  onChange={(event) => setTitle(event.target.value)}
-                  className="min-w-40 text-xs"
-                  maxLength={150}
-                  aria-label="成果标题"
-                />
-                <SelectMenu
-                  value={type}
-                  placeholder="成果类型"
-                  ariaLabel="成果类型"
-                  options={ARTIFACT_TYPES.map(([value, label]) => ({
-                    value,
-                    label,
-                  }))}
-                  onChange={setType}
-                  className="w-36"
-                />
-                <Button
+      <div className="mx-auto w-full max-w-[48rem]">
+        <Message
+          role={isUser ? "user" : "assistant"}
+          content={content}
+          streaming={isStreaming}
+          markdownRoot={markdownRoot}
+          actions={isAssistant && !isStreaming && (canShowSave || process?.modelUsage || sources?.length) ? (
+            <>
+              {canShowSave && (
+                <button
                   type="button"
-                  size="sm"
-                  variant="primary"
-                  disabled={saving || !title.trim()}
-                  onClick={saveArtifact}
+                  onClick={() => setShowSave((current) => !current)}
+                  className={messageActionClass}
+                  title="保存为成果"
+                  aria-label="保存为成果"
+                  aria-expanded={showSave}
                 >
-                  {saving && <Spinner data-icon="inline-start" />}
-                  {saving ? "保存中" : "保存"}
-                </Button>
+                  <Save size={17} aria-hidden />
+                </button>
+              )}
+              {process?.modelUsage && <ModelUsageDisclosure {...process.modelUsage} />}
+              {sources && sources.length > 0 && <CitationRow sources={sources.map(toCitationSource)} />}
+            </>
+          ) : undefined}
+        >
+          {isAssistant && showProcess && (
+            <AssistantProcess
+              trace={process}
+              reasoningContent={reasoningContent}
+              isStreaming={isStreaming}
+              hasResponse={Boolean(content)}
+            />
+          )}
+
+          {isUser && attachments && attachments.length > 0 && (
+            <MessageAttachments attachments={attachments} />
+          )}
+
+          <div
+            ref={markdownRoot}
+            className={cn(
+              "chat-message-text",
+              isUser
+                ? "w-fit max-w-[85%] rounded-[22px] bg-[var(--color-interaction-active)] px-4 py-2.5 sm:max-w-[70%]"
+                : "w-full"
+            )}
+          >
+            {content ? (
+              <MarkdownContent content={content} isStreaming={isStreaming} intelligentUISlots={isAssistant} />
+            ) : isStreaming && !showProcess ? (
+              <div className="py-1">
+                {toolStatus ? (
+                  <LoadingIndicator size="sm" orb={toolStatus.orb} label={toolStatus.label} />
+                ) : (
+                  <LoadingIndicator
+                    size="sm"
+                    orb="working"
+                    label="等待模型响应"
+                    detail="正在建立输出流"
+                  />
+                )}
+              </div>
+            ) : null}
+            {isStreaming && content && toolStatus && (
+              <div className="py-1">
+                <LoadingIndicator size="sm" orb={toolStatus.orb} label={toolStatus.label} />
               </div>
             )}
           </div>
-        )}
 
-        {isAssistant && downloads.size > 0 && <MessageDownloads files={[...downloads.values()]} />}
+          {isAssistant && id && (intelligentUI || intelligentUIStream) && (
+            <MessageUI id={id} saved={intelligentUI} stream={intelligentUIStream} anchorRoot={markdownRoot} inlineMarkup={content.includes("```lumenui")} onDraft={onIntelligentDraft} />
+          )}
 
-        {(summaryParts.length > 0 || tokenCount != null) && (
-          <div className="mt-1 flex items-center gap-1.5 text-xs text-[var(--color-text-tertiary)]">
-            {summaryParts.length > 0 && <span>{summaryParts.join(" · ")}</span>}
-            {summaryParts.length > 0 && tokenCount != null && (
-              <span aria-hidden>·</span>
-            )}
-            {tokenCount != null && (
-              <span className="font-mono">
-                {tokenCount.toLocaleString()} tokens
-              </span>
-            )}
+          {isAssistant && !isStreaming && content && sources && sources.length > 0 && (
+            <SkillFollowUpButtons onSkillFollowUp={onSkillFollowUp} />
+          )}
+
+          {isAssistant && downloads.size > 0 && <MessageDownloads files={[...downloads.values()]} />}
+
+          {(summaryParts.length > 0 || tokenCount != null) && (
+            <div className="mt-1 flex items-center gap-1.5 text-xs text-[var(--color-text-tertiary)]">
+              {summaryParts.length > 0 && <span>{summaryParts.join(" · ")}</span>}
+              {summaryParts.length > 0 && tokenCount != null && (
+                <span aria-hidden>·</span>
+              )}
+              {tokenCount != null && (
+                <span className="font-mono">
+                  {tokenCount.toLocaleString()} tokens
+                </span>
+              )}
+            </div>
+          )}
+        </Message>
+        {canShowSave && showSave && (
+          <div className="mt-2 flex flex-wrap items-center gap-2 border-t border-[var(--color-border-light)] pt-3">
+            <Input
+              value={title}
+              onChange={(event) => setTitle(event.target.value)}
+              className="min-w-40 text-xs"
+              maxLength={150}
+              aria-label="成果标题"
+            />
+            <SelectMenu
+              value={type}
+              placeholder="成果类型"
+              ariaLabel="成果类型"
+              options={ARTIFACT_TYPES.map(([value, label]) => ({
+                value,
+                label,
+              }))}
+              onChange={setType}
+              className="w-36"
+            />
+            <Button
+              type="button"
+              size="sm"
+              variant="primary"
+              disabled={saving || !title.trim()}
+              onClick={saveArtifact}
+            >
+              {saving && <Spinner data-icon="inline-start" />}
+              {saving ? "保存中" : "保存"}
+            </Button>
           </div>
         )}
-      </div>
       </div>
     </div>
   );
@@ -385,7 +366,7 @@ function MessageBubbleComponent({
 export const MessageBubble = memo(
   MessageBubbleComponent,
   (previous, next) => {
-    if (previous.id !== next.id || previous.isStreaming !== next.isStreaming ||
+    if (previous.id !== next.id || previous.role !== next.role || previous.isStreaming !== next.isStreaming ||
         previous.intelligentUI !== next.intelligentUI || previous.intelligentUIStream !== next.intelligentUIStream ||
         previous.onIntelligentDraft !== next.onIntelligentDraft) {
       return false;
@@ -408,7 +389,8 @@ export const MessageBubble = memo(
       previous.toolsUsed === next.toolsUsed &&
       previous.process === next.process &&
       previous.artifactDownloads === next.artifactDownloads &&
-      previous.onSaveArtifact === next.onSaveArtifact
+      previous.onSaveArtifact === next.onSaveArtifact &&
+      previous.onSkillFollowUp === next.onSkillFollowUp
     );
   }
 );

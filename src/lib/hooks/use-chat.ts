@@ -42,11 +42,6 @@ export interface AgentSessionState {
   };
   suggestions: Array<{ skillId: string; label: string; reason: string }>;
   webAccess?: { mode: "auto" | "manual"; reason: string };
-  modelAdapter?: {
-    provider: import("@/lib/chat/model-catalog").ChatModelProvider;
-    model: string;
-    fallback: "native_tools" | "xml_dsml_fallback" | "json_action" | "prefetch_tools" | "none";
-  };
 }
 
 export interface ChatMessage {
@@ -154,7 +149,6 @@ export function useChat(options: UseChatOptions = {}) {
   const [model, setModel] = useState(() => chatModelForPreference(options.model));
   const [selectionMode, setSelectionMode] = useState<"auto" | "manual">("auto");
   const [executionProfile, setExecutionProfile] = useState<ExecutionProfile>("balanced");
-  const [activeExecution, setActiveExecution] = useState<{ selectionMode: "auto" | "manual"; executionProfile: ExecutionProfile } | null>(null);
   const catalog = useQuery({
     queryKey: queryKeys.chatModels,
     staleTime: 60_000,
@@ -229,9 +223,6 @@ export function useChat(options: UseChatOptions = {}) {
   const performSend = useCallback(
     async (input: SendMessageInput) => {
       if (modelBlockedReason) { setError(modelBlockedReason); return false; }
-      // Capture the execution configuration at request time. Later slider moves
-      // only affect the next request, never a running ModelBinding.
-      setActiveExecution({ selectionMode, executionProfile });
       const attachments = input.attachments || [];
       const content = input.content.trim() || (attachments.length > 0 ? "请阅读附件。" : "");
       if (!content.trim() && attachments.length === 0) return;
@@ -577,17 +568,6 @@ export function useChat(options: UseChatOptions = {}) {
                 setAgentSession((current) => ({
                   ...current,
                   webAccess: { mode: event.mode, reason: event.reason },
-                }));
-                return;
-              }
-              if (event.type === "model_adapter_selected") {
-                setAgentSession((current) => ({
-                  ...current,
-                  modelAdapter: {
-                    provider: event.provider,
-                    model: event.model,
-                    fallback: event.fallback,
-                  },
                 }));
                 return;
               }
@@ -962,7 +942,6 @@ export function useChat(options: UseChatOptions = {}) {
     setModel(chatModelForPreference(options.projectId ? options.model : undefined));
     setSelectionMode("auto");
     setExecutionProfile("balanced");
-    setActiveExecution(null);
     setMessages([]);
     setConversationId(undefined);
     setUsage(null);
@@ -984,7 +963,6 @@ export function useChat(options: UseChatOptions = {}) {
       conversationIdRef.current = nextConversationId;
       setConversationId(nextConversationId);
       setMessages(nextMessages);
-      setActiveExecution(null);
       if (settings?.model) {
         setModel(chatModelForPreference(settings.model));
         setSelectionMode("manual");
@@ -1009,7 +987,6 @@ export function useChat(options: UseChatOptions = {}) {
     model,
     selectionMode,
     executionProfile,
-    activeExecution,
     availableModels,
     modelBlockedReason,
     thinkingEnabled,

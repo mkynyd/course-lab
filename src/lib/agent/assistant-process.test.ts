@@ -7,6 +7,26 @@ import {
 } from "./assistant-process";
 
 describe("assistant process trace", () => {
+  it("hydrates the model recorded for this response, including older adapter events", () => {
+    const event = { type: "model_adapter_selected", model: "deepseek-flash", provider: "bailian", fallback: "native_tools" };
+    const stored = (value: unknown) => ({
+      type: "agent_event", payload: { eventJson: JSON.stringify(value) },
+    });
+    const completion = { type: "run_completed", payload: {} };
+    expect(hydrateAssistantProcess([stored(event), completion])?.modelUsage).toEqual({
+      model: "deepseek-flash", provider: "bailian",
+    });
+    const trace = hydrateAssistantProcess([
+      stored(event),
+      stored({ ...event, model: "qwen4-max", selectionMode: "auto", executionProfile: "deep" }),
+      completion,
+    ]);
+    expect(trace?.modelUsage).toEqual({
+      model: "qwen4-max", provider: "bailian", mode: "auto", profile: "deep",
+    });
+    expect(trace?.status).toBe("completed");
+  });
+
   it("hydrates a validated download reference from tool completion and rejects external URLs", () => {
     const event = { type: "tool_completed" as const, executionId: "export-1", resultSummary: {
       artifactId: "a", filename: "中文教案.docx", format: "docx", downloadUrl: "/api/artifacts/a/export?format=docx",

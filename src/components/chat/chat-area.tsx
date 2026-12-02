@@ -9,7 +9,6 @@ import { ChatInput } from "@/components/chat/chat-input";
 import { VirtualMessageList } from "@/components/chat/virtual-message-list";
 import { onNewChat } from "@/lib/chat/new-chat-event";
 import { TokenUsageBar } from "@/components/chat/token-usage-bar";
-import { ModelUsageDisclosure } from "@/components/chat/model-usage-disclosure";
 import { ContextBudgetWarning } from "@/components/chat/context-budget-warning";
 import { AlertCircle } from "lucide-react";
 import type { AgentSource } from "@/lib/agent/sources";
@@ -55,7 +54,6 @@ export function ChatArea({
     model,
     selectionMode,
     executionProfile,
-    activeExecution,
     availableModels,
     modelBlockedReason,
     reasoningEffort,
@@ -218,17 +216,6 @@ export function ChatArea({
           intelligentUIStream={intelligentUIStream}
           onIntelligentDraft={onIntelligentDraft}
           onSkillFollowUp={handleSkillFollowUp}
-          footer={activeExecution && agentSession.modelAdapter && !isStreaming && (
-            <div className="px-4 md:px-6">
-              <ModelUsageDisclosure
-                className="mx-auto max-w-[48rem]"
-                mode={activeExecution.selectionMode}
-                profile={activeExecution.executionProfile}
-                actualProvider={agentSession.modelAdapter.provider}
-                actualModel={agentSession.modelAdapter.model}
-              />
-            </div>
-          )}
         />
       )}
 

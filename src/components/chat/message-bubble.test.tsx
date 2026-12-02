@@ -1,7 +1,10 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
 import { MessageBubble } from "./message-bubble";
 import type { AssistantProcessTrace } from "@/lib/agent/assistant-process";
+
+const copyText = vi.hoisted(() => vi.fn<(content: string) => Promise<void>>().mockResolvedValue(undefined));
+vi.mock("@/lib/browser/copy-text", () => ({ copyText }));
 
 const trace: AssistantProcessTrace = {
   status: "completed",
@@ -125,5 +128,52 @@ describe("MessageBubble 思考过程渲染", () => {
 
     expect(reasoningSurfaces()).toHaveLength(0);
     expect(document.querySelector(".assistant-process")).toBeNull();
+  });
+});
+
+
+describe("消息操作", () => {
+  it("复制用户原文，并在流式结束后提供回复的复制和实际模型", async () => {
+    const { rerender } = render(
+      <>
+        <MessageBubble role="user" content="**原始问题**" />
+        <MessageBubble role="assistant" content="回复" isStreaming />
+      </>
+    );
+    fireEvent.click(screen.getByRole("button", { name: "复制消息" }));
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("已复制"));
+    expect(copyText).toHaveBeenCalledWith("**原始问题**");
+    expect(screen.queryByRole("button", { name: "复制回复" })).toBeNull();
+    rerender(
+      <>
+        <MessageBubble role="user" content="**原始问题**" />
+        <MessageBubble role="assistant" content="回复" process={{
+          status: "completed", tools: [],
+          modelUsage: { model: "qwen4-max", provider: "bailian", mode: "manual" },
+        }} />
+      </>
+    );
+    fireEvent.click(screen.getByRole("button", { name: "复制回复" }));
+    await waitFor(() => expect(copyText).toHaveBeenCalledWith("回复"));
+    fireEvent.click(screen.getByRole("button", { name: /^模型使用/ }));
+    expect(within(screen.getByRole("dialog", { name: "模型使用" })).getByText("阿里云百炼")).toBeVisible();
+    expect(screen.queryByRole("button", { name: "思考过程" })).toBeNull();
+  });
+
+  it("展开全部来源并保留网页、项目资料和无链接的历史来源", () => {
+    render(<MessageBubble role="assistant" content="回复" sources={[
+      { type: "web", title: "网页证据", url: "https://example.com/1" },
+      { type: "project_file", title: "资料证据", fileId: "my file" },
+      { type: "web", title: "无链接的出处", url: "javascript:void(0)" },
+      { type: "web", title: "补充一", url: "https://example.com/4" },
+      { type: "web", title: "补充二", url: "https://example.com/5" },
+    ]} />);
+    fireEvent.click(screen.getByRole("button", { name: "5 个来源" }));
+    expect(screen.getByRole("link", { name: /网页证据/ })).toHaveAttribute("href", "https://example.com/1");
+    expect(screen.getByRole("link", { name: /资料证据/ })).toHaveAttribute("href", "/files/my%20file");
+    expect(screen.getByText("无链接的出处")).toBeVisible();
+    expect(screen.queryByRole("link", { name: /无链接的出处|补充二/ })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "查看全部 5 个来源" }));
+    expect(screen.getByRole("link", { name: /补充二/ })).toBeVisible();
   });
 });
