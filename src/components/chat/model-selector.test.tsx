@@ -66,7 +66,7 @@ describe("ModelSelector", () => {
     await user.click(model);
     expect(trigger).toHaveTextContent("Qwen3.8-Flash");
     expect(model).toHaveAttribute(desktop ? "aria-checked" : "aria-pressed", "true");
-    await user.click(screen.getByRole("button", { name: desktop ? /^自动/ : "自动", exact: !desktop }));
+    await user.click(screen.getByRole("button", { name: desktop ? /^自动/ : /^自动$/ }));
     expect(trigger).toHaveTextContent("自动 · 均衡");
     expect(model).toHaveAttribute(desktop ? "aria-checked" : "aria-pressed", "false");
   });
