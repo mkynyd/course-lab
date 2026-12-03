@@ -193,12 +193,7 @@ export async function runAgentLoop(input: AgentLoopInput): Promise<AgentLoopResu
               const existing = new Set(original.map(({ id }) => id));
               const suffix = repaired.groups.filter(({ id }) => !existing.has(id))
                 .map(({ id }) => "\n\n```lumenui\n" + id + "\n```\n").join("");
-              if (suffix) input.onModelEvent?.({ type: "text_delta", text: suffix });
-              const base = roundResult;
-              roundResult = { ...base, events: base.events.pipeThrough(new TransformStream<ProviderStreamEvent, ProviderStreamEvent>({
-                transform(event, controller) { controller.enqueue(event); },
-                flush(controller) { if (suffix) controller.enqueue({ type: "text_delta", text: suffix }); },
-              })) };
+              roundResult = appendRoundText(roundResult, suffix, input.onModelEvent);
               roundUI = { surface: repaired, round: repairRound };
               ui.onPreview(repairRound, repaired.groups, false);
             }
@@ -207,6 +202,10 @@ export async function runAgentLoop(input: AgentLoopInput): Promise<AgentLoopResu
           if (input.signal.aborted) return cancelled(roundResult, loopUsage);
           logger.warn("intelligent UI repair unavailable", { executionId: input.context.agentExecutionId, errorName: error instanceof Error ? error.name : "unknown" });
         }
+      }
+      const diagnostics = uiParser?.diagnostics();
+      if (!roundUI && diagnostics?.declaration && (diagnostics.rejection || diagnostics.droppedGroups)) {
+        roundResult = appendRoundText(roundResult, "\n\n> 这次图示未能生成，正文步骤可继续阅读。\n", input.onModelEvent);
       }
       return {
         status: "completed",
@@ -453,6 +452,16 @@ async function bufferRound(
   if (signal.aborted) throw abortError();
   if (parser) publish(parser.finish());
   return { ...round, events: replay(events) };
+}
+
+function appendRoundText(round: ProviderRound, text: string, forward?: AgentLoopInput["onModelEvent"]): ProviderRound {
+  if (!text) return round;
+  const delta: ProviderStreamEvent = { type: "text_delta", text };
+  forward?.(delta);
+  return { ...round, events: round.events.pipeThrough(new TransformStream<ProviderStreamEvent, ProviderStreamEvent>({
+    transform(event, controller) { controller.enqueue(event); },
+    flush(controller) { controller.enqueue(delta); },
+  })) };
 }
 
 function replay(events: ProviderStreamEvent[]) {

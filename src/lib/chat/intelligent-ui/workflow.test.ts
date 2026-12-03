@@ -35,6 +35,17 @@ describe("intelligent UI workflow", () => {
     expect(applyUIRepair(wrap(flow), [], parser.repairCandidates(), "answer")?.groups[0]).toEqual(flow);
   });
 
+  it("records a malformed first line even when its nesting exceeds the parser limit", () => {
+    let value: unknown = 1;
+    for (let depth = 0; depth < 20; depth++) value = { op: "if", args: [true, value, 0] };
+    const parser = new IntelligentUIAuthoring();
+    parser.push(wrap({ id: "too_deep", nodes: [{ id: "value", type: "value", props: { label: "下一步", value } }] }));
+    parser.finish();
+    const candidate = parser.repairCandidates()[0];
+    expect(candidate.raw).toContain('"id":"too_deep"');
+    expect(candidate.issues[0].expected).toContain("Flatten nested conditions");
+  });
+
   it("keeps validated neighbors while repairing a malformed sibling", () => {
     const value = { id: "summary", type: "value", props: { label: "结果", value: 17 } };
     const damaged = { ...flow, nodes: [value, { ...flow.nodes[0], props: { nodes: [] } }] };
