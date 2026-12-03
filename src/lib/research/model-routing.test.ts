@@ -4,12 +4,12 @@ import { researchModelConfiguration, resolveCommanderModel, selectResearchModel 
 describe("research model routing", () => {
   afterEach(() => vi.unstubAllEnvs());
 
-  it("routes all default roles through the Deep Research-only Kimi model", () => {
-    expect(selectResearchModel("research.worker")).toMatchObject({ provider: "bailian", model: "kimi-k3.1-pro", source: "default" });
+  it("reserves the Deep Research-only model for synthesis", () => {
+    expect(selectResearchModel("research.worker")).toMatchObject({ provider: "bailian", model: "qwen3.8-flash", source: "default" });
     expect(selectResearchModel("research.synthesizer")).toMatchObject({ provider: "bailian", model: "kimi-k3.1-pro", reasoningEffort: "max" });
-    expect(selectResearchModel("research.claim_extractor")).toMatchObject({ provider: "bailian", model: "kimi-k3.1-pro", reasoningEffort: "high" });
-    // 视觉证据复用同一活跃多模态模型，thinking 由 model-stage 统一关闭。
-    expect(selectResearchModel("research.visual_evaluator")).toMatchObject({ provider: "bailian", model: "kimi-k3.1-pro", reasoningEffort: "high" });
+    expect(selectResearchModel("research.claim_extractor")).toMatchObject({ provider: "bailian", model: "qwen3.8-flash", reasoningEffort: "high" });
+    expect(selectResearchModel("research.visual_evaluator")).toMatchObject({ provider: "bailian", model: "qwen3.8-flash", reasoningEffort: "high" });
+    expect(selectResearchModel("research.report_auditor")).toMatchObject({ provider: "bailian", model: "deepseek-flash" });
   });
 
   it("exposes all role assignments as structured configuration", () => {

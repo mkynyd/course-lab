@@ -75,7 +75,7 @@ describe("research model stage contracts", () => {
     expect(result).toMatchObject({
       value: null,
       attempted: true,
-      model: "kimi-k3.1-pro",
+      model: "qwen3.8-flash",
     });
     expect(prisma.message.findUnique).not.toHaveBeenCalled();
   });

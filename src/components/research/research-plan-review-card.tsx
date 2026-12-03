@@ -104,7 +104,6 @@ export function ResearchPlanReviewCard({
       <details className="mt-4">
         <summary className="cursor-pointer select-none text-xs text-[var(--color-text-tertiary)] hover:text-[var(--color-text-secondary)]">计划详情（范围 / 来源策略 / 预期产出 / 完成标准）</summary>
         <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <PlanMeta label="研究强度" value={plan.researchIntensity} />
           <PlanMeta label="目标时间" value={plan.targetTimeRange ?? plan.timeRange ?? "未限定"} />
           {plan.evidenceTimeRange ? <PlanMeta label="证据时间" value={plan.evidenceTimeRange} /> : null}
           <PlanMeta label="领域 Profile" value={plan.domainProfile?.name ?? "通用研究"} />

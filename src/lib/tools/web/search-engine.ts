@@ -19,6 +19,7 @@ export interface WebSearchResult {
   summary: string;
   sources: Array<{ url: string; title?: string }>;
   query: string;
+  discoveryExcerpts?: Record<string, string>;
   [key: string]: unknown;
 }
 
@@ -215,6 +216,7 @@ function buildVerifiedResult(
       )
       .join("\n\n"),
     sources: relevant.map(({ url, title }) => ({ url, title })),
+    discoveryExcerpts: Object.fromEntries(relevant.map(({ url, snippet }) => [url, snippet])),
     query,
   };
 }
@@ -231,6 +233,7 @@ export function buildAnySearchResult(response: AnySearchResponse, query: string)
       })
       .join("\n\n"),
     sources: items.map(({ url, title }) => ({ url, title })),
+    discoveryExcerpts: Object.fromEntries(items.map((item) => [item.url, (item.snippet || item.content).slice(0, 800)])),
     query,
   };
 }

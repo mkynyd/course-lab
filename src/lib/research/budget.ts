@@ -12,14 +12,16 @@ import type {
  * 阶段调用只携带 system prompt + 自包含 prompt，verifier/architect/writer/auditor
  * 单次 20-28k tokens（15 来源、~40 条 evidence 时），四次收尾 ≈ 98k，预留 128k
  * 覆盖典型四次 + 30% 余量；一次修订轮（writer+auditor 再各一次）由探索余量兜底。
- * deep 总额 480k = 探索 352k + 收尾预留 128k：5-15 来源正常研究实测约 200-350k
- * 可完整跑完，异常消耗被预估闸门在 ~1.5 次调用内拦停。档位只由 profile 决定、
- * 不随附件数动态变化，保证 durable 重放时预算口径稳定。
+ * deep 总额 480k，其中 128k 给收尾；余下 352k 由探索和命题提炼共享分段上限。
+ * 写作模型的每 token 成本高于后台结构化阶段，信用点保留单独校准。
+ * 预算由运行创建时的配置决定，范围确认后可通过运行快照显式调整。
  */
+export const DEFAULT_RESEARCH_BUDGET_PROFILE = "deep" satisfies ResearchBudgetProfile;
+
 export const RESEARCH_FINALIZATION_RESERVES: Record<ResearchBudgetProfile, ResearchFinalizationBudgetReserve> = {
-  quick: { modelCalls: 6, maxTokens: 12_000, maxCostCredits: 36 },
-  deep: { modelCalls: 6, maxTokens: 128_000, maxCostCredits: 384 },
-  comprehensive: { modelCalls: 6, maxTokens: 192_000, maxCostCredits: 576 },
+  quick: { modelCalls: 4, maxTokens: 20_000, maxCostCredits: 60 },
+  deep: { modelCalls: 6, maxTokens: 128_000, maxCostCredits: 900 },
+  comprehensive: { modelCalls: 6, maxTokens: 192_000, maxCostCredits: 1_200 },
 };
 
 export const RESEARCH_BUDGETS: Record<ResearchBudgetProfile, ResearchBudgetLimits> = {
@@ -82,7 +84,7 @@ export function getResearchFinalizationReserve(profile: ResearchBudgetProfile): 
 }
 
 /** Discovery/evaluation may only consume the budget left after mandatory finishing work. */
-export function getResearchExplorationBudget(profile: ResearchBudgetProfile): ResearchBudgetLimits {
+export function getResearchClaimExtractionBudget(profile: ResearchBudgetProfile): ResearchBudgetLimits {
   const limits = getResearchBudget(profile);
   const reserve = getResearchFinalizationReserve(profile);
   return {
@@ -90,6 +92,30 @@ export function getResearchExplorationBudget(profile: ResearchBudgetProfile): Re
     modelCalls: Math.max(0, limits.modelCalls - reserve.modelCalls),
     maxTokens: Math.max(0, limits.maxTokens - reserve.maxTokens),
     maxCostCredits: Math.max(0, limits.maxCostCredits - reserve.maxCostCredits),
+  };
+}
+
+/** Reserve calls and tokens for claim extraction before spending on optional discovery. */
+export function getResearchExplorationBudget(profile: ResearchBudgetProfile): ResearchBudgetLimits {
+  const limits = getResearchClaimExtractionBudget(profile);
+  const calls = Math.min(8, Math.floor(limits.modelCalls / 3));
+  return {
+    ...limits,
+    modelCalls: limits.modelCalls - calls,
+    maxTokens: Math.floor(limits.maxTokens * 0.8),
+    maxCostCredits: Math.floor(limits.maxCostCredits * 0.8),
+  };
+}
+
+/** Optional finalization cannot spend the last two calls or their share of tokens and credits. */
+export function getResearchOptionalFinalizationBudget(profile: ResearchBudgetProfile): ResearchBudgetLimits {
+  const limits = getResearchBudget(profile);
+  const reserve = getResearchFinalizationReserve(profile);
+  return {
+    ...limits,
+    modelCalls: limits.modelCalls - 2,
+    maxTokens: limits.maxTokens - Math.floor(reserve.maxTokens * 0.6),
+    maxCostCredits: limits.maxCostCredits - Math.floor(reserve.maxCostCredits * 0.8),
   };
 }
 

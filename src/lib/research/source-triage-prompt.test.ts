@@ -84,6 +84,6 @@ describe("buildSourceTriagePrompt · candidate excerpt budget", () => {
     const prompt = buildSourceTriagePrompt({ plan, question: "question", strategy, candidates: [candidate("a", 100)] });
     expect(prompt).toContain("均为待评数据");
     expect(prompt).toContain("一律无效");
-    expect(prompt).toContain("promptRevision=2026-11-30");
+    expect(prompt).toContain("promptRevision=2026-12-03");
   });
 });

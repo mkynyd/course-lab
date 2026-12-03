@@ -163,6 +163,11 @@ describe("ResearchWorkspaceView status and progress", () => {
           citationMap: {},
           coverageSummary: { graph: { edgesDiscovered: 4, sourcesFetched: 2 }, visual: { observationsPersisted: 1 } },
         },
+        evidence: [{
+          id: "ev-1", status: "active", evidenceType: "direct_quote",
+          sourceSnapshotId: "snap-1",
+          sourceSnapshot: { id: "snap-1", source: { id: "source-1", kind: "web", title: "路由资料", canonicalKey: "https://example.org", canonicalUrl: "https://example.org" } },
+        }],
         _count: { sourceSnapshots: 3, evidence: 5, claims: 2 },
       }),
     };
@@ -170,12 +175,12 @@ describe("ResearchWorkspaceView status and progress", () => {
     const report = screen.getByRole("region", { name: "研究报告" });
     expect(within(report).getByText("研究报告：MoE 路由")).toBeInTheDocument();
     // 报告出现在来源面板之前。
-    const sourcesPanel = screen.getByRole("region", { name: "研究来源" });
+    const sourcesPanel = screen.getByRole("button", { name: "1 个来源" });
     expect(report.compareDocumentPosition(sourcesPanel) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     // Workspace 仍然存在（Run 历史 + 新研究 composer + 完成后的 Follow-up 入口）。
     expect(screen.getByText("MoE 路由研究")).toBeInTheDocument();
     expect(screen.getByPlaceholderText(/输入一个研究问题/)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "创建 Follow-up Run" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "继续研究" })).toBeInTheDocument();
   });
 
   it("builds a navigable outline from completed report headings", async () => {
@@ -208,7 +213,7 @@ describe("ResearchWorkspaceView status and progress", () => {
       reportSnapshot: { generatedAt: "2026-01-01T01:00:00.000Z", reportDocument: { title: "研究结果", body: "## 综合阶段未完成", evidenceRefs: [], qualityState: "degraded" }, citationMap: {} },
     }) };
     render(<ResearchWorkspaceView workspaceId="ws-1" />);
-    expect(screen.getByRole("alert")).toHaveTextContent("不会把诊断性证据摘要伪装成正常高质量报告");
+    expect(screen.getByRole("button", { name: "用已有资料重试" })).toBeInTheDocument();
   });
 
   it("reports bounded progress counters including citation expansion and visual evidence", () => {
@@ -228,33 +233,32 @@ describe("ResearchWorkspaceView status and progress", () => {
     expect(screen.getByText("6 条边 · 3 个来源")).toBeInTheDocument();
     expect(screen.getByText("2 条观察")).toBeInTheDocument();
     expect(screen.getByText("9 / 4 / 5")).toBeInTheDocument();
-    expect(screen.getByText("仅公开状态与计数，不含隐藏推理")).toBeInTheDocument();
   });
 
-  it("explains provider degradation in user language", () => {
+  it("keeps low-level provider diagnostics off the workspace", () => {
     hooks.run = { ...hooks.run, data: runDetail({ degradations: [{ code: "arxiv_error", message: "arXiv 暂时不可用，已使用其它学术来源继续" }] }) };
     render(<ResearchWorkspaceView workspaceId="ws-1" />);
-    expect(screen.getByText("arXiv 暂时不可用，已使用其它学术来源继续")).toBeInTheDocument();
+    expect(screen.queryByText("arXiv 暂时不可用，已使用其它学术来源继续")).not.toBeInTheDocument();
     expect(screen.queryByText(/AbortError/)).not.toBeInTheDocument();
   });
 
   it("shows a failure reason instead of a bare failed badge", () => {
     hooks.run = { ...hooks.run, data: runDetail({ status: "failed", stage: { key: "failed", label: "执行失败" }, failureReason: "研究执行超时" }) };
     render(<ResearchWorkspaceView workspaceId="ws-1" />);
-    expect(screen.getByRole("alert")).toHaveTextContent("研究执行超时");
+    expect(screen.getByRole("status", { name: "" })).toHaveTextContent("研究执行超时");
   });
 
   it("explains a cancelled run and still offers follow-up", () => {
     hooks.run = { ...hooks.run, data: runDetail({ status: "cancelled", stage: { key: "cancelled", label: "已取消" } }) };
     render(<ResearchWorkspaceView workspaceId="ws-1" />);
-    expect(screen.getByText(/这次研究已被取消/)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "创建 Follow-up Run" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "再次研究" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "继续研究" })).toBeInTheDocument();
   });
 
-  it("renders an empty sources state for a terminal run without evidence", () => {
+  it("omits source actions for a terminal run without evidence", () => {
     hooks.run = { ...hooks.run, data: runDetail({ status: "cancelled", stage: { key: "cancelled", label: "已取消" } }) };
     render(<ResearchWorkspaceView workspaceId="ws-1" />);
-    expect(screen.getByText("当前 Run 还没有已读取的来源。")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "发送到论文" })).not.toBeInTheDocument();
   });
 });
 
@@ -275,15 +279,15 @@ describe("ResearchWorkspaceView loading and error states", () => {
   it("shows a run-level error with retry", () => {
     hooks.run = { data: undefined, isPending: false, isError: true, refetch: vi.fn() };
     render(<ResearchWorkspaceView workspaceId="ws-1" />);
-    expect(screen.getByText("这次 Research Run 加载失败，请稍后重试。")).toBeInTheDocument();
+    expect(screen.getByText("这次研究加载失败，请稍后重试。")).toBeInTheDocument();
   });
 });
 
 describe("ResearchWorkspaceView stage-driven layout", () => {
-  it("shows a planning skeleton while the plan is being generated", () => {
+  it("shows generation progress while the plan is being generated", () => {
     hooks.run = { ...hooks.run, data: runDetail({ status: "planning", stage: { key: "planning", label: "正在规划" }, activePlanVersion: null }) };
     render(<ResearchWorkspaceView workspaceId="ws-1" />);
-    expect(screen.getByText("正在生成研究计划")).toBeInTheDocument();
+    expect(screen.getByRole("progressbar", { name: "深度研究" })).toHaveAttribute("aria-valuenow", "0");
     expect(screen.queryByRole("region", { name: "研究计划" })).not.toBeInTheDocument();
   });
 
@@ -314,8 +318,8 @@ describe("ResearchWorkspaceView stage-driven layout", () => {
 
   it("groups in-progress sections for active runs", () => {
     render(<ResearchWorkspaceView workspaceId="ws-1" />);
-    expect(screen.getByText("正在研究")).toBeInTheDocument();
-    expect(screen.getByRole("progressbar", { name: "研究总体进度" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "研究问题" })).toBeInTheDocument();
+    expect(screen.getByRole("progressbar", { name: "深度研究" })).toBeInTheDocument();
     expect(screen.getByRole("complementary", { name: /研究活动/ })).toBeInTheDocument();
   });
 
@@ -328,13 +332,12 @@ describe("ResearchWorkspaceView stage-driven layout", () => {
     expect(screen.getByRole("complementary", { name: /研究活动/ })).toBeInTheDocument();
   });
 
-  it("keeps advanced operations collapsed by default for terminal runs", () => {
+  it("removes advanced operations for terminal runs", () => {
     hooks.run = { ...hooks.run, data: runDetail({ status: "completed", stage: { key: "completed", label: "已完成" } }) };
     const { container } = render(<ResearchWorkspaceView workspaceId="ws-1" />);
     const details = container.querySelector("details[data-testid='advanced-operations']");
-    expect(details).not.toBeNull();
-    expect(details).not.toHaveAttribute("open");
-    expect(screen.getByText(/Evidence \/ Claims \/ 追加方向/)).toBeInTheDocument();
+    expect(details).toBeNull();
+    expect(screen.queryByText("高级操作")).not.toBeInTheDocument();
   });
 
   it("does not render advanced operations for active runs", () => {
@@ -367,6 +370,7 @@ describe("ResearchWorkspaceView question progress indicators", () => {
     hooks.run = {
       ...hooks.run,
       data: runDetail({
+        stage: { key: "researching", label: "检索并阅读来源" },
         questions: [
           { id: "q1", key: "q1", title: "路由方法", question: "有哪些路由方法？", priority: "critical", status: "resolved", completionCriteria: [] },
           { id: "q2", key: "q2", title: "负载均衡", question: "如何负载均衡？", priority: "high", status: "researching", completionCriteria: [] },
@@ -381,8 +385,8 @@ describe("ResearchWorkspaceView question progress indicators", () => {
     expect(screen.getByTitle("训练稳定性 · 等待开始")).toHaveTextContent("3");
     // 空圆圈（伪 affordance）不再渲染。
     expect(container.querySelector(".border-dashed")).toBeNull();
-    const progress = screen.getByRole("progressbar", { name: "研究总体进度" });
-    expect(progress).toHaveAttribute("aria-valuenow", "45");
+    const progress = screen.getByRole("progressbar", { name: "深度研究" });
+    expect(progress).toHaveAttribute("aria-valuenow", "27");
   });
 });
 
@@ -411,6 +415,7 @@ describe("ResearchWorkspaceView live event linkage", () => {
     hooks.run = {
       ...hooks.run,
       data: runDetail({
+        stage: { key: "researching", label: "检索并阅读来源" },
         agentExecutionId: "exec-1",
         questions: [
           { id: "q1", key: "q1", title: "路由方法", question: "有哪些路由方法？", priority: "critical", status: "researching", completionCriteria: [] },
@@ -422,14 +427,13 @@ describe("ResearchWorkspaceView live event linkage", () => {
     const source = MockEventSource.instances[0];
     expect(source).toBeDefined();
     expect(source.url).toContain("/api/research/runs/run-1/events");
-    // 事件到达前：q1 进行中、总体进度 35/2 ≈ 18。
-    expect(screen.getByRole("progressbar", { name: "研究总体进度" })).toHaveAttribute("aria-valuenow", "18");
+    expect(screen.getByRole("progressbar", { name: "深度研究" })).toHaveAttribute("aria-valuenow", "20");
     act(() => {
       source.emit({ kind: "question_evaluated", message: "路由方法：已解决", publicData: { questionId: "q1", status: "resolved" } });
     });
     // 主卡圆圈与总进度立即联动，不再等 4s 轮询。
     expect(screen.getByTitle("路由方法 · 已完成")).toBeInTheDocument();
-    expect(screen.getByRole("progressbar", { name: "研究总体进度" })).toHaveAttribute("aria-valuenow", "50");
+    expect(screen.getByRole("progressbar", { name: "深度研究" })).toHaveAttribute("aria-valuenow", "30");
   });
 
   it("prefers live budget counters from events over polled metrics", () => {
@@ -438,12 +442,11 @@ describe("ResearchWorkspaceView live event linkage", () => {
       data: runDetail({ agentExecutionId: "exec-1", metrics: { searchCalls: 1, fetchCalls: 0, modelCalls: 1 } }),
     };
     render(<ResearchWorkspaceView workspaceId="ws-1" />);
-    expect(screen.getByText("1 次搜索")).toBeInTheDocument();
+    expect(screen.getByText("1 / 0 / 1")).toBeInTheDocument();
     const source = MockEventSource.instances[0];
     act(() => {
       source.emit({ kind: "research_progress", message: "检索中", publicData: { counters: { searchCalls: 7, fetchCalls: 3, modelCalls: 2 } } });
     });
-    expect(screen.getByText("7 次搜索")).toBeInTheDocument();
     expect(screen.getByText("7 / 3 / 2")).toBeInTheDocument();
   });
 });

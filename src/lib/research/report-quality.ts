@@ -67,10 +67,10 @@ export function normalizeReportAuditDecision(value: unknown): ReportAuditDecisio
 }
 
 export function evidenceMarkersInReport(report: string): number[] {
-  return [...report.matchAll(/\[E(\d+)\](?!\()/g)].map((match) => Number(match[1])).filter(Number.isInteger);
+  return [...report.matchAll(/(?<!\\)\[E(\d+)\](?!\()/g)].map((match) => Number(match[1])).filter(Number.isInteger);
 }
 
-export function deterministicReportAudit(input: { report: string; evidenceRefs: string[]; claims: ReportClaimPacket[] }): ReportAuditDecision {
+export function deterministicReportAudit(input: { report: string; evidenceRefs: string[]; claims: ReportClaimPacket[]; directEvidenceMarkers?: string[] }): ReportAuditDecision {
   const issues: ReportAuditIssue[] = [];
   const body = input.report.trim();
   if (!body || body.length < 160) issues.push({ code: "empty_or_shallow_report", severity: "error", message: "报告正文为空或明显不足" });
@@ -79,7 +79,10 @@ export function deterministicReportAudit(input: { report: string; evidenceRefs: 
   const bullets = nonEmpty.filter((line) => /^[-*]\s/.test(line)).length;
   if (nonEmpty.length > 0 && bullets / nonEmpty.length > 0.65) issues.push({ code: "bullet_list_report", severity: "error", message: "报告主要由项目符号组成，缺少综合叙述" });
   const allowedMarkers = new Set(input.claims.filter((claim) => claim.status !== "unsupported").flatMap((claim) => claim.evidence.map((item) => Number(item.marker.replace(/^E/, ""))).filter(Number.isInteger)));
-  for (const marker of evidenceMarkersInReport(body)) {
+  for (const marker of input.directEvidenceMarkers ?? []) allowedMarkers.add(Number(marker.slice(1)));
+  const markers = evidenceMarkersInReport(body);
+  if (allowedMarkers.size > 0 && markers.length === 0) issues.push({ code: "missing_evidence_citations", severity: "error", message: "报告正文未引用任何来源证据" });
+  for (const marker of markers) {
     if (marker < 1 || marker > input.evidenceRefs.length) issues.push({ code: "unknown_evidence_marker", severity: "error", message: `报告包含未知引用 E${marker}` });
     else if (!allowedMarkers.has(marker)) issues.push({ code: "unrelated_evidence_marker", severity: "error", message: `引用 E${marker} 不属于任何可进入报告的 Claim 关系` });
   }

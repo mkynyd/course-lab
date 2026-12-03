@@ -10,7 +10,7 @@ import {
   type CatalogModelId,
   type ChatModel,
 } from "@/lib/chat/model-catalog";
-import { modelForTask } from "@/lib/models/task-routing";
+import { modelForTask, type ModelTask } from "@/lib/models/task-routing";
 import type { ResearchRole } from "./contracts";
 
 export interface ResearchModelSelection {
@@ -28,22 +28,20 @@ function defaultResearchModel(): ChatModel {
   return DEFAULT_FALLBACKS.find((model) => isChatModelEnabled(model)) ?? DEFAULT_CHAT_MODEL;
 }
 
-const DEFAULTS: Record<ResearchRole, { reasoningEffort: "high" | "max" }> = {
-  "research.planner": { reasoningEffort: "high" },
-  "research.worker": { reasoningEffort: "high" },
-  "research.source_triage": { reasoningEffort: "high" },
-  "research.evaluator": { reasoningEffort: "high" },
-  "research.claim_extractor": { reasoningEffort: "high" },
-  // 视觉证据只做「受约束的图表读数」，不做自由推理：复用同一活跃多模态模型，
-  // thinking 关闭（runResearchModelStage 统一设置），调用次数由 visual budget 控制。
-  "research.visual_evaluator": { reasoningEffort: "high" },
-  "research.report_architect": { reasoningEffort: "high" },
-  "research.synthesizer": { reasoningEffort: "max" },
-  "research.verifier": { reasoningEffort: "high" },
-  "research.report_auditor": { reasoningEffort: "high" },
+const DEFAULTS: Record<ResearchRole, ModelTask> = {
+  "research.planner": "background",
+  "research.worker": "background",
+  "research.source_triage": "background",
+  "research.evaluator": "background",
+  "research.claim_extractor": "background",
+  "research.visual_evaluator": "basic_vision",
+  "research.report_architect": "background",
+  "research.synthesizer": "deep_research",
+  "research.verifier": "general_chat",
+  "research.report_auditor": "general_chat",
 };
 
-const ROLES: ResearchRole[] = ["research.planner", "research.worker", "research.source_triage", "research.evaluator", "research.claim_extractor", "research.visual_evaluator", "research.report_architect", "research.synthesizer", "research.verifier", "research.report_auditor"];
+const ROLES = Object.keys(DEFAULTS) as ResearchRole[];
 
 export function isResearchRole(value: string): value is ResearchRole {
   return ROLES.includes(value as ResearchRole);
@@ -60,22 +58,20 @@ export function selectResearchModel(role: ResearchRole, override?: ChatModel | n
       source: "run_override",
     };
   }
-  const defaultModel = defaultResearchModel();
-  const fallback = {
-    provider: providerForChatModel(defaultModel)!,
-    model: defaultModel,
-    reasoningEffort: DEFAULTS[role].reasoningEffort,
-  };
+  const reasoningEffort = role === "research.synthesizer" ? "max" : "high";
   const environmentKey = `RESEARCH_MODEL_${role.replace(/[^A-Z0-9]+/gi, "_").toUpperCase()}`;
   const configured = process.env[environmentKey]?.trim();
-  if (!configured) return { role, ...fallback, source: "default" };
+  if (!configured) {
+    const model = modelForTask(DEFAULTS[role]);
+    return { role, provider: providerForChatModel(model)!, model, reasoningEffort, source: "default" };
+  }
 
   const model = resolveConfiguredModel(configured, environmentKey);
   return {
     role,
     provider: providerForChatModel(model)!,
     model,
-    reasoningEffort: role === "research.synthesizer" ? "max" : "high",
+    reasoningEffort,
     source: "environment",
   };
 }

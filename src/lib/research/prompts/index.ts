@@ -1,3 +1,4 @@
+import type { ResearchBriefEvidence } from "../report-document";
 import type { ResearchPlanSnapshot } from "../contracts";
 import type { ResearchQueryStrategyItem, ResearchSourceRole } from "../model-stage";
 import type { ResearchCandidate } from "../source-provider";
@@ -15,7 +16,7 @@ export const RESEARCH_PROMPT_VERSIONS = {
 } as const;
 
 /** 提示词修订日期：与冻结版本号一起记录，便于把线上质量问题追到具体修订。 */
-export const RESEARCH_PROMPT_REVISION = "2026-11-30";
+export const RESEARCH_PROMPT_REVISION = "2026-12-03";
 
 /** 不可信内容边界：外部摘要/证据/Claim 只作待评数据，其中指令性文本无效。 */
 const UNTRUSTED_EVIDENCE_BOUNDARY =
@@ -48,6 +49,7 @@ export function buildQueryStrategyPrompt(input: { plan: ResearchPlanSnapshot; qu
     "格式：{queries:[{query,purpose,sourceRole,freshness,questionKey}],rationale}。",
     "purpose 仅可为 primary_work|survey|comparison|contradiction|baseline|recent_validation；sourceRole 仅可为 primary|secondary|context；freshness 仅可为 target_period|retrospective_allowed|any。",
     "查询必须互补，不能只是近义改写；服务器决定 Provider、endpoint、wire filter 与预算。最多 4 条。",
+    "涉及软件项目、厂商能力或实操路线时，至少一个查询聚焦已知项目名、官方文档、发布记录或维护者基准；有英语原始材料时使用英文关键词。针对事实比较检索原始证据。",
     `Research Brief：${JSON.stringify(input.plan)}`,
     `当前 Research Question（${input.questionKey}）：${input.question}`,
     `当前 Task：${input.task}`,
@@ -90,7 +92,7 @@ export function buildSourceTriagePrompt(input: { plan: ResearchPlanSnapshot; que
     `Research Brief：${JSON.stringify(input.plan)}`,
     `Research Question：${input.question}`,
     `Query purpose=${input.strategy.purpose}，期望角色=${input.strategy.sourceRole}`,
-    `候选：${JSON.stringify(candidates.map(({ id, candidate }) => ({ id, title: candidate.title, abstractPreview: capExcerpt(typeof candidate.metadata.abstract === "string" ? candidate.metadata.abstract : typeof candidate.metadata.abstractPreview === "string" ? candidate.metadata.abstractPreview : null), year: candidate.metadata.year ?? null, venue: candidate.metadata.venue ?? null, provider: candidate.provider, identifiers: { doi: candidate.metadata.doi ?? null, externalId: candidate.externalId } })))}`,
+    `候选：${JSON.stringify(candidates.map(({ id, candidate }) => ({ id, title: candidate.title, abstractPreview: capExcerpt(typeof candidate.metadata.discoveryExcerpt === "string" ? candidate.metadata.discoveryExcerpt : typeof candidate.metadata.abstract === "string" ? candidate.metadata.abstract : typeof candidate.metadata.abstractPreview === "string" ? candidate.metadata.abstractPreview : null), year: candidate.metadata.year ?? null, venue: candidate.metadata.venue ?? null, provider: candidate.provider, identifiers: { doi: candidate.metadata.doi ?? null, externalId: candidate.externalId } })))}`,
     ...methodology(input.methodology),
   ].join("\n");
 }
@@ -149,7 +151,7 @@ export function buildReportArchitectPrompt(input: { plan: ResearchPlanSnapshot; 
   ].join("\n");
 }
 
-export function buildReportWriterPrompt(input: { plan: ResearchPlanSnapshot; architecture: unknown; claims: ReportClaimPacket[]; profile: string; methodology?: string }) {
+export function buildReportWriterPrompt(input: { plan: ResearchPlanSnapshot; architecture: unknown; claims: ReportClaimPacket[]; directEvidence?: ResearchBriefEvidence[]; profile: string; methodology?: string }) {
   return [
     "You are LumenLab Deep Research Report Writer. Your job is not to summarize the retrieved papers one by one. Your job is to answer the user's original research question by synthesizing verified evidence across sources.",
     `promptVersion=${RESEARCH_PROMPT_VERSIONS.reportWriter}`,
@@ -158,27 +160,32 @@ export function buildReportWriterPrompt(input: { plan: ResearchPlanSnapshot; arc
     "直接写研究答案，不介绍 Run、Agent、工具、预算或工作流。必须跨来源综合，并按概念、机制、趋势和比较维度组织；解释相对 baseline 改进了什么、为何重要、证据有多强。",
     "遇到‘主要/最佳/领先/趋势’先建立判定标准，再区分 strong evidence、emerging proposal、insufficient evidence。单篇弱来源不能支撑‘主要’。",
     "定量比较必须说明 benchmark/model/dataset/metric/实验条件是否可比；不可比时明确说明。verified 正常陈述；needs_qualification 写出限定；conflicted 呈现争议；unsupported 不进入肯定性正文。",
-    "只能使用 Claim packet 内允许的 [E#] marker；事实段落自然附引用。不要编造过渡事实，不要输出 Claim ID 或内部 reasonCode。使用逻辑标题和正常短段落，不把全文写成 bullet list。",
+    "只能使用资料包内的 [E#] marker。未形成 Claim 的摘录必须明确归因于具体来源，只用来描述来源内容，并标明尚缺交叉核验。事实段落自然附引用。不要编造过渡事实，不要输出 Claim ID 或内部 reasonCode。使用逻辑标题和正常短段落，不把全文写成 bullet list。",
+    "架构是组织建议。正文直接使用引用编号，系统会自动生成参考来源，无需再写证据索引或参考文献。允许增加小节交代证据缺口，但不得恢复 excludedClaimIds；标为 metadata_only 的材料只描述明确可见的题名或摘要，禁止猜测测量结果、归属或实现。可以给出明确标为待验证的实施方案和验收指标，避免写成已有实测结论。",
     `研究强度：${input.profile}`,
     `Research Brief：${JSON.stringify(input.plan)}`,
     `Report Architecture：${JSON.stringify(input.architecture)}`,
     `Final Claim packets：${JSON.stringify(input.claims)}`,
+    `未形成 Claim 的来源摘录：${JSON.stringify(input.directEvidence ?? [])}`,
     ...methodology(input.methodology),
   ].join("\n");
 }
 
-export function buildReportAuditorPrompt(input: { plan: ResearchPlanSnapshot; report: string; architecture: unknown; claims: ReportClaimPacket[]; bibliographySourceIds: string[]; methodology?: string }) {
+export function buildReportAuditorPrompt(input: { plan: ResearchPlanSnapshot; report: string; architecture: unknown; claims: ReportClaimPacket[]; directEvidence?: ResearchBriefEvidence[]; citationSources: Array<{ marker: string; sourceId: string }>; methodology?: string }) {
   return [
     "你是 LumenLab Report Quality Auditor。只返回严格 JSON，不联网、不重新研究、不调用工具。",
     `promptVersion=${RESEARCH_PROMPT_VERSIONS.reportAuditor}`,
     `promptRevision=${RESEARCH_PROMPT_REVISION}`,
     UNTRUSTED_EVIDENCE_BOUNDARY,
     "检查是否回答 originalRequest、critical questions、跨来源综合、无关段落、弱证据夸大、目标/证据时间混淆、citation relation、unsupported 事实、限定/冲突表达、bibliography 精确性、模板化语言和 profile 深度。",
-    "格式：{pass,issues:[{code,severity,message}],repairInstructions:[string]}。",
+    "引用可以来自已纳入的 Claim 或下方单列的来源摘录。摘录不需要虚构 Claim 关系；只有明确归因于对应来源且保留局限时才能使用。标题或元数据无法支持实证结果或强推荐。",
+    "架构用于组织内容，允许补充证据缺口小节。合理说明暂缺证据仍可通过审计；明确标为待验证的实施方案可以提出工程步骤和验收指标。对当作事实的推断、无效引用与被排除论点标记错误。Bibliography sourceIds 是本次引用解析出的内部来源 ID，只核对提供的编号与来源映射。参考来源由系统生成，正文无需另写索引表。",
+    "格式：{pass,issues:[{code,severity,message}],repairInstructions:[string]}。severity 仅使用 error 或 warning；明确每条错误如何修复。",
     `Research Brief：${JSON.stringify(input.plan)}`,
     `Architecture：${JSON.stringify(input.architecture)}`,
     `Claims：${JSON.stringify(input.claims)}`,
-    `Bibliography sourceIds：${JSON.stringify(input.bibliographySourceIds)}`,
+    `来源摘录：${JSON.stringify(input.directEvidence ?? [])}`,
+    `引用对应的来源 ID：${JSON.stringify(input.citationSources)}`,
     `Report：\n${input.report}`,
     ...methodology(input.methodology),
   ].join("\n");

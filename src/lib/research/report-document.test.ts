@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildResearchReportStructure, classifyResearchAssertion } from "./report-document";
+import { buildResearchEvidenceBrief, buildResearchReportStructure, classifyResearchAssertion } from "./report-document";
 
 describe("structured research report document", () => {
   it("classifies important assertion scopes", () => {
@@ -17,4 +17,16 @@ describe("structured research report document", () => {
     expect(structure.sections[0]).toMatchObject({ claimRefs: ["claim-1", "claim-2"], evidenceIds: ["e1", "e2"], sourceSnapshotIds: ["s1", "s2"] });
     expect(structure.assertions[1].citationRefs).toEqual(["s1", "s2"]);
   });
+});
+
+
+it("publishes verified claims with scope and citations when the prose report needs repair", () => {
+  const brief = buildResearchEvidenceBrief({
+    questions: [{ id: "q1", title: "性能" }, { id: "q2", title: "成本" }],
+    evidence: [{ marker: "E3", questionId: "q1", sourceId: "s1", title: "实验报告", statement: "性能测量" }],
+    verifiedClaims: [{ questionId: "q1", statement: "实验测量了首字延迟。", qualifiers: ["限于测试机型"], markers: ["E3"] }],
+  });
+  expect(brief).toContain("实验测量了首字延迟。 [E3]");
+  expect(brief).toContain("适用范围：限于测试机型");
+  expect(brief).toContain("## 成本\n\n这个问题暂缺可核验的结论。");
 });

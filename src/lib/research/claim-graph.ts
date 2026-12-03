@@ -37,7 +37,9 @@ export function snapshotScopeTypeOf(metadata: unknown): string | null {
   if (!metadata || typeof metadata !== "object" || Array.isArray(metadata)) return null;
   const scope = (metadata as Record<string, unknown>).scope;
   if (!scope || typeof scope !== "object" || Array.isArray(scope)) return null;
-  const type = (scope as Record<string, unknown>).type;
+  const { type, provider } = scope as Record<string, unknown>;
+  // Older snapshots hydrated bibliographic APIs into the default excerpt shape.
+  if (typeof provider === "string" && ["crossref", "openalex", "semantic_scholar", "pubmed"].includes(provider)) return "metadata_only";
   return typeof type === "string" ? type : null;
 }
 

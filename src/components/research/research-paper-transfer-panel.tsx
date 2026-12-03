@@ -1,42 +1,79 @@
 "use client";
 
 import { useState } from "react";
-import { Check, Send } from "iconoir-react";
+import Link from "next/link";
+import { Send } from "iconoir-react";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
-import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { fetchJson } from "@/lib/api/client";
 import { queryKeys } from "@/lib/query-keys";
 import { usePaperWorkspaces } from "@/lib/hooks/use-papers";
 import { useTransferResearchMaterials } from "@/lib/hooks/use-research";
 
-const NO_PAPER_WORKSPACE = "__no_paper_workspace__";
-
-interface Candidates {
-  sources: Array<{ id: string; title: string | null; canonicalKey: string }>;
-  claims: Array<{ id: string; statement: string; verificationStatus: string }>;
-  evidence: Array<{ id: string; statement: string; status: string }>;
-}
-
-function ToggleList({ title, items, selected, onToggle, label }: { title: string; items: Array<{ id: string; label: string }>; selected: Set<string>; onToggle: (id: string) => void; label: string }) {
-  return <div><p className="text-xs font-medium text-[var(--color-text-secondary)]">{title}</p><div className="mt-2 max-h-40 space-y-1 overflow-y-auto">{items.length === 0 ? <p className="text-xs text-[var(--color-text-tertiary)]">暂无可发送材料</p> : items.map((item) => <label key={item.id} className="flex cursor-pointer items-start gap-2 rounded-[var(--radius-sm)] px-2 py-1.5 text-xs text-[var(--color-text-secondary)] hover:bg-[var(--color-surface-hover)]"><input type="checkbox" aria-label={`${label} ${item.label}`} checked={selected.has(item.id)} onChange={() => onToggle(item.id)} className="mt-0.5" /><span className="line-clamp-2">{item.label}</span></label>)}</div></div>;
+interface RecommendedMaterials {
+  sourceIds: string[];
+  claimIds: string[];
+  evidenceIds: string[];
 }
 
 export function ResearchPaperTransferPanel({ runId, workspaceId }: { runId: string; workspaceId: string }) {
-  const candidatesQuery = useQuery({ queryKey: queryKeys.research.transfer(runId), queryFn: async () => (await fetchJson<{ candidates: Candidates }>(`/api/research/runs/${runId}/transfer`)).candidates });
-  const papersQuery = usePaperWorkspaces();
-  const [paperWorkspaceId, setPaperWorkspaceId] = useState("");
-  const [sources, setSources] = useState<Set<string>>(new Set());
-  const [claims, setClaims] = useState<Set<string>>(new Set());
-  const [evidence, setEvidence] = useState<Set<string>>(new Set());
-  const transfer = useTransferResearchMaterials(runId, paperWorkspaceId, workspaceId);
-  const candidates = candidatesQuery.data;
-  const papers = papersQuery.data ?? [];
-  function toggle(setter: (next: Set<string>) => void, current: Set<string>, id: string) { const next = new Set(current); if (next.has(id)) next.delete(id); else next.add(id); setter(next); }
-  async function submit() {
-    if (!paperWorkspaceId) return;
-    await transfer.mutateAsync({ sourceIds: [...sources], claimIds: [...claims], evidenceIds: [...evidence] });
-    setSources(new Set()); setClaims(new Set()); setEvidence(new Set());
-  }
-  return <section className="mt-5 bg-[var(--color-panel)] px-5 py-5"><div className="flex items-center justify-between gap-3"><div><h2 className="text-base font-semibold text-[var(--color-text-primary)]">发送到论文</h2><p className="mt-1 text-xs text-[var(--color-text-tertiary)]">Research Source、Claim、Evidence 与 Paper Reference 保持不同职责，发送只建立可追溯材料链接。</p></div><Send className="text-[var(--color-accent)]" width={19} height={19} /></div><div className="mt-4 grid gap-4 sm:grid-cols-3"><ToggleList title="Sources" label="来源" items={(candidates?.sources ?? []).map((item) => ({ id: item.id, label: item.title ?? item.canonicalKey }))} selected={sources} onToggle={(id) => toggle(setSources, sources, id)} /><ToggleList title="Claims" label="命题" items={(candidates?.claims ?? []).map((item) => ({ id: item.id, label: item.statement }))} selected={claims} onToggle={(id) => toggle(setClaims, claims, id)} /><ToggleList title="Evidence" label="证据" items={(candidates?.evidence ?? []).map((item) => ({ id: item.id, label: item.statement }))} selected={evidence} onToggle={(id) => toggle(setEvidence, evidence, id)} /></div><div className="mt-4 flex flex-wrap items-center gap-2"><Select value={paperWorkspaceId || NO_PAPER_WORKSPACE} onValueChange={(value) => setPaperWorkspaceId(value === NO_PAPER_WORKSPACE ? "" : value)}><SelectTrigger aria-label="选择论文工作区" className="min-h-9 min-w-52 bg-[var(--color-bg)] text-sm text-[var(--color-text-primary)]"><SelectValue placeholder="选择论文工作区" /></SelectTrigger><SelectContent position="popper" align="start"><SelectGroup><SelectLabel>论文工作区</SelectLabel><SelectItem value={NO_PAPER_WORKSPACE}>选择论文工作区</SelectItem>{papers.map((paper) => <SelectItem key={paper.id} value={paper.id}>{paper.name}</SelectItem>)}</SelectGroup></SelectContent></Select><Button type="button" variant="secondary" size="sm" onClick={() => void submit()} disabled={!paperWorkspaceId || (sources.size === 0 && claims.size === 0 && evidence.size === 0) || transfer.isPending}><Check width={14} height={14} />发送选中材料</Button>{transfer.isSuccess ? <span className="text-xs text-[var(--color-text-secondary)]">已建立 PaperResearchMaterial 链接</span> : null}</div></section>;
+  const [open, setOpen] = useState(false);
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>
+        <Button type="button" variant="ghost" size="sm"><Send aria-hidden width={16} height={16} />发送到论文</Button>
+      </DialogTrigger>
+      {open ? <TransferDialog runId={runId} workspaceId={workspaceId} /> : null}
+    </Dialog>
+  );
+}
+
+function TransferDialog({ runId, workspaceId }: { runId: string; workspaceId: string }) {
+  const [destination, setDestination] = useState("");
+  const candidates = useQuery({
+    queryKey: queryKeys.research.transfer(runId),
+    queryFn: async () => (await fetchJson<{ candidates: { recommended: RecommendedMaterials } }>(`/api/research/runs/${runId}/transfer`)).candidates.recommended,
+  });
+  const papers = usePaperWorkspaces();
+  const transfer = useTransferResearchMaterials(runId, destination, workspaceId);
+  const selection = candidates.data;
+  const hasMaterials = Boolean(selection && (selection.sourceIds.length + selection.evidenceIds.length + selection.claimIds.length > 0));
+
+  return (
+    <DialogContent>
+      <DialogHeader>
+        <DialogTitle>发送到论文</DialogTitle>
+        <DialogDescription>把研究资料存入一篇论文，方便写作时查阅。</DialogDescription>
+      </DialogHeader>
+      {candidates.isPending || papers.isPending ? <p role="status" className="text-sm text-text-secondary">正在加载可发送的资料和论文…</p> : null}
+      {candidates.isError || papers.isError ? (
+        <div role="alert" className="flex items-center gap-2 text-sm text-text-secondary">
+          加载失败。<Button type="button" variant="ghost" size="sm" onClick={() => { void candidates.refetch(); void papers.refetch(); }}>重新加载</Button>
+        </div>
+      ) : null}
+      {selection && <p className="text-sm text-text-secondary">{hasMaterials ? `${selection.sourceIds.length} 个来源 · ${selection.evidenceIds.length} 条证据 · ${selection.claimIds.length} 条已核验论点` : "这次研究还没有可发送的资料。"}</p>}
+      {papers.data?.length ? (
+        <Select value={destination} onValueChange={(value) => { setDestination(value); transfer.reset(); }} disabled={transfer.isPending}>
+          <SelectTrigger aria-label="选择论文" className="w-full"><SelectValue placeholder="选择论文" /></SelectTrigger>
+          <SelectContent>{papers.data.map((paper) => <SelectItem key={paper.id} value={paper.id}>{paper.name}</SelectItem>)}</SelectContent>
+        </Select>
+      ) : papers.isSuccess ? (
+        <p className="text-sm text-text-secondary">还没有可接收资料的论文。<Link href="/papers/typesetting" className="ml-1 text-[var(--color-accent)] hover:underline">去论文排版</Link></p>
+      ) : null}
+      {transfer.isError ? <p role="alert" className="text-sm text-[var(--color-danger)]">发送失败，请重试。</p> : null}
+      {transfer.isSuccess ? (
+        <p role="status" className="text-sm text-text-secondary">
+          {transfer.data.createdCount ? `已添加 ${transfer.data.createdCount} 项研究资料。` : "这篇论文已保存这些资料。"}
+          <Link href={`/papers/${destination}#research-materials`} className="ml-1 text-[var(--color-accent)] hover:underline">查看论文资料</Link>
+        </p>
+      ) : null}
+      <DialogFooter>
+        <Button type="button" variant="primary" disabled={!destination || !hasMaterials || transfer.isPending || transfer.isSuccess} onClick={() => { if (selection) transfer.mutate(selection); }}>
+          {transfer.isPending ? "发送中…" : "发送资料"}
+        </Button>
+      </DialogFooter>
+    </DialogContent>
+  );
 }

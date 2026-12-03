@@ -116,6 +116,41 @@ describe("research source provider · sciverse channel", () => {
     for (const adapter of adapters) expect(adapter.searchCalls).toBe(0);
   });
 
+  it("uses one scoped semantic lookup to prioritize paper passages and reuses their offsets when reading", async () => {
+    const second = { ...sciversePaper, uniqueId: "paper:2", docId: "b".repeat(64), doi: "10.1000/other" };
+    const { runner, calls } = succeededToolRunner({
+      "sciverse.search": { papers: [sciversePaper, second] },
+      "sciverse.semantic_search": { hits: [
+        { docId: second.docId, chunkId: "c2", offset: 125, chunk: "A relevant passage" },
+        { docId: "unrelated", chunkId: "foreign", offset: 0, chunk: "Outside the allowed corpus" },
+      ] },
+      "sciverse.read": { text: "Original paper passage", offset: 125 },
+    });
+    const context = createContext();
+    const provider = createToolBackedResearchSourceProvider({ toolRunner: runner, academicAdapters: [] });
+    const candidates = await provider.search(context, "attention");
+    expect(candidates[1].metadata).toMatchObject({ discoveryExcerpt: "A relevant passage" });
+    expect(candidates[0].metadata).not.toHaveProperty("semanticPreview");
+    const read = await provider.read(context, candidates[1]);
+    expect(read?.slices?.[0].locator).toMatchObject({ docId: second.docId, offset: 125 });
+    expect(calls.filter((call) => call.toolId === "sciverse.semantic_search")).toHaveLength(1);
+    expect(calls.find((call) => call.toolId === "sciverse.semantic_search")?.args.filters).toEqual({ docIds: [sciversePaper.docId, second.docId] });
+  });
+
+  it("temporarily skips an unavailable arXiv channel while continuing to return web candidates", async () => {
+    const url = "https://example.org/guide";
+    const { runner, calls } = succeededToolRunner({
+      "web.search": { sources: [{ title: "Guide", url }], discoveryExcerpts: { [url]: "Useful discovery excerpt." } },
+      "arxiv.search": { error: "FETCH_ERROR" },
+    });
+    const provider = createToolBackedResearchSourceProvider({ toolRunner: runner, academicAdapters: [] });
+    const found = await provider.search(createContext(), "first query");
+    await provider.search(createContext(), "next query");
+    expect(found[0]).toMatchObject({ provider: "web", metadata: { abstractPreview: "Useful discovery excerpt." } });
+    expect(calls.filter((call) => call.toolId === "arxiv.search")).toHaveLength(1);
+    expect(calls.filter((call) => call.toolId === "web.search")).toHaveLength(2);
+  });
+
   it("falls back to legacy adapters when sciverse is not configured", async () => {
     const { runner } = succeededToolRunner({
       "sciverse.search": { error: "SCIVERSE_NOT_CONFIGURED", message: "平台学术检索未配置或暂不可用" },

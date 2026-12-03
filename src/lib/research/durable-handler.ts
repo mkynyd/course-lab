@@ -4,7 +4,8 @@ import type { AgentCheckpoint } from "@/lib/agent/executions/agent-execution-sto
 import type { AgentModel, AgentUsage } from "@/lib/agent/contracts";
 import type { AgentExecutionHandler, AgentExecutionHandlerContext, AgentExecutionHandlerResult } from "@/lib/agent/executions/agent-execution-runner";
 import type { ChatModel } from "@/lib/chat/model-catalog";
-import { evaluateResearchStop, finalizationBudgetRemaining, getResearchBudget, getResearchExplorationBudget, getResearchFinalizationReserve, hasResearchModelCallBudget, RESEARCH_DEFAULT_CALL_ESTIMATE_TOKENS, releaseResearchBudgetCounter, tryReserveResearchBudgetCounter } from "./budget";
+import { modelForTask } from "@/lib/models/task-routing";
+import { evaluateResearchStop, finalizationBudgetRemaining, getResearchBudget, getResearchClaimExtractionBudget, getResearchExplorationBudget, getResearchFinalizationReserve, getResearchOptionalFinalizationBudget, RESEARCH_CALL_ESTIMATE_SAFETY_FACTOR, hasResearchModelCallBudget, RESEARCH_DEFAULT_CALL_ESTIMATE_TOKENS, releaseResearchBudgetCounter, tryReserveResearchBudgetCounter } from "./budget";
 import { ingestResearchReadSource, markCandidateFetched, markCandidateRejected } from "./evidence-ingestion";
 import { buildClaimExtractionPrompt, buildQuestionEvidenceFingerprint, normalizeClaimExtractorOutput, type ClaimExtractorDecision } from "./claim-extraction";
 import { computeDeterministicClaimVerification, mergeClaimVerification, persistExtractedClaimsForQuestion, snapshotScopeTypeOf } from "./claim-graph";
@@ -24,11 +25,11 @@ import { assertResearchRunTransition, isTerminalResearchRunStatus } from "./stat
 import type { ResearchBudgetLimits, ResearchPlanSnapshot, ResearchQuestionStatus, ResearchRunStatus } from "./contracts";
 import { nextResearchTaskRetryStatus } from "./task-retry";
 import { addResearchUsage, EMPTY_RESEARCH_USAGE } from "./accounting";
-import { resolveCommanderModel } from "./model-routing";
+import { resolveCommanderModel, selectResearchModel } from "./model-routing";
 import { applyResearchPlannerDecision } from "./plan";
 import { selectVerificationRepairTargets, verificationRepairInstruction } from "./verification-repair";
-import { buildResearchReportStructure } from "./report-document";
-import { buildResearchCitationMap } from "./report-citations";
+import { buildResearchEvidenceBrief, buildResearchReportStructure, selectResearchBriefEvidence, type ResearchBriefEvidence } from "./report-document";
+import { buildResearchCitationMap, compactResearchEvidenceMarkers } from "./report-citations";
 import { deterministicSourceAssessment, mergeSourceAssessments, normalizeSourceTriageDecision } from "./source-triage";
 import {
   buildEvaluatorPrompt,
@@ -63,6 +64,7 @@ import {
   normalizeResearchPlannerDecision,
   normalizeResearchVerifierDecision,
   normalizeResearchWorkerDecision,
+  parseStructuredJson,
   runResearchModelStage,
   type ResearchEvaluatorDecision,
   type ResearchPlannerDecision,
@@ -228,7 +230,7 @@ async function architectReportWithExistingRuntime(input: {
     signal: input.signal,
     modelOverride: input.modelOverride,
     prompt: buildReportArchitectPrompt({ plan: input.plan, questions: input.questions, claims: input.claims, coverageGaps: input.coverageGaps, methodology: input.methodology }),
-    parse: (content) => normalizeReportArchitecture(JSON.parse(content.replace(/^\s*```(?:json)?\s*/i, "").replace(/\s*```\s*$/i, "")), new Set(input.claims.map((claim) => claim.id))),
+    parse: (content) => normalizeReportArchitecture(parseStructuredJson(content), new Set(input.claims.map((claim) => claim.id))),
   });
 }
 
@@ -240,18 +242,19 @@ async function writeFinalReportWithExistingRuntime(input: {
   plan: ResearchPlanSnapshot;
   architecture: unknown;
   claims: ReportClaimPacket[];
+  directEvidence: ResearchBriefEvidence[];
   profile: string;
   modelOverride?: ChatModel | null;
   repair?: { draft: string; instructions: string[] };
   methodology?: string;
 }) {
-  const prompt = buildReportWriterPrompt({ plan: input.plan, architecture: input.architecture, claims: input.claims, profile: input.profile, methodology: input.methodology });
+  const prompt = buildReportWriterPrompt({ plan: input.plan, architecture: input.architecture, claims: input.claims, directEvidence: input.directEvidence, profile: input.profile, methodology: input.methodology });
   return runResearchModelStage<string>({
     role: "research.synthesizer",
     userId: input.userId,
     conversationId: input.conversationId,
     projectId: input.projectId,
-    signal: input.signal,
+    signal: AbortSignal.any([input.signal, AbortSignal.timeout(95_000)]),
     modelOverride: input.modelOverride,
     prompt: input.repair ? `${prompt}\n\n受控修订要求：${JSON.stringify(input.repair.instructions)}\n当前草稿：\n${input.repair.draft}` : prompt,
     parse: (content) => content.trim() || null,
@@ -266,8 +269,9 @@ async function auditFinalReportWithExistingRuntime(input: {
   plan: ResearchPlanSnapshot;
   architecture: unknown;
   claims: ReportClaimPacket[];
+  directEvidence: ResearchBriefEvidence[];
   report: string;
-  bibliographySourceIds: string[];
+  citationSources: Array<{ marker: string; sourceId: string }>;
   modelOverride?: ChatModel | null;
   methodology?: string;
 }) {
@@ -278,8 +282,11 @@ async function auditFinalReportWithExistingRuntime(input: {
     projectId: input.projectId,
     signal: input.signal,
     modelOverride: input.modelOverride,
-    prompt: buildReportAuditorPrompt({ plan: input.plan, report: input.report, architecture: input.architecture, claims: input.claims, bibliographySourceIds: input.bibliographySourceIds, methodology: input.methodology }),
-    parse: (content) => normalizeReportAuditDecision(JSON.parse(content.replace(/^\s*```(?:json)?\s*/i, "").replace(/\s*```\s*$/i, ""))),
+    prompt: buildReportAuditorPrompt({ plan: input.plan, report: input.report, architecture: input.architecture, claims: input.claims, directEvidence: input.directEvidence, citationSources: input.citationSources, methodology: input.methodology }),
+    parse: (content) => {
+      const decision = parseStructuredJson<{ pass?: unknown }>(content);
+      return typeof decision?.pass === "boolean" ? normalizeReportAuditDecision(decision) : null;
+    },
   });
 }
 
@@ -332,15 +339,19 @@ export function createDurableResearchExecutionHandler(options: { provider?: Rese
       replanCount: 0,
       verificationRepairs: 0,
     };
-    const limits = getResearchBudget(run.workspace.budgetProfile);
-    const explorationLimits = getResearchExplorationBudget(run.workspace.budgetProfile);
-    const finalizationReserve = getResearchFinalizationReserve(run.workspace.budgetProfile);
+    // The run snapshot is authoritative, including when a scope approval changes its budget.
+    const profile = (run.budgetSnapshot as Partial<ResearchBudgetLimits> | null)?.profile ?? run.workspace.budgetProfile;
+    const limits = getResearchBudget(profile);
+    const explorationLimits = getResearchExplorationBudget(profile);
+    const claimExtractionLimits = getResearchClaimExtractionBudget(profile);
+    const finalizationReserve = getResearchFinalizationReserve(profile);
+    const optionalFinalizationLimits = getResearchOptionalFinalizationBudget(profile);
     const modelOverride = resolveCommanderModel(run.commanderModel);
     // 收尾预算保留：visual_evidence 阶段读图与图表扫描都要占用 fetchCalls，但阅读
     // 阶段很容易把整个 fetch 预算吃满（生产 deep run 实测 40/40），使视觉阶段永远
     // 无法执行。因此只要视觉阶段还没跑完，就在发现/扩展阶段扣掉它需要的额度，等
     // 视觉阶段真正执行时再用完整额度。
-    const visualPolicyForReserve = getResearchVisualPolicy(run.workspace.budgetProfile);
+    const visualPolicyForReserve = getResearchVisualPolicy(profile);
     const visualFetchReserve = limits.fetchCalls > 0 && !state.visualEvidence?.done
       ? Math.min(
           limits.fetchCalls,
@@ -371,7 +382,7 @@ export function createDurableResearchExecutionHandler(options: { provider?: Rese
       projectId: run.workspace.projectId,
       signal: context.signal,
       domainProfileKey: run.workspace.domainProfileKey,
-      budgetProfile: run.workspace.budgetProfile,
+      budgetProfile: profile,
       planTimeRange: typeof planSnapshot?.timeRange === "string" ? planSnapshot.timeRange : null,
       recordScholarlyFilter: (record) => {
         scholarlyFilterAccumulator.questions += 1;
@@ -401,7 +412,7 @@ export function createDurableResearchExecutionHandler(options: { provider?: Rese
         projectId: run.workspace.projectId,
         signal: context.signal,
         modelOverride,
-        prompt: buildPlannerPrompt({ plan: currentPlan, profile: run.workspace.budgetProfile, domainProfile, methodology: methodology("planner") }),
+        prompt: buildPlannerPrompt({ plan: currentPlan, profile, domainProfile, methodology: methodology("planner") }),
       });
       recordResearchModelStage(state, plannerResult, { estimateRole: "research.planner" });
       const revisedPlan = applyResearchPlannerDecision(currentPlan, normalizeResearchPlannerDecision(plannerResult.value));
@@ -483,6 +494,15 @@ export function createDurableResearchExecutionHandler(options: { provider?: Rese
       const directives = await prisma.researchUserDirective.findMany({ where: { runId: run.id, status: "applied" }, orderBy: { createdAt: "asc" }, select: { text: true } });
       const directiveContext = directives.length > 0 ? `\n用户追加研究方向（在当前预算内吸收）：${directives.map((directive) => directive.text).join("；")}` : "";
       await appendPublicEvent(context, { key: "research:stage:researching", kind: "stage_changed", runId: run.id, message: "已进入研究阶段", publicData: { taskCount: tasks.length, concurrency: limits.researcherConcurrency } });
+      let inFlightTokens = 0;
+      const reserveExplorationModel = (role: string) => {
+        const estimateTokens = researchCallEstimate(state, role, researchLimits);
+        if (!hasResearchModelCallBudget({ limits: researchLimits, totalTokens: (state.totalTokens ?? 0) + inFlightTokens, costCredits: state.costCredits, estimateTokens })
+          || !tryReserveResearchBudgetCounter(state, researchLimits, "modelCalls")) return null;
+        const reservedTokens = estimateTokens * RESEARCH_CALL_ESTIMATE_SAFETY_FACTOR;
+        inFlightTokens += reservedTokens;
+        return () => { inFlightTokens -= reservedTokens; };
+      };
       await Promise.all(tasks.map(async (task) => {
         if (context.signal.aborted || !task.question) return;
         const attempt = task.attempt + 1;
@@ -499,9 +519,9 @@ export function createDurableResearchExecutionHandler(options: { provider?: Rese
           // 用「上次同阶段实测 × 安全系数」做预估感知闸门——纯余量检查挡不住
           // 单次 call 跳变式超支。余量不足时不点火新调用，任务回到 retrying，
           // 下一轮 handler 的 hardBudgetReached 会把 Run 送入 evaluating 优雅收尾。
-          const workerHeadroom = hasResearchModelCallBudget({ limits: researchLimits, totalTokens: state.totalTokens, costCredits: state.costCredits, estimateTokens: researchCallEstimate(state, "research.worker", researchLimits) });
-          if (!workerHeadroom || !tryReserveResearchBudgetCounter(state, researchLimits, "modelCalls")) {
-            await prisma.researchTask.update({ where: { id: task.id }, data: { status: "retrying", lastError: json({ code: workerHeadroom ? "research_model_budget_reserved" : "research_token_budget_exhausted" }) } });
+          const releaseWorker = reserveExplorationModel("research.worker");
+          if (!releaseWorker) {
+            await prisma.researchTask.update({ where: { id: task.id }, data: { status: "retrying", lastError: json({ code: "research_model_budget_reserved" }) } });
             return;
           }
           const workerResult = await runResearchModelStage<ResearchWorkerDecision>({
@@ -520,7 +540,7 @@ export function createDurableResearchExecutionHandler(options: { provider?: Rese
               directiveContext,
               methodology: methodology("retrieval"),
             }),
-          });
+          }).finally(releaseWorker);
           recordResearchModelStage(state, workerResult, { modelCallReserved: true, estimateRole: "research.worker" });
           const workerDecision = normalizeResearchWorkerDecision(workerResult.value, task.question.question, task.question.key);
           await appendPublicEvent(context, { key: `research:query:${task.id}:${attempt}`, kind: "task_started", runId: run.id, message: `已生成检索策略：${task.question.title}`, publicData: { questionId: task.question.id, queries: workerDecision.queries.map((item) => item.query) } });
@@ -547,12 +567,14 @@ export function createDurableResearchExecutionHandler(options: { provider?: Rese
             let modelAssessments: ReturnType<typeof normalizeSourceTriageDecision> = {};
             // triage 是 researching 循环里最贵的调用（12 候选 × 摘录）。预估感知
             // 闸门 + 候选字符预算双重收敛：预算越紧，每条摘录越短（有下限）。
-            const triageHeadroom = hasResearchModelCallBudget({ limits: researchLimits, totalTokens: state.totalTokens, costCredits: state.costCredits, estimateTokens: researchCallEstimate(state, "research.source_triage", researchLimits) });
             const triageCandidateCharBudget = Math.min(
               SOURCE_TRIAGE_CANDIDATE_CHAR_BUDGET,
               Math.max(2_400, (researchLimits.maxTokens - (state.totalTokens ?? 0)) * 2),
             );
-            if (triageHeadroom && prioritized.some((_, index) => deterministicAssessments.get(String(index))?.relevance !== "irrelevant") && tryReserveResearchBudgetCounter(state, researchLimits, "modelCalls")) {
+            const releaseTriage = prioritized.some((_, index) => deterministicAssessments.get(String(index))?.relevance !== "irrelevant")
+              ? reserveExplorationModel("research.source_triage")
+              : null;
+            if (releaseTriage) {
               const triageResult = await runResearchModelStage<{ candidates?: unknown }>({
                 role: "research.source_triage",
                 userId: context.execution.userId,
@@ -561,21 +583,22 @@ export function createDurableResearchExecutionHandler(options: { provider?: Rese
                 signal: context.signal,
                 modelOverride,
                 prompt: buildSourceTriagePrompt({ plan: planSnapshot!, question: task.question.question, strategy, candidates: prioritized.map((candidate, index) => ({ id: String(index), candidate })), methodology: methodology("source_triage"), candidateCharBudget: triageCandidateCharBudget }),
-              });
+              }).finally(releaseTriage);
               recordResearchModelStage(state, triageResult, { modelCallReserved: true, estimateRole: "research.source_triage" });
               modelAssessments = normalizeSourceTriageDecision(triageResult.value, new Set(prioritized.map((_, index) => String(index))));
             }
             let adjacentAccepted = 0;
-            // 消费顺序回到全量优先级：保底只决定「谁能进窗口」，不决定谁先消费
-            // ——邻近名额与 fetch 预算按优先级分配，project 高优先候选不被 web
-            // 保底席位挤到名额之外（2026-09-18 生产回归）。索引仍以 triage prompt
-            // 的窗口顺序为准。
-            const fetchOrder = prioritizeResearchCandidates(prioritized, domainProfile?.preferredProviders);
+            // Keep provider priority as a tie-breaker. Read direct evidence before background.
             const promptIndexByCandidate = new Map(prioritized.map((candidate, index) => [candidate, String(index)]));
-            for (const candidate of fetchOrder) {
-              const candidateIndex = promptIndexByCandidate.get(candidate)!;
+            const fetchOrder = prioritizeResearchCandidates(prioritized, domainProfile?.preferredProviders)
+              .map((candidate) => {
+                const index = promptIndexByCandidate.get(candidate)!;
+                return { candidate, assessment: mergeSourceAssessments(deterministicAssessments.get(index)!, modelAssessments[index]) };
+              });
+            const relevanceRank = { direct: 0, adjacent: 1, irrelevant: 2 };
+            fetchOrder.sort((a, b) => relevanceRank[a.assessment.relevance] - relevanceRank[b.assessment.relevance]);
+            for (const { candidate, assessment } of fetchOrder) {
               if (context.signal.aborted || state.sourceCount >= limits.maxSources) break;
-              const assessment = mergeSourceAssessments(deterministicAssessments.get(candidateIndex)!, modelAssessments[candidateIndex]);
               const assessedCandidate = { ...candidate, metadata: { ...candidate.metadata, sourceAssessment: assessment, queryPurpose: strategy.purpose, intendedSourceRole: strategy.sourceRole } };
               const savedCandidate = await persistCandidate({ workspaceId: run.workspaceId, runId: run.id, questionId: task.question.id, candidate: assessedCandidate });
               if (assessment.relevance === "irrelevant" || (assessment.relevance === "adjacent" && adjacentAccepted >= 2)) {
@@ -741,7 +764,7 @@ export function createDurableResearchExecutionHandler(options: { provider?: Rese
     }
 
     if (state.stage === "citation_expansion") {
-      const policy = resolveCitationGraphPolicy(run.workspace.budgetProfile, run.workspace.domainProfileKey ?? null);
+      const policy = resolveCitationGraphPolicy(profile, run.workspace.domainProfileKey ?? null);
       const planTimeRange = typeof (run.activePlanVersion?.plan as unknown as ResearchPlanSnapshot | undefined)?.timeRange === "string"
         ? (run.activePlanVersion?.plan as unknown as ResearchPlanSnapshot).timeRange
         : null;
@@ -1200,7 +1223,7 @@ export function createDurableResearchExecutionHandler(options: { provider?: Rese
           fingerprints[question.id] = fingerprint;
           continue;
         }
-        if (!hasResearchModelCallBudget({ limits, totalTokens: state.totalTokens, costCredits: state.costCredits, estimateTokens: researchCallEstimate(state, "research.claim_extractor", limits) }) || !tryReserveResearchBudgetCounter(state, limits, "modelCalls")) {
+        if (!hasResearchModelCallBudget({ limits: claimExtractionLimits, totalTokens: state.totalTokens, costCredits: state.costCredits, estimateTokens: researchCallEstimate(state, "research.claim_extractor", claimExtractionLimits) }) || !tryReserveResearchBudgetCounter(state, claimExtractionLimits, "modelCalls")) {
           // 预算耗尽：保守继续，保留既有 Claims，不追加无上限的模型调用。
           await appendPublicEvent(context, { key: `research:claims:budget:${run.id}`, kind: "budget_updated", runId: run.id, message: "模型预算已用尽，跳过剩余问题的 Claim Extraction，报告将以证据级保守方式生成", publicData: { modelCalls: state.modelCalls } });
           break;
@@ -1215,7 +1238,7 @@ export function createDurableResearchExecutionHandler(options: { provider?: Rese
           prompt: buildClaimExtractionPrompt({
             question: { key: question.key, title: question.title, question: question.question, completionCriteria: question.completionCriteria },
             domainProfile,
-            evidence: question.evidence.map((evidence) => ({
+            evidence: question.evidence.slice(0, 24).map((evidence) => ({
               id: evidence.id,
               statement: evidence.statement,
               excerpt: capEvidenceExcerpt(evidence.excerpt, EVIDENCE_EXCERPT_CAPS.claimExtractor),
@@ -1237,7 +1260,7 @@ export function createDurableResearchExecutionHandler(options: { provider?: Rese
         recordResearchModelStage(state, extractorResult, { modelCallReserved: true, estimateRole: "research.claim_extractor" });
         if (!extractorResult.value) {
           // 模型不可用或 JSON 解析失败：不回退到模板 Claim，留下可观测状态并保守继续。
-          await appendPublicEvent(context, { key: `research:claims:unavailable:${question.id}:${context.execution.attempt}`, kind: "question_evaluated", runId: run.id, message: `Claim Extraction 暂不可用：${question.title}，本 Run 将以证据级保守方式继续`, publicData: { questionId: question.id, modelAttempted: extractorResult.attempted } });
+          await appendPublicEvent(context, { key: `research:claims:unavailable:${question.id}:${context.execution.attempt}`, kind: "question_evaluated", runId: run.id, message: `暂时无法核对“${question.title}”的论点，继续处理其他资料`, publicData: { questionId: question.id, modelAttempted: extractorResult.attempted } });
           continue;
         }
         const decision = normalizeClaimExtractorOutput(extractorResult.value, new Set(question.evidence.map((evidence) => evidence.id)));
@@ -1252,7 +1275,7 @@ export function createDurableResearchExecutionHandler(options: { provider?: Rese
       state.stage = "verifying";
       await transitionRun(run.id, "verifying");
       await context.saveCheckpoint(checkpointWithResearch(checkpoint, state));
-      await appendPublicEvent(context, { key: "research:stage:claim_extraction", kind: "stage_changed", runId: run.id, message: "Claim Extraction 完成，先核验命题再组织报告", publicData: { extractedQuestions, questionCount: questions.length } });
+      await appendPublicEvent(context, { key: "research:stage:claim_extraction", kind: "stage_changed", runId: run.id, message: "已分析收集到的证据，开始整理报告", publicData: { extractedQuestions, questionCount: questions.length } });
       return { kind: "rescheduled", checkpoint: checkpointWithResearch(checkpoint, state) };
     }
 
@@ -1269,15 +1292,13 @@ export function createDurableResearchExecutionHandler(options: { provider?: Rese
     const existingReport = await prisma.researchReportSnapshot.findUnique({ where: { runId: run.id } });
     if (existingReport) return { kind: "completed", checkpoint };
     const finalizationStart = { modelCalls: state.modelCalls, totalTokens: state.totalTokens ?? 0, costCredits: state.costCredits ?? 0 };
-    // 收尾调用跳过的归因：走不到各 if 分支只可能是预算问题（token/credit 触顶、
-    // modelCalls 计数打满，或余量不足以安全覆盖「上次同阶段实测 × 安全系数」）；
-    // 模型不可用是 if 分支内 attempted 但 value 为 null。两种原因分开记降级码。
-    const canUseFinalizationModel = (role: "research.verifier" | "research.report_architect" | "research.synthesizer" | "research.report_auditor") =>
-      (state.totalTokens ?? 0) < limits.maxTokens
-      && (state.costCredits ?? 0) < limits.maxCostCredits
-      && hasResearchModelCallBudget({ limits, totalTokens: state.totalTokens, costCredits: state.costCredits, estimateTokens: researchCallEstimate(state, role, limits) });
+    const finalEstimate = profile === "quick" ? 5_000 : 18_000;
+    const reserveFinalizationCall = (budget: ResearchBudgetLimits, estimateTokens = finalEstimate) =>
+      !context.signal.aborted
+      && hasResearchModelCallBudget({ limits: budget, totalTokens: state.totalTokens, costCredits: state.costCredits, estimateTokens })
+      && tryReserveResearchBudgetCounter(state, budget, "modelCalls");
     const claims = await prisma.claim.findMany({ where: { runId: run.id, status: { in: ["active", "disputed"] } }, include: { question: { select: { id: true, title: true, question: true, priority: true } }, evidenceRelations: { include: { evidence: { include: { sourceSnapshot: { include: { source: true } } } } } } }, orderBy: { createdAt: "asc" } });
-    const evidence = await prisma.evidence.findMany({ where: { runId: run.id, status: "active" }, include: { sourceSnapshot: { include: { source: true } } }, orderBy: { createdAt: "asc" } });
+    const evidence = await prisma.evidence.findMany({ where: { runId: run.id, status: "active" }, include: { sourceSnapshot: { include: { source: true } } }, orderBy: [{ createdAt: "asc" }, { id: "asc" }] });
     const sourceSnapshots = [...new Set(evidence.map((item) => item.sourceSnapshotId))];
     const canonicalSourceCount = new Set(evidence.map((item) => item.sourceSnapshot.sourceId)).size;
     // Claim Graph v1：先做 deterministic 证据结构下界，再让 model verifier 在下界之内审查。
@@ -1310,7 +1331,7 @@ export function createDurableResearchExecutionHandler(options: { provider?: Rese
       return [claim.id, linked] as const;
     }));
     let verifierAvailable = false;
-    if (canUseFinalizationModel("research.verifier") && tryReserveResearchBudgetCounter(state, limits, "modelCalls")) {
+    if (claims.length > 0 && reserveFinalizationCall(optionalFinalizationLimits)) {
       const verifierResult = await runResearchModelStage<ResearchVerifierDecision>({
         role: "research.verifier",
         userId: context.execution.userId,
@@ -1318,12 +1339,12 @@ export function createDurableResearchExecutionHandler(options: { provider?: Rese
         projectId: run.workspace.projectId,
         signal: context.signal,
         modelOverride,
-        prompt: buildVerifierPrompt({ plan: planSnapshot!, domainProfile, claims: claims.map((claim) => ({
+        prompt: buildVerifierPrompt({ plan: planSnapshot!, domainProfile, claims: claims.slice(0, 24).map((claim) => ({
             id: claim.id,
             statement: claim.statement,
             deterministicPrecheck: { status: deterministicByClaim.get(claim.id)?.status, reasonCode: deterministicByClaim.get(claim.id)?.reasonCode },
             citationLinkedSourceCount: citationLinkedCountByClaim.get(claim.id) ?? 0,
-            relations: claim.evidenceRelations.map((relation) => ({
+            relations: claim.evidenceRelations.slice(0, 3).map((relation) => ({
               relation: relation.relation,
               confidence: relation.confidence,
               rationale: relation.rationale,
@@ -1345,8 +1366,6 @@ export function createDurableResearchExecutionHandler(options: { provider?: Rese
       verifierAvailable = Boolean(verifierResult.value);
       if (!verifierAvailable) degradationCodes.add("research_verifier_unavailable");
       await context.saveCheckpoint(checkpointWithResearch(checkpoint, state));
-    } else {
-      degradationCodes.add("finalization_budget_exhausted");
     }
     const claimStatuses = Object.fromEntries(claims.map((claim) => {
       const deterministic = deterministicByClaim.get(claim.id)!;
@@ -1399,7 +1418,16 @@ export function createDurableResearchExecutionHandler(options: { provider?: Rese
       return { kind: "rescheduled", checkpoint: checkpointWithResearch(checkpoint, state) };
     }
     const markerByEvidenceId = new Map(evidence.map((item, index) => [item.id, `E${index + 1}`]));
-    const claimPackets: ReportClaimPacket[] = claims.map((claim) => {
+    const claimsByQuestion = new Map<string | null, typeof claims>();
+    for (const claim of claims) {
+      const group = claimsByQuestion.get(claim.questionId) ?? [];
+      group.push(claim);
+      claimsByQuestion.set(claim.questionId, group);
+    }
+    const selectedClaims = [...claimsByQuestion.values()].flatMap((group) =>
+      group.filter((claim) => claimStatuses[claim.id]?.status !== "unsupported").slice(0, 3)
+    ).slice(0, 24);
+    const claimPackets: ReportClaimPacket[] = selectedClaims.map((claim) => {
       const quality = claim.quality && typeof claim.quality === "object" && !Array.isArray(claim.quality) ? claim.quality as Record<string, unknown> : {};
       const qualifiers = Array.isArray(quality.qualifiers) ? quality.qualifiers.filter((item): item is string => typeof item === "string").slice(0, 8) : [];
       return {
@@ -1412,8 +1440,8 @@ export function createDurableResearchExecutionHandler(options: { provider?: Rese
           if (!marker || relation.evidence.status !== "active") return [];
           const sourceMetadata = relation.evidence.sourceSnapshot.source.metadata && typeof relation.evidence.sourceSnapshot.source.metadata === "object" && !Array.isArray(relation.evidence.sourceSnapshot.source.metadata) ? relation.evidence.sourceSnapshot.source.metadata as Record<string, unknown> : {};
           const provenance = relation.evidence.provenance && typeof relation.evidence.provenance === "object" && !Array.isArray(relation.evidence.provenance) ? relation.evidence.provenance as Record<string, unknown> : {};
-          return [{ marker, relation: relation.relation, statement: relation.evidence.statement, excerpt: capEvidenceExcerpt(relation.evidence.excerpt, EVIDENCE_EXCERPT_CAPS.reportPacket), source: { title: relation.evidence.sourceSnapshot.source.title, canonicalKey: relation.evidence.sourceSnapshot.source.canonicalKey, year: sourceMetadata.year ?? null, venue: sourceMetadata.venue ?? null, assessment: provenance.sourceAssessment ?? sourceMetadata.sourceAssessment ?? null } }];
-        }),
+          return [{ marker, relation: relation.relation, statement: relation.evidence.statement, excerpt: capEvidenceExcerpt(relation.evidence.excerpt, EVIDENCE_EXCERPT_CAPS.reportPacket), source: { title: relation.evidence.sourceSnapshot.source.title, canonicalKey: relation.evidence.sourceSnapshot.source.canonicalKey, year: sourceMetadata.year ?? null, venue: sourceMetadata.venue ?? null, scope: snapshotScopeTypeOf(relation.evidence.sourceSnapshot.metadata), assessment: provenance.sourceAssessment ?? sourceMetadata.sourceAssessment ?? null } }];
+        }).slice(0, 3),
       };
     });
     const reportQuestions = await prisma.researchQuestion.findMany({ where: { runId: run.id }, orderBy: { orderIndex: "asc" }, select: { id: true, key: true, title: true, question: true, priority: true, status: true, qualitySummary: true } });
@@ -1423,85 +1451,133 @@ export function createDurableResearchExecutionHandler(options: { provider?: Rese
     });
     const allowedClaimIds = new Set(claimPackets.filter((claim) => claim.status !== "unsupported").map((claim) => claim.id));
     let architecture = fallbackReportArchitecture({ objective: planSnapshot?.objective ?? run.question, intentType: planSnapshot?.intentType, claims: claimPackets });
-    let architectureAvailable = false;
     if (allowedClaimIds.size === 0) {
       // 证据链为空：claim extractor 没有从已收集资料提炼出任何可核验论点。
       // 归因到证据收集/提炼环节，而不是误导性的「架构模型不可用」；也不点火
       // architect——空 claim 输入任何架构归一化都必然 null，只会白烧一次调用。
       degradationCodes.add("claim_extraction_empty");
-    } else if (canUseFinalizationModel("research.report_architect") && tryReserveResearchBudgetCounter(state, limits, "modelCalls")) {
+    } else if (reserveFinalizationCall(optionalFinalizationLimits)) {
       const architect = await architectReportWithExistingRuntime({ userId: context.execution.userId, conversationId: context.execution.conversationId, projectId: run.workspace.projectId, signal: context.signal, plan: planSnapshot!, questions: reportQuestions, claims: claimPackets, coverageGaps, modelOverride, methodology: methodology("report_architect") });
       recordResearchModelStage(state, architect, { modelCallReserved: true, estimateRole: "research.report_architect" });
       const normalized = normalizeReportArchitecture(architect.value, allowedClaimIds);
       if (normalized) {
         architecture = normalized;
-        architectureAvailable = true;
       } else degradationCodes.add("research_report_architecture_unavailable");
-    } else degradationCodes.add("finalization_budget_exhausted");
-
-    let reportBody = "";
-    let synthesisAvailable = false;
-    let synthesisAttempted = false;
-    if (canUseFinalizationModel("research.synthesizer") && tryReserveResearchBudgetCounter(state, limits, "modelCalls")) {
-      synthesisAttempted = true;
-      const writer = await writeFinalReportWithExistingRuntime({ userId: context.execution.userId, conversationId: context.execution.conversationId, projectId: run.workspace.projectId, signal: context.signal, modelOverride, plan: planSnapshot!, architecture, claims: claimPackets, profile: run.workspace.budgetProfile, methodology: methodology("writer") });
-      recordResearchModelStage(state, writer, { modelCallReserved: true, estimateRole: "research.synthesizer" });
-      if (writer.value) {
-        reportBody = writer.value;
-        synthesisAvailable = true;
-      }
-    }
-    if (!synthesisAvailable) {
-      degradationCodes.add(synthesisAttempted ? "research_synthesis_unavailable" : "finalization_budget_exhausted");
-      reportBody = synthesisAttempted
-        ? "## 综合阶段未完成\n\n研究资料已经收集，但最终综合阶段未成功完成。当前来源、Evidence 与 Claim 已保留，可在工作区查看或通过 Follow-up Run 重试。"
-        : "## 综合阶段未执行\n\n研究预算已在资料收集阶段用尽，最终综合与核验未能执行。当前来源、Evidence 与 Claim 已保留，可改用更高研究强度重试。";
     }
 
-    let deterministicAudit = deterministicReportAudit({ report: reportBody, evidenceRefs: evidence.map((item) => item.id), claims: claimPackets });
-    const bibliographySourceIdsFor = (body: string) => [...new Set(evidenceMarkersInReport(body).flatMap((marker) => evidence[marker - 1]?.sourceSnapshot.sourceId ? [evidence[marker - 1].sourceSnapshot.sourceId] : []))];
-    let modelAudit = { pass: false, issues: [] as Array<{ code: string; severity: "error" | "warning"; message: string }>, repairInstructions: [] as string[] };
-    let auditorAvailable = false;
-    if (canUseFinalizationModel("research.report_auditor") && tryReserveResearchBudgetCounter(state, limits, "modelCalls")) {
-      const audit = await auditFinalReportWithExistingRuntime({ userId: context.execution.userId, conversationId: context.execution.conversationId, projectId: run.workspace.projectId, signal: context.signal, modelOverride, plan: planSnapshot!, architecture, claims: claimPackets, report: reportBody, bibliographySourceIds: bibliographySourceIdsFor(reportBody), methodology: methodology("auditor") });
-      recordResearchModelStage(state, audit, { modelCallReserved: true, estimateRole: "research.report_auditor" });
-      if (audit.value) {
-        modelAudit = normalizeReportAuditDecision(audit.value);
-        auditorAvailable = true;
-      } else degradationCodes.add("research_report_audit_unavailable");
-    } else degradationCodes.add("finalization_budget_exhausted");
-
-    let reportAuditPass = synthesisAvailable && deterministicAudit.pass && auditorAvailable && modelAudit.pass;
-    if (!reportAuditPass && synthesisAvailable && auditorAvailable && state.verificationRepairs < limits.maxVerificationRepairs && canUseFinalizationModel("research.synthesizer") && tryReserveResearchBudgetCounter(state, limits, "modelCalls")) {
+    const briefEvidence = evidence.map((item, index) => ({
+      marker: `E${index + 1}`, questionId: item.questionId, sourceId: item.sourceSnapshot.sourceId,
+      title: item.sourceSnapshot.source.title, scope: snapshotScopeTypeOf(item.sourceSnapshot.metadata), statement: item.excerpt || item.statement,
+    }));
+    const excludedClaimIds = new Set(architecture.excludedClaimIds);
+    const reportPackets = claimPackets.filter((claim) => !excludedClaimIds.has(claim.id));
+    const reportClaimIds = new Set(reportPackets.map((claim) => claim.id));
+    const excludedMarkers = new Set(claimPackets.filter((claim) => excludedClaimIds.has(claim.id)).flatMap((claim) => claim.evidence.map((item) => item.marker)));
+    const coveredQuestionIds = new Set(selectedClaims.filter((claim) => reportClaimIds.has(claim.id)).map((claim) => claim.questionId));
+    const directEvidence = selectResearchBriefEvidence(briefEvidence.filter((item) => !coveredQuestionIds.has(item.questionId) && !excludedMarkers.has(item.marker)))
+      .map((item) => ({ ...item, statement: capEvidenceExcerpt(item.statement, 600) }));
+    const canWrite = reportPackets.length > 0 || directEvidence.length > 0;
+    const finalizationInput = { userId: context.execution.userId, conversationId: context.execution.conversationId, projectId: run.workspace.projectId, signal: context.signal, modelOverride, plan: planSnapshot!, architecture, claims: reportPackets, directEvidence };
+    const evidenceRefs = evidence.map((item) => item.id);
+    const auditClaims: ReportClaimPacket[] = [
+      ...reportPackets,
+      ...unsupportedClaims.map((claim) => ({ id: claim.id, statement: claim.statement, status: "unsupported", qualifiers: [], evidence: [] })),
+    ];
+    const directEvidenceMarkers = directEvidence.map((item) => item.marker);
+    const auditBody = (report: string) => deterministicReportAudit({ report, evidenceRefs, claims: auditClaims, directEvidenceMarkers });
+    const citationSourcesFor = (body: string) => [...new Set(evidenceMarkersInReport(body))].flatMap((marker) => {
+      const sourceId = evidence[marker - 1]?.sourceSnapshot.sourceId;
+      return sourceId ? [{ marker: `E${marker}`, sourceId }] : [];
+    });
+    let draft = state.draftReport && auditBody(state.draftReport).pass ? state.draftReport : null;
+    let writerOverride = modelOverride;
+    if (!draft && canWrite) {
+      if (reserveFinalizationCall(limits)) {
+        await appendPublicEvent(context, { key: "research:report:writing", kind: "stage_changed", runId: run.id, message: "正在写研究报告", publicData: { reportStage: "writing" } });
+        const write = async () => {
+          const writer = await writeFinalReportWithExistingRuntime({ ...finalizationInput, modelOverride: writerOverride, profile, methodology: methodology("writer") });
+          recordResearchModelStage(state, writer, { modelCallReserved: true, estimateRole: "research.synthesizer" });
+          return writer.value;
+        };
+        draft = await write();
+        if (!draft && !context.signal.aborted) {
+          const defaultWriter = selectResearchModel("research.synthesizer", modelOverride);
+          if (defaultWriter.source === "default") {
+            const fallbackWriter = modelForTask("general_chat");
+            if (defaultWriter.model !== fallbackWriter && reserveFinalizationCall({ ...limits, modelCalls: limits.modelCalls - 1 })) {
+              writerOverride = fallbackWriter;
+              await appendPublicEvent(context, { key: "research:report:writing-recovery", kind: "stage_changed", runId: run.id, message: "正在继续整理报告", publicData: { reportStage: "writing" } });
+              draft = await write();
+            }
+          }
+        }
+        if (draft) {
+          state.draftReport = draft;
+          await context.saveCheckpoint(checkpointWithResearch(checkpoint, state));
+        } else degradationCodes.add("research_synthesis_unavailable");
+      } else degradationCodes.add("finalization_budget_exhausted");
+    }
+    const audit = async (report: string) => {
+      if (!reserveFinalizationCall(limits)) return null;
+      const result = await auditFinalReportWithExistingRuntime({ ...finalizationInput, report, citationSources: citationSourcesFor(report), methodology: methodology("auditor") });
+      recordResearchModelStage(state, result, { modelCallReserved: true, estimateRole: "research.report_auditor" });
+      return result.value ? normalizeReportAuditDecision(result.value) : null;
+    };
+    let reportBody = draft ?? "";
+    let deterministicAudit = auditBody(reportBody);
+    if (draft) {
+      await appendPublicEvent(context, { key: "research:report:auditing", kind: "stage_changed", runId: run.id, message: "正在核查报告与引用", publicData: { reportStage: "auditing" } });
+    }
+    let modelAudit = draft ? await audit(draft) : null;
+    if (draft && !modelAudit) degradationCodes.add("research_report_audit_unavailable");
+    const repairInstructions = [...deterministicAudit.repairInstructions, ...(modelAudit?.repairInstructions ?? [])];
+    if (draft && (!deterministicAudit.pass || modelAudit?.pass === false) && repairInstructions.length > 0
+      && state.verificationRepairs < limits.maxVerificationRepairs
+      && reserveFinalizationCall({ ...limits, modelCalls: limits.modelCalls - 1 }, 24_000)) {
       state.verificationRepairs += 1;
-      const repair = await writeFinalReportWithExistingRuntime({ userId: context.execution.userId, conversationId: context.execution.conversationId, projectId: run.workspace.projectId, signal: context.signal, modelOverride, plan: planSnapshot!, architecture, claims: claimPackets, profile: run.workspace.budgetProfile, repair: { draft: reportBody, instructions: [...deterministicAudit.issues.map((issue) => issue.message), ...modelAudit.repairInstructions] }, methodology: methodology("writer") });
+      const repair = await writeFinalReportWithExistingRuntime({ ...finalizationInput, modelOverride: writerOverride, profile, repair: { draft, instructions: repairInstructions }, methodology: methodology("writer") });
       recordResearchModelStage(state, repair, { modelCallReserved: true, estimateRole: "research.synthesizer" });
-      if (repair.value) reportBody = repair.value;
-      deterministicAudit = deterministicReportAudit({ report: reportBody, evidenceRefs: evidence.map((item) => item.id), claims: claimPackets });
-      if (canUseFinalizationModel("research.report_auditor") && tryReserveResearchBudgetCounter(state, limits, "modelCalls")) {
-        const reaudit = await auditFinalReportWithExistingRuntime({ userId: context.execution.userId, conversationId: context.execution.conversationId, projectId: run.workspace.projectId, signal: context.signal, modelOverride, plan: planSnapshot!, architecture, claims: claimPackets, report: reportBody, bibliographySourceIds: bibliographySourceIdsFor(reportBody), methodology: methodology("auditor") });
-        recordResearchModelStage(state, reaudit, { modelCallReserved: true, estimateRole: "research.report_auditor" });
-        if (reaudit.value) modelAudit = normalizeReportAuditDecision(reaudit.value);
+      if (repair.value && auditBody(repair.value).pass) {
+        const repairAudit = await audit(repair.value);
+        if (repairAudit?.pass || (!deterministicAudit.pass && repairAudit?.pass !== false)) {
+          reportBody = repair.value;
+          deterministicAudit = auditBody(reportBody);
+          modelAudit = repairAudit;
+        }
       }
-      reportAuditPass = deterministicAudit.pass && modelAudit.pass;
     }
+    const reportAuditPass = deterministicAudit.pass && modelAudit?.pass === true;
     if (!reportAuditPass) degradationCodes.add("research_report_quality_gate_failed");
-    state.draftReport = reportBody;
-    await context.saveCheckpoint(checkpointWithResearch(checkpoint, state));
+    const needsEvidenceBrief = !deterministicAudit.pass || modelAudit?.pass === false;
+    const questionByClaim = new Map(selectedClaims.map((claim) => [claim.id, claim.questionId]));
+    const verifiedClaimsForBrief = needsEvidenceBrief && verifierAvailable ? reportPackets.flatMap((claim) => {
+      if (claim.status !== "verified" || verifierDecision.claims[claim.id]?.status !== "verified") return [];
+      const markers = [...new Set(claim.evidence.filter((item) => item.relation === "supports").map((item) => item.marker))];
+      return markers.length ? [{ id: claim.id, questionId: questionByClaim.get(claim.id) ?? null, statement: claim.statement, qualifiers: claim.qualifiers, markers }] : [];
+    }) : [];
+    if (needsEvidenceBrief) {
+      reportBody = buildResearchEvidenceBrief({ questions: reportQuestions, evidence: briefEvidence, verifiedClaims: verifiedClaimsForBrief });
+    }
+    if (context.signal.aborted) return { kind: "cancelled", message: "研究已取消", checkpoint };
 
-    const citedEvidenceIds = [...new Set(evidenceMarkersInReport(reportBody).flatMap((marker) => evidence[marker - 1]?.id ? [evidence[marker - 1].id] : []))];
+    const compacted = compactResearchEvidenceMarkers(reportBody, evidenceRefs);
+    reportBody = compacted.markdown;
+    const citedEvidenceIds = compacted.evidenceIds;
     const citedEvidenceSet = new Set(citedEvidenceIds);
+    const displayedClaimIds = needsEvidenceBrief ? new Set(verifiedClaimsForBrief.map((claim) => claim.id)) : reportClaimIds;
     const citationMap = Object.fromEntries(Object.entries(fullCitationMap).flatMap(([claimId, entries]) => {
-      if (claimStatuses[claimId]?.status === "unsupported") return [];
+      if (!displayedClaimIds.has(claimId)) return [];
       const filtered = entries.filter((entry) => citedEvidenceSet.has(entry.evidenceId));
       return filtered.length > 0 ? [[claimId, filtered]] : [];
     }));
     const citedSnapshots = [...new Set(evidence.filter((item) => citedEvidenceSet.has(item.id)).map((item) => item.sourceSnapshotId))];
-    const verificationSummary = { citationExistence: citedEvidenceIds.length > 0 ? "verified" : "needs_qualification", citationSupport: unsupportedClaims.length === 0 ? "verified" : "unsupported", citationAdequacy: conflictedClaims.length > 0 ? "conflicted" : citedSnapshots.length > 0 ? "verified" : "unsupported", unsupportedClaims: unsupportedClaims.length, conflictedClaims: conflictedClaims.length, needsQualification: qualifiedClaims.length, verificationRepairs: state.verificationRepairs, verifierAvailable, verifierReasons: claimStatuses, reportAuditPass, auditIssues: [...deterministicAudit.issues, ...modelAudit.issues] };
-    const reportClaims = claims.filter((claim) => claimStatuses[claim.id]?.status !== "unsupported");
+    const verificationSummary = { citationExistence: citedEvidenceIds.length > 0 ? "verified" : "needs_qualification", citationSupport: unsupportedClaims.length === 0 ? "verified" : "unsupported", citationAdequacy: conflictedClaims.length > 0 ? "conflicted" : citedSnapshots.length > 0 ? "verified" : "unsupported", unsupportedClaims: unsupportedClaims.length, conflictedClaims: conflictedClaims.length, needsQualification: qualifiedClaims.length, verificationRepairs: state.verificationRepairs, verifierAvailable, verifierReasons: claimStatuses, reportAuditPass, auditIssues: [...deterministicAudit.issues, ...(modelAudit?.issues ?? [])] };
+    const reportClaims = selectedClaims.filter((claim) =>
+      displayedClaimIds.has(claim.id) && claim.evidenceRelations.some((relation) => citedEvidenceSet.has(relation.evidenceId))
+    );
     const reportStructure = buildResearchReportStructure(reportClaims.map((claim) => ({ id: claim.id, statement: claim.statement, questionId: claim.questionId, questionTitle: claim.question?.title ?? null, evidenceRelations: claim.evidenceRelations.filter((relation) => citedEvidenceSet.has(relation.evidenceId)).map((relation) => ({ evidenceId: relation.evidenceId, sourceSnapshotId: relation.evidence.sourceSnapshotId, relation: relation.relation })) })));
-    const qualityState = reportAuditPass && verifierAvailable && architectureAvailable ? "normal" : "degraded";
-    const reportDocument = { schemaVersion: "2", citationFormat: "evidence-marker-v1", title: `研究报告：${run.question}`, format: "markdown", body: reportBody, qualityState, architecture, claimRefs: reportClaims.map((claim) => claim.id), citationRefs: citedSnapshots, evidenceRefs: citedEvidenceIds, ...reportStructure };
+    const qualityState = reportAuditPass && verifierAvailable ? "normal" : "degraded";
+    const reportDocument = { schemaVersion: "2", citationFormat: "evidence-marker-v1", title: `${needsEvidenceBrief ? verifiedClaimsForBrief.length ? "证据核验结果" : "研究资料摘要" : "研究报告"}：${run.question}`, format: "markdown", body: reportBody, qualityState, architecture, claimRefs: reportClaims.map((claim) => claim.id), citationRefs: citedSnapshots, evidenceRefs: citedEvidenceIds, ...reportStructure };
     const contentHash = createHash("sha256").update(JSON.stringify({ reportDocument, citationMap, verificationSummary })).digest("hex");
     const graphMetrics = state.citationExpansion?.metrics ?? {};
     const visualMetrics = state.visualEvidence?.metrics ?? {};
@@ -1552,9 +1628,28 @@ export function createDurableResearchExecutionHandler(options: { provider?: Rese
     const existingModelConfiguration = run.modelConfiguration && typeof run.modelConfiguration === "object" && !Array.isArray(run.modelConfiguration) ? run.modelConfiguration as Record<string, unknown> : {};
     const { researchSkills: _privateResearchSkills, ...publicModelConfiguration } = existingModelConfiguration;
     void _privateResearchSkills;
-    const report = await prisma.researchReportSnapshot.create({ data: { workspaceId: run.workspaceId, runId: run.id, planVersionId: run.planVersionId, reportDocument: json(reportDocument), claimSnapshots: json(claims.map((claim) => ({ id: claim.id, statement: claim.statement, verificationStatus: claimStatuses[claim.id]?.status ?? "unsupported", reasonCode: claimStatuses[claim.id]?.reasonCode }))), evidenceIds: citedEvidenceIds, sourceSnapshotIds: citedSnapshots, citationMap: json(citationMap), coverageSummary: json({ questionCount: reportQuestions.length, evidenceCount: evidence.length, citedEvidenceCount: citedEvidenceIds.length, sourceCount: canonicalSourceCount, citedSourceSnapshotCount: citedSnapshots.length, graph: graphMetrics, visual: visualMetrics, scholarlyFilters: scholarlyFilterMetrics }), verificationSummary: json(verificationSummary), modelConfiguration: json({ ...publicModelConfiguration, promptVersions: RESEARCH_PROMPT_VERSIONS, researchSkills: publicResearchSkillSnapshot(existingModelConfiguration) }), contentHash } });
-    await prisma.researchRun.update({ where: { id: run.id }, data: { status: "completed", completedAt: new Date(), metrics: json({ ...unifiedMetrics, scholarlyFilters: scholarlyFilterMetrics, degradations: [...degradationCodes] }) } });
-    await appendPublicEvent(context, { key: "research:report:completed", kind: "report_completed", runId: run.id, message: reportAuditPass ? "研究报告已通过质量核验并冻结为不可修改快照" : "研究资料已冻结；最终综合或质量核验未完整通过", publicData: { reportId: report.id, evidenceCount: citedEvidenceIds.length, sourceCount: citedSnapshots.length, verificationSummary, qualityState } });
-    return { kind: "completed", checkpoint };
+    const report = await prisma.$transaction(async (tx) => {
+      const updated = await tx.researchRun.updateMany({ where: { id: run.id, status: "verifying" }, data: { status: "completed", completedAt: new Date(), metrics: json({ ...unifiedMetrics, scholarlyFilters: scholarlyFilterMetrics, degradations: [...degradationCodes] }) } });
+      if (updated.count === 0) return tx.researchReportSnapshot.findUnique({ where: { runId: run.id } });
+      return tx.researchReportSnapshot.create({
+        data: {
+          workspaceId: run.workspaceId,
+          runId: run.id,
+          planVersionId: run.planVersionId,
+          reportDocument: json(reportDocument),
+          claimSnapshots: json(claims.map((claim) => ({ id: claim.id, statement: claim.statement, verificationStatus: claimStatuses[claim.id]?.status ?? "unsupported", reasonCode: claimStatuses[claim.id]?.reasonCode }))),
+          evidenceIds: citedEvidenceIds,
+          sourceSnapshotIds: citedSnapshots,
+          citationMap: json(citationMap),
+          coverageSummary: json({ questionCount: reportQuestions.length, evidenceCount: evidence.length, citedEvidenceCount: citedEvidenceIds.length, sourceCount: canonicalSourceCount, citedSourceSnapshotCount: citedSnapshots.length, graph: graphMetrics, visual: visualMetrics, scholarlyFilters: scholarlyFilterMetrics }),
+          verificationSummary: json(verificationSummary),
+          modelConfiguration: json({ ...publicModelConfiguration, promptVersions: RESEARCH_PROMPT_VERSIONS, researchSkills: publicResearchSkillSnapshot(existingModelConfiguration) }),
+          contentHash,
+        },
+      });
+    });
+    if (!report) return { kind: "cancelled", message: "研究已停止", checkpoint };
+    await appendPublicEvent(context, { key: "research:report:completed", kind: "report_completed", runId: run.id, message: qualityState === "normal" ? "研究报告已完成" : "研究结果已保存，核验有限", publicData: { reportId: report.id, evidenceCount: citedEvidenceIds.length, sourceCount: citedSnapshots.length, qualityState } });
+    return { kind: "completed", checkpoint: checkpointWithResearch(checkpoint, state) };
   };
 }
