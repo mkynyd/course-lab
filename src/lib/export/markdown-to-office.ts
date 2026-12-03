@@ -59,7 +59,7 @@ function wrapText(value: string, width: number): string[] {
   return lines;
 }
 
-export async function markdownToSlides(content: string, title: string) {
+export async function markdownToSlides(content: string, title: string, linearizeTables = false) {
   const { default: PptxGenJS } = await import("pptxgenjs");
   const deck = new PptxGenJS();
   deck.layout = "LAYOUT_WIDE";
@@ -73,7 +73,16 @@ export async function markdownToSlides(content: string, title: string) {
       section = { title: markdownNodeText(node).trim() || title, lines: [] };
       continue;
     }
-    if (node.type === "table") throw new Error("演示文稿请把表格写成关键数据和简短要点");
+    if (node.type === "table") {
+      if (!linearizeTables) throw new Error("演示文稿请把表格写成关键数据和简短要点");
+      const [header, ...rows] = node.children;
+      const columns = header?.children.map((cell) => markdownNodeText(cell).trim()) ?? [];
+      for (const row of rows) {
+        const line = row.children.map((cell, index) => `${columns[index]} ${markdownNodeText(cell).trim()}`).join(" · ");
+        section.lines.push(...wrapText(`• ${line}`, 66));
+      }
+      continue;
+    }
     if (node.type === "list") {
       node.children.forEach((item, index) => {
         const marker = node.ordered ? `${(node.start ?? 1) + index}.` : "•";

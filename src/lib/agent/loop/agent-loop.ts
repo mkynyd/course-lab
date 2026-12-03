@@ -1,7 +1,7 @@
 import { logger } from "@/lib/logger";
 import type { ReasoningEffortLevel } from "@/lib/chat/model-catalog";
 import { projectFilesForUI, type ProjectFilesProjection } from "@/lib/chat/intelligent-ui/project-data";
-import { IntelligentUIAuthoring, type AuthoringUpdate } from "@/lib/chat/intelligent-ui/authoring";
+import { IntelligentUIAuthoring, UI_REPAIR_PROMPT, applyUIRepair, type AuthoringUpdate } from "@/lib/chat/intelligent-ui/authoring";
 import type { UIGroup, UISurface } from "@/lib/chat/intelligent-ui/catalog";
 import { sanitizeModelText } from "../tool-call-parser";
 import { toolResultProducedNewContent } from "../orchestrator";
@@ -65,6 +65,8 @@ export interface AgentLoopInput {
   intelligentUI?: {
     surfaceId: string;
     projectFiles?: ProjectFilesProjection;
+    revisionSources?: readonly UISurface[];
+    allowRepair?(prompt: string): Promise<boolean>;
     onPreview(round: number, groups: UIGroup[], reset: boolean, prepare?: boolean): void;
   };
 }
@@ -100,10 +102,11 @@ export async function runAgentLoop(input: AgentLoopInput): Promise<AgentLoopResu
 
   let roundUI: AgentLoopResult["intelligentUI"];
   let preparedUI = false;
+  let uiParser: IntelligentUIAuthoring | undefined;
   let projectFiles = input.intelligentUI?.projectFiles;
   const bufferModelRound = async (providerRound: ProviderRound, round: number) => {
     const ui = input.intelligentUI;
-    const parser = ui ? new IntelligentUIAuthoring(projectFiles) : undefined;
+    const parser = uiParser = ui ? new IntelligentUIAuthoring(projectFiles, ui.revisionSources) : undefined;
     const buffered = await bufferRound(providerRound, input.signal, input.onModelEvent, parser,
       (update) => {
         const prepare = update.prepare && !preparedUI;
@@ -167,6 +170,44 @@ export async function runAgentLoop(input: AgentLoopInput): Promise<AgentLoopResu
     }
 
     if (executable.length === 0) {
+      const ui = input.intelligentUI;
+      const candidates = uiParser?.repairCandidates() ?? [];
+      if (ui?.allowRepair && candidates.length) {
+        const prompt = JSON.stringify(candidates).slice(0, 16000);
+        try {
+          if (await ui.allowRepair(UI_REPAIR_PROMPT + "\n" + prompt)) {
+            const repairRound = round + 1;
+            const repairSignal = AbortSignal.any([input.signal, AbortSignal.timeout(25_000)]);
+            const request = await input.provider.startRound({
+              model: input.model, messages: [{ role: "system", content: UI_REPAIR_PROMPT }, { role: "user", content: prompt }],
+              thinkingEnabled: false, reasoningEffort: input.reasoningEffort, activeTools: [], attachments: [], signal: repairSignal,
+            });
+            await bufferRound(request, repairSignal);
+            captureRoundUsage(request);
+            const usage = request.getUsage();
+            if (usage) await input.onRoundUsage?.({ round: repairRound, usage }).catch(() => undefined);
+            const original = roundUI?.surface.groups ?? [];
+            const repaired = applyUIRepair(request.getRawContent(), original, candidates, ui.surfaceId, projectFiles);
+            logger.info("intelligent UI repair completed", { executionId: input.context.agentExecutionId, repaired: Boolean(repaired) });
+            if (repaired) {
+              const existing = new Set(original.map(({ id }) => id));
+              const suffix = repaired.groups.filter(({ id }) => !existing.has(id))
+                .map(({ id }) => "\n\n```lumenui\n" + id + "\n```\n").join("");
+              if (suffix) input.onModelEvent?.({ type: "text_delta", text: suffix });
+              const base = roundResult;
+              roundResult = { ...base, events: base.events.pipeThrough(new TransformStream<ProviderStreamEvent, ProviderStreamEvent>({
+                transform(event, controller) { controller.enqueue(event); },
+                flush(controller) { if (suffix) controller.enqueue({ type: "text_delta", text: suffix }); },
+              })) };
+              roundUI = { surface: repaired, round: repairRound };
+              ui.onPreview(repairRound, repaired.groups, false);
+            }
+          }
+        } catch (error) {
+          if (input.signal.aborted) return cancelled(roundResult, loopUsage);
+          logger.warn("intelligent UI repair unavailable", { executionId: input.context.agentExecutionId, errorName: error instanceof Error ? error.name : "unknown" });
+        }
+      }
       return {
         status: "completed",
         finalRound: roundResult,

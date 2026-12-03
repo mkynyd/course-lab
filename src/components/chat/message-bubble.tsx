@@ -220,10 +220,7 @@ function MessageBubbleComponent({
     if (!id || !onSaveArtifact) return;
     setSaving(true);
     try {
-      const documentContent = intelligentUI
-        ? content.replace(/^```lumenui\r?\n[a-zA-Z][a-zA-Z0-9_-]{0,39}\r?\n```[ \t]*$/gm, "")
-        : content;
-      await onSaveArtifact({ messageId: id, title, type, content: documentContent });
+      await onSaveArtifact({ messageId: id, title, type, content });
       setShowSave(false);
     } finally {
       setSaving(false);
@@ -237,6 +234,7 @@ function MessageBubbleComponent({
           role={isUser ? "user" : "assistant"}
           content={content}
           streaming={isStreaming}
+          getCopyContent={intelligentUI ? async () => (await import("@/lib/chat/intelligent-ui/static-markdown")).materializeIntelligentUI(content, intelligentUI) : undefined}
           markdownRoot={markdownRoot}
           actions={isAssistant && !isStreaming && (canShowSave || process?.modelUsage || sources?.length) ? (
             <>

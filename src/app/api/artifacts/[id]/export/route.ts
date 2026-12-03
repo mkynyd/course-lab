@@ -50,7 +50,7 @@ export async function GET(
     const filename = safeExportFilename(artifact.title, extension);
     const disposition = `attachment; filename="artifact.${extension}"; filename*=UTF-8''${encodeURIComponent(filename).replace(/['()*]/g, (ch) => `%${ch.charCodeAt(0).toString(16).toUpperCase()}`)}`;
 
-    const metadata = artifact.metadata as { verifiedBuildId?: unknown; delivery?: unknown } | null;
+    const metadata = artifact.metadata as { verifiedBuildId?: unknown; delivery?: unknown; staticIntelligentUI?: unknown } | null;
     if (typeof metadata?.verifiedBuildId === "string") {
       if (format === metadata.delivery) {
         const body = await loadVerifiedArtifactDownload(session.user.id, metadata.verifiedBuildId, format);
@@ -84,8 +84,8 @@ export async function GET(
 
     const delivered = artifact.metadata && typeof artifact.metadata === "object" &&
       !Array.isArray(artifact.metadata) && isArtifactDownloadFormat(artifact.metadata.delivery);
-    const body = delivered || format === "xlsx" || format === "pptx"
-      ? await renderArtifactFile(artifact.content, artifact.title, format, request.signal)
+    const body = metadata?.staticIntelligentUI === true || delivered || format === "xlsx" || format === "pptx"
+      ? await renderArtifactFile(artifact.content, artifact.title, format, request.signal, { linearizeSlideTables: metadata?.staticIntelligentUI === true })
       : Buffer.from(
       format === "markdown"
         ? artifact.content ?? ""
@@ -97,7 +97,7 @@ export async function GET(
               cookieHeader: request.headers.get("cookie") || "",
             })
     );
-    if (format === "pdf" && !delivered) await validatePdfExport(body);
+    if (format === "pdf" && !delivered && metadata?.staticIntelligentUI !== true) await validatePdfExport(body);
     await setCachedExport(cacheKey, body);
     void recordExportCacheResult(format, "miss");
 

@@ -11,12 +11,13 @@ interface MessageProps {
   role: "user" | "assistant";
   content: string;
   streaming?: boolean;
+  getCopyContent?: () => Promise<string>;
   markdownRoot: RefObject<HTMLDivElement | null>;
   children: ReactNode;
   actions?: ReactNode;
 }
 
-export function Message({ role, content, streaming = false, markdownRoot, children, actions }: MessageProps) {
+export function Message({ role, content, streaming = false, markdownRoot, children, actions, getCopyContent }: MessageProps) {
   const [copyStatus, setCopyStatus] = useState<"copied" | "failed">();
   const clearCopyStatus = useRef<ReturnType<typeof setTimeout>>(undefined);
   const revealed = useRef(new WeakSet<Element>());
@@ -61,7 +62,7 @@ export function Message({ role, content, streaming = false, markdownRoot, childr
 
   async function copy() {
     try {
-      await copyText(content);
+      await copyText(getCopyContent ? await getCopyContent() : content);
       setCopyStatus("copied");
     } catch {
       setCopyStatus("failed");

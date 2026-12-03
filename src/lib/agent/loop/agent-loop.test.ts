@@ -5,6 +5,44 @@ import type { ToolMetadata } from "../types";
 import type { ToolRunner } from "../tools/tool-runner";
 
 describe("runAgentLoop", () => {
+  it("returns a bounded UI repair receipt and commits a second preview with metered usage", async () => {
+    const declaration = (tone: string) => ":::lumen-ui v1 inline\n" + JSON.stringify({
+      id: "lesson", nodes: [{ id: "flow", type: "flow", props: { nodes: [{ id: "start", label: "第一步", tone }] } }],
+    }) + "\n:::end-lumen-ui\n";
+    const initialRound = providerRound({ rawContent: "解释正文。\n" + declaration("warning"), toolCalls: [] });
+    const startRound = vi.fn(async () => providerRound({
+      rawContent: declaration("primary"), toolCalls: [],
+      usage: { prompt_tokens: 11, completion_tokens: 2, total_tokens: 13 },
+    }));
+    const onPreview = vi.fn();
+    const onRoundUsage = vi.fn(async () => undefined);
+    const result = await runAgentLoop({
+      provider: { startRound } as unknown as ProviderAdapter,
+      initialRound,
+      model: "deepseek-v4-pro",
+      thinkingEnabled: true,
+      reasoningEffort: "max",
+      activeTools: [],
+      messages: initialRound.requestMessages,
+      context: { userId: "user-1", conversationId: "conversation-1", sessionApprovals: new Map() },
+      signal: new AbortController().signal,
+      toolRunner: { run: vi.fn() },
+      emit: () => {},
+      audit: async () => {},
+      onRoundUsage,
+      intelligentUI: { surfaceId: "message-1", onPreview, allowRepair: async () => true },
+    });
+    expect(startRound).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      activeTools: [], model: "deepseek-v4-pro",
+      messages: expect.arrayContaining([{ role: "user", content: expect.stringContaining("nodes.0.props.nodes.0.tone") }]),
+    }));
+    expect(onRoundUsage).toHaveBeenCalledWith({ round: 1, usage: expect.objectContaining({ total_tokens: 13 }) });
+    expect(result.status).toBe("completed");
+    expect(result.intelligentUI?.round).toBe(1);
+    expect(onPreview).toHaveBeenCalledWith(1, expect.arrayContaining([expect.objectContaining({ id: "lesson" })]), false);
+    expect(await readText(result.finalRound.events)).toMatch(/解释正文。\s+`{3}lumenui\nlesson/u);
+  });
+
   it("suspends on approval without continuing the model or leaking fallback markup", async () => {
     const toolCall = {
       id: "parsed-project_files.delete-0",

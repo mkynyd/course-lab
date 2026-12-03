@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { ChevronDown, ChevronUp } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { UINode } from "@/lib/chat/intelligent-ui/catalog";
@@ -14,13 +14,16 @@ const fill = [
 ];
 const arrowClass = "size-11 shrink-0 rounded-full focus-visible:bg-primary/20 focus-visible:ring-0 sm:size-9";
 
-export function Sequence({ id, label, frames, current, onChange }: {
+export function Sequence({ id, label, frames, current: boundIndex, onChange }: {
   id: string;
   label: SequenceProps["label"];
   frames: SequenceProps["frames"];
-  current: number;
-  onChange: (index: number) => void;
+  current?: number;
+  onChange?: (index: number) => void;
 }) {
+  const [localIndex, setLocalIndex] = useState(0);
+  const current = boundIndex ?? localIndex;
+  const change = onChange ?? setLocalIndex;
   const { scale, colors } = useMemo(() => {
     const colors = new Map<string, string>();
     let scale = 0;
@@ -43,11 +46,11 @@ export function Sequence({ id, label, frames, current, onChange }: {
             {current + 1}/{frames.length}
           </span>
           <Button type="button" size="icon" variant="ghost" className={arrowClass} aria-label="上一步"
-            disabled={current === 0} onClick={() => onChange(current - 1)}>
+            disabled={current === 0} onClick={() => change(current - 1)}>
             <ChevronUp aria-hidden="true" />
           </Button>
           <Button type="button" size="icon" variant="ghost" className={`${arrowClass} bg-primary/12 text-primary hover:bg-primary/20`} aria-label="下一步"
-            disabled={current === frames.length - 1} onClick={() => onChange(current + 1)}>
+            disabled={current === frames.length - 1} onClick={() => change(current + 1)}>
             <ChevronDown aria-hidden="true" />
           </Button>
         </div>

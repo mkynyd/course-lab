@@ -4,6 +4,8 @@ import { Tabs } from "radix-ui";
 import { createPortal } from "react-dom";
 import type { RefObject } from "react";
 import ReactMarkdown from "react-markdown";
+import remarkMath from "remark-math";
+import rehypeKatex from "rehype-katex";
 import { lazy, memo, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -11,8 +13,8 @@ import { Input } from "@/components/ui/input";
 import { Slider } from "@/components/ui/slider";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { Expression, StateValue, UIGroup, UINode, UISurface, Variable } from "@/lib/chat/intelligent-ui/catalog";
-import { acceptsValue, nodeRefs } from "@/lib/chat/intelligent-ui/surface-data";
-import { evaluate, formatValue } from "@/lib/chat/intelligent-ui/expression";
+import { acceptsValue, stateDependencies, type Datasets } from "@/lib/chat/intelligent-ui/surface-data";
+import { datasetReader, evaluate, formatValue } from "@/lib/chat/intelligent-ui/expression";
 import { startChatInpReporter } from "@/lib/chat/intelligent-ui/inp-reporter";
 
 import { MatrixDiagram, StageDiagram } from "./teaching-diagrams";
@@ -21,6 +23,8 @@ import { Exchange, Measures } from "./structured-figures";
 import { SandboxApp } from "./sandbox-app";
 import { LumenFlowDiagram } from "@/components/markdown/lumenflow-diagram";
 import { loadChart } from "./loaders";
+import { CellMatrix, FigureSource, ResponsiveGrid, TeachingCode, TeachingSteps } from "./teaching-content";
+import { ScatterPlot } from "./scatter-plot";
 import { UIRenderBoundary } from "./render-boundary";
 const Chart = lazy(loadChart);
 type Variables = ReadonlyMap<string, Variable>;
@@ -108,32 +112,33 @@ const NumberField = memo(function NumberField({
 });
 
 const Node = memo(function Node({
-  node, variables, state, prefix, onDraft,
+  node, variables, datasets, state, prefix, onDraft,
 }: {
   node: UINode;
   variables: Variables;
+  datasets: Datasets;
   state: SurfaceState;
   prefix: string;
   onDraft?: Draft;
 }) {
-  const refs = useMemo(() => nodeRefs(node), [node]);
+  const refs = useMemo(() => stateDependencies(node, datasets), [node, datasets]);
   const subscribe = useCallback((listener: () => void) => state.subscribe(refs, listener), [refs, state]);
   const getVersion = useCallback(() => state.version(refs), [refs, state]);
   useSyncExternalStore(subscribe, getVersion, getVersion);
-  const read = (name: string) => state.read(name, variables);
+  const read = datasetReader(datasets, (name) => state.read(name, variables));
   const evalValue = (expr: Expression) => evaluate(expr, read);
   if (node.when !== undefined && evalValue(node.when) !== true) return null;
 
-  const children = node.children?.map((child) => <Node key={child.id} node={child} variables={variables} state={state} prefix={prefix} onDraft={onDraft} />);
+  const children = node.children?.map((child) => <Node key={child.id} node={child} variables={variables} datasets={datasets} state={state} prefix={prefix} onDraft={onDraft} />);
   const id = `${prefix}-${node.id}`;
   switch (node.type) {
-    case "stack": case "group": case "compare": {
+    case "grid": case "stack": case "group": case "compare": {
       const classes = node.type === "compare" ? "grid grid-cols-1 gap-5 @[35rem]:grid-cols-2" :
         node.type === "group" ? "flex flex-wrap items-start gap-4 [&>*]:min-w-0 [&>*]:basis-44" : "space-y-3";
       return (
         <div className="min-w-0 space-y-2">
           {node.props.title && <h3 className="text-base leading-snug font-semibold break-words">{node.props.title}</h3>}
-          <div className={classes}>{children}</div>
+          {node.type === "grid" ? <ResponsiveGrid columns={node.props.columns} spans={node.props.spans}>{children}</ResponsiveGrid> : <div className={classes}>{children}</div>}
         </div>
       );
     }
@@ -158,7 +163,10 @@ const Node = memo(function Node({
       );
     }
     case "exchange": return <Exchange {...node.props} />;
-    case "measures": return <Measures {...node.props} />;
+    case "measures": return <Measures {...node.props} items={node.props.items.map((item) => {
+      const value = evalValue(item.value);
+      return { ...item, value: typeof value === "number" && value >= 0 ? value : null };
+    })} />;
     case "disclosure": return (
       <details className="min-w-0">
         <summary className="w-fit cursor-pointer rounded-md px-1.5 py-1 text-sm font-medium break-words outline-none hover:bg-[var(--color-interaction-hover)] focus-visible:bg-primary/15">{node.props.label}</summary>
@@ -167,7 +175,7 @@ const Node = memo(function Node({
     );
     case "text": return (
       <div className="text-sm leading-relaxed break-words [&_ol]:list-decimal [&_ul]:list-disc [&_li]:ms-5 [&_code]:rounded [&_code]:bg-[var(--color-panel-muted)] [&_code]:px-1">
-        <ReactMarkdown allowedElements={["p", "br", "em", "strong", "code", "ul", "ol", "li", "blockquote"]} unwrapDisallowed>{formatValue(evalValue(node.props.text))}</ReactMarkdown>
+        <ReactMarkdown remarkPlugins={[remarkMath]} rehypePlugins={[rehypeKatex]} disallowedElements={["a", "img", "table", "input"]} skipHtml unwrapDisallowed>{formatValue(evalValue(node.props.text))}</ReactMarkdown>
       </div>
     );
     case "value": return (
@@ -189,27 +197,45 @@ const Node = memo(function Node({
       );
     }
     case "sequence": {
-      const variable = variables.get(node.props.bind);
-      if (variable?.kind !== "number") return null;
+      const variable = node.props.bind ? variables.get(node.props.bind) : undefined;
+      if (!variable) return <Sequence id={id} {...node.props} />;
+      if (variable.kind !== "number") return null;
       const index = read(variable.name);
       const current = typeof index === "number" && Number.isInteger(index) ? index : variable.initial;
       return <Sequence id={id} {...node.props} current={current}
         onChange={(next) => state.set(variable, next, variables)} />;
     }
     case "steps": {
-      const current = node.props.current === undefined ? undefined : evalValue(node.props.current);
-      return (
-        <ol className="space-y-1 ps-5 text-sm break-words list-decimal">
-          {node.props.items.map((text, index) => (
-            <li key={index} aria-current={index === current ? "step" : undefined} className={index === current ? "font-semibold text-foreground" : "text-muted-foreground"}>{text}</li>
-          ))}
-        </ol>
-      );
+      const variable = node.props.bind ? variables.get(node.props.bind) : undefined;
+      const current = variable ? read(variable.name) : node.props.current === undefined ? undefined : evalValue(node.props.current);
+      return <TeachingSteps items={node.props.items} current={typeof current === "number" ? current : undefined}
+        interactive={node.props.interactive} onChange={variable ? (value) => state.set(variable, value, variables) : undefined} />;
     }
+    case "matrixCells": {
+      const selected = node.props.highlight === undefined ? undefined : evalValue(node.props.highlight);
+      const highlight = Array.isArray(selected) && selected.length === 2 && selected.every((value) => typeof value === "number")
+        ? selected as [number, number] : undefined;
+      return <CellMatrix label={node.props.label} alt={node.props.alt} highlight={highlight}
+        cells={node.props.cells.map((row) => row.map((value) => formatValue(evalValue(value))))} />;
+    }
+    case "code": {
+      const index = node.props.current === undefined ? 0 : evalValue(node.props.current);
+      const line = node.props.line === undefined ? undefined : evalValue(node.props.line);
+      const code = typeof index === "number" && Number.isInteger(index) ? node.props.snippets[index] : undefined;
+      return code !== undefined ? <TeachingCode label={node.props.label} language={node.props.language}
+        code={code} line={typeof line === "number" ? line : undefined} /> : <p className="text-sm text-muted-foreground">没有可显示的代码片段</p>;
+    }
+    case "scatter": return <ScatterPlot {...node.props} series={node.props.series.map(({ label, points }) => ({
+      label, points: points.map((point) => {
+        const x = evalValue(point.x);
+        const y = evalValue(point.y);
+        return { label: point.label, x: typeof x === "number" ? x : null, y: typeof y === "number" ? y : null };
+      }),
+    }))} />;
     case "table": return (
       <div className="min-w-0 max-w-full overflow-x-auto">
         <table className="w-full min-w-max text-left text-sm">
-          <caption className="mb-2 text-left font-medium">{node.props.label} <span className="text-muted-foreground">（{node.props.source === "demo" ? "演示数据" : "当前项目"}）</span></caption>
+          <caption className="mb-2 text-left font-medium">{node.props.label} <span className="text-muted-foreground">（{node.props.source === "demo" ? "演示数据" : node.props.source === "cited" ? "引用数据" : "当前项目"}）</span></caption>
           <thead><tr>{node.props.columns.map((name, index) => <th key={index} scope="col" className="max-w-48 px-2 py-1.5 break-words">{name}</th>)}</tr></thead>
           <tbody>{node.props.rows.length ? node.props.rows.map((row, rowIndex) => (
             <tr key={rowIndex} className="border-t border-border/60">
@@ -217,12 +243,15 @@ const Node = memo(function Node({
             </tr>
           )) : <tr><td colSpan={node.props.columns.length} className="px-2 py-1.5 text-muted-foreground">没有可显示的数据</td></tr>}</tbody>
         </table>
+        {node.props.alt && <p className="text-sm text-muted-foreground">{node.props.alt}</p>}
+        <FigureSource attribution={node.props.attribution} />
       </div>
     );
     case "bar": case "line": return (
       <UIRenderBoundary fallback={<p className="text-sm text-muted-foreground">图表暂时无法加载</p>}>
         <Suspense fallback={<p className="text-sm text-muted-foreground" role="status">正在加载图表…</p>}>
           <Chart kind={node.type} label={node.props.label} unit={node.props.unit} source={node.props.source} labels={node.props.labels}
+          alt={node.props.alt} attribution={node.props.attribution} yScale={node.props.yScale} annotations={node.props.annotations}
           series={node.props.series.map(({ label, values }) => ({ label, values: values.map((expr) => {
             const result = evalValue(expr);
             return typeof result === "number" ? result : null;
@@ -285,6 +314,14 @@ const Node = memo(function Node({
           const variable = variables.get(action.name);
           if (variable) state.set(variable, evalValue(action.value), variables);
         }
+        if (action.kind === "increment") {
+          const variable = variables.get(action.name);
+          const value = read(action.name);
+          if (variable?.kind === "number" && typeof value === "number") {
+            const next = Math.min(variable.max, Math.max(variable.min, value + (action.delta ?? variable.step)));
+            state.set(variable, next, variables);
+          }
+        }
         if (action.kind === "draft") {
           const values = action.values?.map((value) => formatValue(evalValue(value))) ?? [];
           onDraft?.([action.text, ...values].join(" ").slice(0, 900));
@@ -302,11 +339,11 @@ const Node = memo(function Node({
 });
 
 const Group = memo(function Group({
-  group, variables, state, prefix, onDraft,
+  group, variables, datasets, state, prefix, onDraft,
 }: {
-  group: UIGroup; variables: Variables; state: SurfaceState; prefix: string; onDraft?: Draft;
+  group: UIGroup; variables: Variables; datasets: Datasets; state: SurfaceState; prefix: string; onDraft?: Draft;
 }) {
-  return group.nodes.map((node) => <Node key={node.id} node={node} variables={variables} state={state} prefix={prefix} onDraft={onDraft} />);
+  return group.nodes.map((node) => <Node key={node.id} node={node} variables={variables} datasets={datasets} state={state} prefix={prefix} onDraft={onDraft} />);
 }, (previous, next) => previous.group === next.group && previous.state === next.state &&
   previous.prefix === next.prefix && previous.onDraft === next.onDraft);
 
@@ -338,9 +375,11 @@ export default memo(function IntelligentSurface({
   }, [anchorRoot, inlineMarkup]);
   const groups = useMemo(() => {
     const variables = new Map<string, Variable>();
+    const datasets = new Map<string, Expression>();
     return surface.groups.map((group) => {
       group.state?.forEach((variable) => variables.set(variable.name, variable));
-      return { group, variables: new Map(variables) };
+      group.datasets?.forEach(({ name, value }) => datasets.set(name, value));
+      return { group, variables: new Map(variables), datasets: new Map(datasets) };
     });
   }, [surface.groups]);
 
@@ -348,12 +387,12 @@ export default memo(function IntelligentSurface({
   const frame = "@container min-w-0 max-w-full space-y-4 rounded-xl bg-[var(--color-surface)] px-3.5 py-4 sm:px-5 sm:py-5";
   const inline = [];
   const trailing = [];
-  for (const { group, variables } of groups) {
-    const body = <Group key={group.id} group={group} variables={variables} state={state} prefix={surface.surfaceId} onDraft={onDraft} />;
+  for (const { group, variables, datasets } of groups) {
+    const body = <Group key={group.id} group={group} variables={variables} datasets={datasets} state={state} prefix={surface.surfaceId} onDraft={onDraft} />;
     const slot = inlineMarkup === false ? undefined : slots?.get(group.id);
     if (slot) {
       inline.push(createPortal(
-        <section data-intelligent-ui aria-label="图示与交互" className={`my-4 ${frame}`}>{body}</section>,
+        <section data-intelligent-ui aria-label={group.fallback ?? "图示与交互"} className={`my-4 ${frame}`}>{body}</section>,
         slot,
         group.id,
       ));

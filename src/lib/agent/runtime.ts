@@ -1,3 +1,5 @@
+import { readUISurface, type UISurface } from "@/lib/chat/intelligent-ui/catalog";
+import { isUIRevisionRequest, uiRevisionContext } from "@/lib/chat/intelligent-ui/revision";
 import { projectFilesForUI, type ProjectFilesProjection } from "@/lib/chat/intelligent-ui/project-data";
 import { INTELLIGENT_UI_PROMPT, PROJECT_UI_PROMPT } from "@/lib/chat/intelligent-ui/authoring";
 import { ResponsesConnectTimeoutError, ResponsesHttpError, ResponsesStreamInterruptedError, ResponsesTimeoutError } from "@/lib/agent/providers/responses/transport";
@@ -622,6 +624,23 @@ export async function runAgentRuntime(input: AgentRunInput): Promise<AgentRun> {
     if (project) systemPrompt += `\n${PROJECT_UI_PROMPT}`;
   }
   let uiProjectFiles: ProjectFilesProjection | undefined;
+  const uiRevisionSources: UISurface[] = [];
+  if (uiMessageId && isUIRevisionRequest(message)) {
+    const rows = await conversationPersistence.loadRecentUIRevisions(conversation.id, [uiMessageId]).catch((error) => {
+      logger.warn("intelligent UI revision context unavailable", { errorName: error instanceof Error ? error.name : "unknown" });
+      return [];
+    });
+    let budget = 32 * 1024;
+    for (const { metadata } of rows) {
+      if (!metadata || typeof metadata !== "object" || Array.isArray(metadata)) continue;
+      const surface = readUISurface(metadata.intelligentUI);
+      if (!surface) continue;
+      budget -= new TextEncoder().encode(JSON.stringify(surface)).length;
+      if (budget < 0) break;
+      uiRevisionSources.push(surface);
+    }
+    if (uiRevisionSources.length) systemPrompt += `\n\n${uiRevisionContext(uiRevisionSources)}`;
+  }
 
   if (project && hiddenPrompt) {
     systemPrompt = `${systemPrompt}\n\n【快捷任务指令】\n${hiddenPrompt}`;
@@ -1338,6 +1357,11 @@ export async function runAgentRuntime(input: AgentRunInput): Promise<AgentRun> {
             ...(uiMessageId ? { intelligentUI: {
               surfaceId: uiMessageId,
               projectFiles: uiProjectFiles,
+              revisionSources: uiRevisionSources,
+              allowRepair: async (prompt) => {
+                const decision = await enforceModelBudget({ userId, estimatedMicros: estimateRequestMicros({ model, inputText: prompt }) });
+                return decision?.allowed !== false;
+              },
               onPreview: (round, groups, reset, prepare) => {
                 if (groups.length > 0) runMetrics.observeIntelligentUIPreview();
                 emitRuntimeEvent({ type: "ui_preview", round, groups, reset, prepare });

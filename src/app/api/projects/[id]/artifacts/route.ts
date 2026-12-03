@@ -1,3 +1,5 @@
+import { readUISurface } from "@/lib/chat/intelligent-ui/catalog";
+import { materializeIntelligentUI } from "@/lib/chat/intelligent-ui/static-markdown";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { auth } from "@/lib/auth";
@@ -119,6 +121,7 @@ export async function POST(
 
   let messageSources: unknown = null;
   let messageContent: string | null = null;
+  let staticIntelligentUI = false;
   if (parsed.data.messageId) {
     const message = await prisma.message.findFirst({
       where: {
@@ -126,12 +129,15 @@ export async function POST(
         role: "assistant",
         conversation: { userId, projectId },
       },
-      select: { content: true, sources: true },
+      select: { content: true, sources: true, metadata: true },
     });
     if (!message) {
       return NextResponse.json({ error: "关联消息无效" }, { status: 400 });
     }
-    messageContent = message.content;
+    const snapshot = message.metadata && typeof message.metadata === "object" && !Array.isArray(message.metadata)
+      ? readUISurface(message.metadata.intelligentUI) : null;
+    messageContent = snapshot ? materializeIntelligentUI(message.content, snapshot) : message.content;
+    staticIntelligentUI = Boolean(snapshot);
     messageSources = message.sources;
   }
 
@@ -156,7 +162,10 @@ export async function POST(
       title,
       type: parsed.data.type,
       content,
-      metadata: messageSources ? { sources: messageSources } : undefined,
+      metadata: messageSources || staticIntelligentUI ? {
+        ...(messageSources ? { sources: messageSources } : {}),
+        ...(staticIntelligentUI ? { staticIntelligentUI } : {}),
+      } : undefined,
     },
   });
   return NextResponse.json({ artifact }, { status: 201 });

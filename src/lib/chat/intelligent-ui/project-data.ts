@@ -35,7 +35,7 @@ export function bindProjectData(raw: unknown, files: ProjectFilesProjection | un
     if (!node || typeof node !== "object" || depth > 6) return null;
     const candidate = node as Record<string, unknown>;
     let props = candidate.props;
-    if (props && typeof props === "object" && "source" in props && props.source !== "demo") {
+    if (props && typeof props === "object" && "source" in props && props.source !== "demo" && props.source !== "cited") {
       if (props.source !== "project-files" || Object.keys(props).length !== 1 || !files) return null;
       if (candidate.type === "table") {
         props = { source: "project-files", label: "最近项目文件（最多 24 项）", columns: ["文件", "大小（KB）", "状态"],

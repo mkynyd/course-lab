@@ -29,6 +29,28 @@ const calculator = {
     { id: "ask", type: "button", props: { label: "带入追问", action: { kind: "draft", text: "解释当前值", values: [{ ref: "power" }] } } }],
 };
 
+it("steps update a shared dataset, matrix highlight and code line across groups", () => {
+  render(<IntelligentSurface reportInp={false} surface={surface({
+    id: "controls", state: [{ kind: "number", name: "step", initial: 0, min: 0, max: 2, step: 1 }],
+    datasets: [{ name: "offset", value: { op: "+", args: [{ ref: "step" }, 1] } }],
+    nodes: [{ id: "stepper", type: "steps", props: { items: ["开始", "继续", "完成"], bind: "step" } }],
+  }, {
+    id: "output", nodes: [
+      { id: "matrix", type: "matrixCells", props: { label: "字节", cells: [[3, { ref: "offset" }, 7]],
+        highlight: { op: "array", args: [0, { ref: "step" }] } } },
+      { id: "snippet", type: "code", props: { label: "代码", snippets: ["one\ntwo\nthree"], line: { ref: "offset" } } },
+      { id: "increment", type: "button", props: { label: "快进", action: { kind: "increment", name: "step", delta: 10 } } },
+    ],
+  })} />);
+  expect(screen.getByText("one")).toHaveAttribute("aria-current", "step");
+  fireEvent.click(screen.getByRole("button", { name: "下一步" }));
+  expect(screen.getByText("two")).toHaveAttribute("aria-current", "step");
+  expect(screen.getByRole("cell", { name: /2\s*（当前单元）/ })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "快进" }));
+  expect(screen.getByText("three")).toHaveAttribute("aria-current", "step");
+  expect(screen.getByRole("button", { name: "下一步" })).toBeDisabled();
+});
+
 describe("one host renderer for unrelated chat output", () => {
   it("keeps local input and focus when a dependent group arrives", () => {
     const onDraft = vi.fn();

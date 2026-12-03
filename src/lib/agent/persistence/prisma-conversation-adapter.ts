@@ -118,6 +118,20 @@ export class PrismaConversationAdapter implements ConversationPersistence {
     });
   }
 
+  loadRecentUIRevisions(conversationId: string, excludeMessageIds: string[]) {
+    return prisma.message.findMany({
+      where: {
+        conversationId,
+        role: "assistant",
+        id: { notIn: excludeMessageIds },
+        metadata: { path: ["intelligentUI"], not: Prisma.AnyNull },
+      },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      select: { metadata: true },
+      take: 4,
+    });
+  }
+
   loadHistory(conversationId: string, excludeMessageIds: string[] = []) {
     return prisma.message.findMany({
       where: {

@@ -18,6 +18,8 @@ export function acceptsValue(variable: Variable, value: unknown): value is State
 export interface UIGroup {
   id: string;
   state?: Variable[];
+  datasets?: { name: string; value: Expression }[];
+  fallback?: string;
   nodes: UINode[];
 }
 
@@ -72,22 +74,34 @@ export function nodeRefs(node: UINode): Set<string> {
   const names = expressionRefs(node.when);
   const add = (value: Expression | undefined) => expressionRefs(value, names);
   switch (node.type) {
-    case "input": case "slider": case "select": case "checkbox": case "sequence":
+    case "input": case "slider": case "select": case "checkbox":
       names.add(node.props.bind);
       break;
     case "text": add(node.props.text); break;
     case "value": add(node.props.value); break;
     case "list": node.props.items.forEach(add); break;
-    case "steps": add(node.props.current); break;
+    case "sequence":
+      if (node.props.bind) names.add(node.props.bind);
+      break;
+    case "steps":
+      add(node.props.current);
+      if (node.props.bind) names.add(node.props.bind);
+      break;
     case "table": node.props.rows.forEach((row) => row.forEach(add)); break;
     case "bar": case "line": node.props.series.forEach(({ values }) => values.forEach(add)); break;
-    case "flow": case "app": case "diagram": case "matrix": case "scenarios": case "exchange": case "measures": break;
+    case "measures": node.props.items.forEach(({ value }) => add(value)); break;
+    case "matrixCells": node.props.cells.forEach((row) => row.forEach(add)); add(node.props.highlight); break;
+    case "code": add(node.props.current); add(node.props.line); break;
+    case "scatter": node.props.series.forEach(({ points }) => points.forEach(({ x, y }) => { add(x); add(y); })); break;
+    case "flow": case "app": case "diagram": case "matrix": case "scenarios": case "exchange": break;
     case "button": {
       const { action, disabled } = node.props;
       add(disabled);
       if (action.kind === "set") {
         names.add(action.name);
         add(action.value);
+      } else if (action.kind === "increment") {
+        names.add(action.name);
       } else if (action.kind === "draft") {
         action.values?.forEach(add);
       }
@@ -95,4 +109,20 @@ export function nodeRefs(node: UINode): Set<string> {
     }
   }
   return names;
+}
+
+export type Datasets = ReadonlyMap<string, Expression>;
+
+export function stateDependencies(node: UINode, datasets: Datasets) {
+  const pending = [...nodeRefs(node)];
+  const visited = new Set<string>();
+  const states = new Set<string>();
+  for (const name of pending) {
+    if (visited.has(name)) continue;
+    visited.add(name);
+    const expr = datasets.get(name);
+    if (expr === undefined) states.add(name);
+    else pending.push(...expressionRefs(expr));
+  }
+  return states;
 }

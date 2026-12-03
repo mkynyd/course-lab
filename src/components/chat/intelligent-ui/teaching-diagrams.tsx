@@ -1,5 +1,6 @@
 "use client";
 
+import { FigureText } from "./figure-text";
 import { useId, useLayoutEffect, useRef, useState } from "react";
 import type { UINode } from "@/lib/chat/intelligent-ui/catalog";
 import { matrixResult, type MatrixShape } from "@/lib/chat/intelligent-ui/matrix-shapes";
@@ -113,7 +114,7 @@ export function StageDiagram({ title, lanes, stages, edges }: FigureProps<"diagr
                       ? "grid min-w-0 content-center justify-items-center gap-0.5 rounded-lg bg-[var(--color-panel-muted)] px-1 py-2 text-center text-xs leading-snug [overflow-wrap:anywhere]"
                       : "grid min-w-0 content-center justify-items-center gap-0.5 rounded-lg bg-[var(--color-panel-muted)] px-2 py-2 text-center text-sm leading-snug [overflow-wrap:anywhere]"}
                     style={{ ...position, backgroundColor: color ? `color-mix(in oklch, ${color} ${tone === "primary" ? 17 : 10}%, var(--color-surface-solid))` : undefined }}>
-                    <span className={tone === "primary" ? "text-base font-semibold" : "font-semibold"}>{label}</span>
+                    <span className={tone === "primary" ? "text-base font-semibold" : "font-semibold"}><FigureText text={label} /></span>
                     {detail && <span className={sharedDetail ? "text-xs text-muted-foreground @max-sm:sr-only" : "text-xs text-muted-foreground"}>{detail}</span>}
                     {parents.length >= 3 && (
                       <span className="my-1 flex h-1.5 w-full max-w-36 gap-0.5" aria-hidden="true">
@@ -149,7 +150,7 @@ function MatrixTile({ name, shape: [rows, cols], tone }: { name: string; shape: 
   const gridCols = Math.min(cols, 5);
   return (
     <div className="grid min-w-[3rem] max-w-full justify-items-center gap-1 text-center">
-      <span className="max-w-full text-xs font-semibold [overflow-wrap:anywhere]">{name}</span>
+      <span className="max-w-full text-xs font-semibold [overflow-wrap:anywhere]"><FigureText text={name} /></span>
       <div className="grid gap-0.5" aria-hidden="true" style={{
         gridTemplateColumns: `repeat(${gridCols}, 1fr)`,
         width: cols < rows ? "2rem" : rows === cols ? "2.75rem" : "3.5rem",

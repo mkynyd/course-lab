@@ -76,6 +76,7 @@ async function renderDocumentPdf(content: string, signal?: AbortSignal) {
 
 export async function renderArtifactFile(
   content: string, title: string, format: ArtifactDownloadFormat, signal?: AbortSignal,
+  options?: { linearizeSlideTables?: boolean },
 ): Promise<Buffer> {
   signal?.throwIfAborted();
   if (!content.trim()) throw new Error("文件没有正文");
@@ -84,6 +85,6 @@ export async function renderArtifactFile(
     case "docx": return markdownToDocx(content, { editableTables: true });
     case "pdf": return renderDocumentPdf(content, signal);
     case "xlsx": return markdownToWorkbook(content);
-    case "pptx": return markdownToSlides(content, title);
+    case "pptx": return markdownToSlides(content, title, options?.linearizeSlideTables);
   }
 }
