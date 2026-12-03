@@ -1043,6 +1043,42 @@ pre code {
   font-weight: 600;
 }
 
+.chat-message-text > .markdown-body .markdown-table-wrap {
+  margin-block: 0.75em;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.chat-message-text > .markdown-body .markdown-table-wrap table {
+  min-width: 0;
+  max-width: none;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+  line-height: 1.45;
+}
+
+.chat-message-text > .markdown-body .markdown-table-wrap :where(th, td) {
+  min-inline-size: 4rem;
+  padding: 0.35rem 0.5rem;
+  vertical-align: top;
+  white-space: normal;
+}
+
+.chat-message-text > .markdown-body .markdown-table-wrap :where(th, td):first-child {
+  padding-inline-start: 0;
+}
+
+.chat-message-text > .markdown-body .markdown-table-wrap :where(th, td):last-child {
+  padding-inline-end: 0;
+}
+
+.chat-message-text > .markdown-body .markdown-table-wrap th {
+  background: transparent;
+  color: inherit;
+  font-size: inherit;
+}
+
 .markdown-body hr:not(:where([data-intelligent-ui] *)) {
   height: 1px;
   margin: 1.5em 0;
