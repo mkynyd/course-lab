@@ -27,7 +27,7 @@ const normalizeGroup = (raw: unknown): unknown => normalize(raw);
 
 export const INTELLIGENT_UI_PROMPT = `【聊天内容的表达形式】
 先决定最适合解释核心关系的形式。用户只需文字、简短定义、翻译、摘要或单步结论时只写正文。遇到多步往返、状态迁移、分支汇合、同尺度差异或可操作的变量，应主动给出图示或界面。用户用「讲讲」「怎么考」「为什么」等普通问法也适用，按内容判断。概览只挑一个最值得看图的关系，考点和优先级用短列表。
-讲解默认不用表格。表格留给用户要求的格式或确实需要按相同字段逐行查阅的数据（如端口速查、实验数据）。先写结论，再用短段落或编号步骤解释；同一时序、结构或状态变化只表达一次，正文补充原因、例外和考法。正文必须完整可独立阅读，缺图时用一两句也能理解关键关系。正文不要承诺点击、拖动、切换或引用「上图」「下图」，控件的标签由界面提供。
+讲解默认不用表格。表格留给用户要求的格式或确实需要按相同字段逐行查阅的数据（如端口速查、实验数据）。先写结论，再用短段落或编号步骤解释；同一时序、结构或状态变化只表达一次，正文补充原因、例外和考法。正文必须完整可独立阅读，缺图时用一两句也能理解关键关系。正文用完整句子，避免「如下」「见图」等依赖图示才能理解的引导。点击、拖动、切换等操作说明由界面提供。
 选型：双角色发送、到达和状态用 exchange；一条路径用 flow；层级、拓扑和汇合用 diagram；同单位分项用 measures；矩阵形状和运算用 matrix；紧凑并排对照用 compare；需要查看互斥情形才组合 scenarios 与子图；变量探索用控件及联动结果。趋势用 line，分类数据用 bar，分段比例用 sequence。现有组件难以表达的自定义仿真可用 app。不要输出 Mermaid 或 lumenflow 代码块。
 输出顺序：先用简短正文给结论；在最相关段落后的空行输出下面的界面块；关闭后继续写解释。通常在回答前半段交付第一张图。界面恰好出现在块所在位置，系统会生成锚点。块开始和结束各独占一行，不加代码围栏。每行一个完整 JSON 分组，每次回答只开一段。每组 {id,state?,when?,nodes:[{id,type,props,when?,children?}]}。ID 英文字母开头，同一界面唯一，最多 8 组、64 节点、6 层。
 例如普通问法「客户端和服务器怎么确认接到请求了？」先简答「两端通过请求和确认完成一次往返。」随后给出：
@@ -70,7 +70,8 @@ export class IntelligentUIAuthoring {
   private fence: { character: string; length: number } | null = null;
   private groups: UIGroup[] = [];
   private record = "";
-  private recordDepth = 0;
+  private delimiters: string[] = [];
+  private rejection: string | undefined;
   private candidateBlanks = "";
   private opener: typeof OPEN | typeof INLINE_OPEN = OPEN;
   private sawDeclaration = false;
@@ -111,7 +112,7 @@ export class IntelligentUIAuthoring {
           this.passthrough = true;
         } else {
           this.sawDeclaration = true;
-          this.reject(update);
+          this.reject(update, "record_limit");
           this.mode = "invalid";
         }
       } else {
@@ -120,7 +121,7 @@ export class IntelligentUIAuthoring {
     }
     if (!this.prepared && !this.invalid && !this.closed && !this.groups.length && (
       (this.mode === "candidate" && this.pending.trimStart().startsWith("{")) ||
-      (this.mode === "ui" && this.recordDepth > 0)
+      (this.mode === "ui" && this.delimiters.length > 0)
     )) {
       update.prepare = this.prepared = true;
     }
@@ -132,7 +133,7 @@ export class IntelligentUIAuthoring {
     if (this.pending) this.line(this.pending, "", update);
     this.pending = "";
     if (this.mode === "candidate") this.mode = "text";
-    if (this.sawDeclaration && !this.closed) this.reject(update);
+    if (this.sawDeclaration && !this.closed && !this.invalid) this.reject(update, "missing_close");
     return update;
   }
 
@@ -148,7 +149,7 @@ export class IntelligentUIAuthoring {
       declaration: this.sawDeclaration,
       legacyAnchor: this.legacyAnchor,
       closed: this.closed,
-      rejectedBlock: this.invalid,
+      rejection: this.rejection,
       droppedGroups: this.droppedGroups,
     };
   }
@@ -160,44 +161,54 @@ export class IntelligentUIAuthoring {
     return !this.fence && INLINE_OPEN.startsWith(line.replace(/\r$/, ""));
   }
 
-  private reject(update: AuthoringUpdate) {
+  private reject(update: AuthoringUpdate, reason: string) {
     if (this.groups.length > 0 || update.groups.length > 0) update.reset = true;
     update.groups = [];
     this.groups = [];
     this.record = "";
-    this.recordDepth = 0;
+    this.delimiters = [];
     this.invalid = true;
+    this.rejection = reason;
   }
 
   private groupLine(text: string, update: AuthoringUpdate) {
-    if (this.record.length + text.length > MAX_LINE_LENGTH ||
-        (!this.record && !text.trimStart().startsWith("{"))) {
-      this.reject(update);
+    if (this.record.length + text.length > MAX_LINE_LENGTH) {
+      this.reject(update, "record_limit");
       return;
     }
-    // JSON strings cannot contain a literal newline. Track only the brackets
-    // outside strings so pretty-printed groups are still parsed once.
+    if (!this.record && !text.trimStart().startsWith("{")) {
+      this.reject(update, "expected_object");
+      return;
+    }
+    // Track matching brackets outside JSON strings across pretty-printed lines.
     let quoted = false;
     let escaped = false;
-    for (const character of text) {
+    for (let index = 0; index < text.length; index++) {
+      const character = text[index];
       if (escaped) {
         escaped = false;
       } else if (quoted && character === "\\") {
         escaped = true;
       } else if (character === '"') {
         quoted = !quoted;
-      } else if (!quoted) {
-        if (character === "{" || character === "[") this.recordDepth++;
-        if (character === "}" || character === "]") this.recordDepth--;
+      } else if (!quoted && (character === "{" || character === "[")) {
+        this.delimiters.push(character === "{" ? "}" : "]");
+        if (this.delimiters.length > 28) return this.reject(update, "record_depth");
+      } else if (!quoted && (character === "}" || character === "]")) {
+        if (this.delimiters.pop() !== character) return this.reject(update, "mismatched_delimiter");
+        if (this.opener === INLINE_OPEN && this.delimiters.length === 0 &&
+            /^[ \t]*[}\]]{1,2}[ \t]*$/.test(text.slice(index + 1))) {
+          text = text.slice(0, index + 1);
+          break;
+        }
       }
     }
-    if (quoted || this.recordDepth < 0 || this.recordDepth > 28) {
-      this.reject(update);
-      return;
-    }
+    if (quoted) return this.reject(update, "open_string");
     this.record += text + "\n";
-    if (this.recordDepth > 0) return;
+    if (this.delimiters.length === 0) this.acceptRecord(update);
+  }
 
+  private acceptRecord(update: AuthoringUpdate) {
     let group: UIGroup | null = null;
     try {
       group = readUIGroup(bindProjectData(normalizeGroup(JSON.parse(this.record)), this.projectFiles), this.groups);
@@ -231,7 +242,14 @@ export class IntelligentUIAuthoring {
       this.mode = "ui";
       this.sawDeclaration = true;
       if (text === CLOSE) {
-        if (this.record) this.reject(update);
+        if (this.record) {
+          if (this.opener === INLINE_OPEN && this.delimiters.length === 1) {
+            this.record += this.delimiters.pop();
+            this.acceptRecord(update);
+          } else {
+            this.reject(update, "unfinished_record");
+          }
+        }
         this.closed = true;
         this.mode = "text";
         return;
@@ -260,7 +278,7 @@ export class IntelligentUIAuthoring {
     // An otherwise valid second region is outside the one-surface budget.
     if (!this.fence && (this.closed || this.invalid) && opener) {
       this.invalid = true;
-      this.reject(update);
+      this.reject(update, "duplicate_block");
       this.mode = "ui";
       return;
     }

@@ -48,6 +48,28 @@ describe("host intelligence UI contract", () => {
     }
   });
 
+  it("repairs only edge delimiters of inline records and still requires a closed block", () => {
+    const inline = ":::lumen-ui v1 inline\n";
+    const valid = JSON.stringify(group);
+    for (const record of [valid + "}", valid.slice(0, -1)]) {
+      const parser = new IntelligentUIAuthoring();
+      parser.push(inline + record + "\n" + close);
+      parser.finish();
+      expect(parser.snapshot("m1")?.groups.map(({ id }) => id)).toEqual(["inputs"]);
+    }
+
+    const truncated = new IntelligentUIAuthoring();
+    truncated.push(inline + valid.slice(0, -1) + "\n");
+    truncated.finish();
+    expect(truncated.snapshot("m1")).toBeNull();
+    expect(truncated.diagnostics()?.rejection).toBe("missing_close");
+
+    const malformed = new IntelligentUIAuthoring();
+    malformed.push(inline + valid.slice(0, -2) + "}}\n" + close);
+    expect(malformed.snapshot("m1")).toBeNull();
+    expect(malformed.diagnostics()?.rejection).toBe("mismatched_delimiter");
+  });
+
   it("keeps the explanation when all inline groups fail", () => {
     const parser = new IntelligentUIAuthoring();
     const output = parser.push("先给结论。\n" + ":::lumen-ui v1 inline\n" +
