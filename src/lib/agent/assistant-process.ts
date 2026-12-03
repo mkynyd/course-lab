@@ -28,11 +28,19 @@ export interface AssistantProcessTool {
   };
 }
 
+export interface AssistantModelUsage {
+  model: string;
+  provider: string;
+  mode?: "auto" | "manual";
+  profile?: import("@/lib/models/router").ExecutionProfile;
+}
+
 export interface AssistantProcessTrace {
   status: "running" | "completed" | "failed" | "cancelled";
   startedAt?: number;
   completedAt?: number;
   plan?: AgentPlan;
+  modelUsage?: AssistantModelUsage;
   tools: AssistantProcessTool[];
 }
 
@@ -67,6 +75,17 @@ export function reduceAssistantProcess(
   trace: AssistantProcessTrace,
   event: AgentEvent
 ): AssistantProcessTrace {
+  if (event.type === "model_adapter_selected" && event.model && event.provider) {
+    return {
+      ...trace,
+      modelUsage: {
+        model: event.model,
+        provider: event.provider,
+        mode: event.selectionMode,
+        profile: event.executionProfile,
+      },
+    };
+  }
   if (event.type === "plan_updated") {
     return { ...trace, plan: event.plan };
   }

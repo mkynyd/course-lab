@@ -18,6 +18,7 @@ export const chatMessageSelect = (userId: string) => ({
   content: true,
   reasoningContent: true,
   tokenCount: true,
+  tokenUsage: { select: { model: true, provider: true } },
   cacheHitTokens: true,
   cacheMissTokens: true,
   sources: true,
@@ -47,7 +48,7 @@ export const chatMessageSelect = (userId: string) => ({
 } satisfies Prisma.MessageSelect);
 
 export function toChatMessage({
-  attachments, artifacts, agentExecutionsAsAssistantMessage, metadata, ...message
+  attachments, artifacts, agentExecutionsAsAssistantMessage, metadata, tokenUsage, ...message
 }: Prisma.MessageGetPayload<{select: ReturnType<typeof chatMessageSelect>}>) {
   const execution = agentExecutionsAsAssistantMessage[0];
   const staleApproval = message.role === "assistant" && message.content === "等待用户批准工具操作后继续。";
@@ -57,6 +58,12 @@ export function toChatMessage({
     process.env.CHAT_INTELLIGENT_UI_RENDER !== "0" &&
     metadata && typeof metadata === "object" && !Array.isArray(metadata)
     ? readUISurface(metadata.intelligentUI) : null;
+  let trace = hydrateAssistantProcess(execution?.events ?? []);
+  if (message.role === "assistant" && tokenUsage && !trace?.modelUsage) {
+    const status = stillRunning ? "running" : failed ? "failed"
+      : execution?.status === "cancelled" ? "cancelled" : "completed";
+    trace = { status, tools: [], ...trace, modelUsage: tokenUsage };
+  }
   return {
     ...message,
     ...(surface?.surfaceId === message.id && { intelligentUI: surface }),
@@ -78,7 +85,7 @@ export function toChatMessage({
         downloadUrl: artifactDownloadUrl(id, format),
       }] : [];
     }),
-    process: hydrateAssistantProcess(execution?.events ?? []),
+    process: trace,
   };
 }
 

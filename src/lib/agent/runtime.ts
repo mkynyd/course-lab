@@ -1185,6 +1185,8 @@ export async function runAgentRuntime(input: AgentRunInput): Promise<AgentRun> {
       // exposing provider internals or pretending a preset model matrix.
       emitAgentEvent({
         type: "model_adapter_selected",
+        selectionMode: executionRoute.selectionMode,
+        executionProfile: executionRoute.profile,
         provider: modelRoute.provider,
         model,
         fallback: adapterFallbackEvent(adapter.toolProtocol(activeTools)),

@@ -231,6 +231,8 @@ export type AgentEvent =
     }
   | {
       type: "model_adapter_selected";
+      selectionMode?: "auto" | "manual";
+      executionProfile?: import("@/lib/models/router").ExecutionProfile;
       provider: ProviderName;
       model: string;
       fallback: "native_tools" | "xml_dsml_fallback" | "json_action" | "prefetch_tools" | "none";
