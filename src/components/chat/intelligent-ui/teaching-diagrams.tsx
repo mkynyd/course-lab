@@ -10,6 +10,13 @@ const tones = [
   "#168052", "#b95835", "#a94879", "#64748b",
 ] as const;
 
+const roleTones = {
+  neutral: "var(--color-text-secondary)",
+  primary: "var(--color-accent)",
+  success: "var(--color-success)",
+  warning: "var(--color-warning)",
+} as const;
+
 export function StageDiagram({ title, lanes, stages, edges }: FigureProps<"diagram">) {
   const marker = useId();
   const canvas = useRef<HTMLDivElement>(null);
@@ -20,7 +27,7 @@ export function StageDiagram({ title, lanes, stages, edges }: FigureProps<"diagr
     return nodes.length >= 5 && detail && nodes.every((node) => node.detail === detail) ? detail : undefined;
   });
   const nodesById = new Map(stages.flatMap((nodes) => nodes.map((node, index) => [
-    node.id, { label: node.label, tone: tones[(node.lane ?? index) % tones.length] },
+    node.id, { label: node.label, tone: node.tone ? roleTones[node.tone] : tones[(node.lane ?? index) % tones.length] },
   ] as const)));
   const parentsById = new Map<string, string[]>();
   for (const { from, to } of edges) {
@@ -66,7 +73,7 @@ export function StageDiagram({ title, lanes, stages, edges }: FigureProps<"diagr
 
   return (
     <figure data-teaching-diagram="diagram" className="@container min-w-0 space-y-3" aria-label={title ?? "结构图"}>
-      {title && <figcaption className="text-sm font-semibold">{title}</figcaption>}
+      {title && <figcaption className="text-base leading-snug font-semibold [overflow-wrap:anywhere]">{title}</figcaption>}
       <div ref={canvas} className="relative grid gap-8">
         <svg className="pointer-events-none absolute inset-0 size-full text-[var(--color-text-secondary)]" aria-hidden="true">
           <defs>
@@ -76,7 +83,9 @@ export function StageDiagram({ title, lanes, stages, edges }: FigureProps<"diagr
           </defs>
           {paths.map((path, index) => (
             <path key={`${edges[index].from}:${edges[index].to}`} d={path} fill="none"
-              stroke="currentColor" strokeWidth="1.4" markerEnd={`url(#${marker})`} />
+              stroke="currentColor" strokeWidth="1.4"
+              strokeDasharray={edges[index].style === "dashed" ? "4 3" : undefined}
+              markerEnd={edges[index].style === "line" ? undefined : `url(#${marker})`} />
           ))}
         </svg>
         {columns && <div className="-mb-5 grid gap-4 @max-sm:gap-1 text-center text-xs font-semibold text-muted-foreground"
@@ -93,16 +102,18 @@ export function StageDiagram({ title, lanes, stages, edges }: FigureProps<"diagr
                 ? "relative grid items-stretch gap-4 @max-sm:gap-1"
                 : "relative flex flex-wrap justify-center gap-2"}
               style={gridColumns ? { gridTemplateColumns: `repeat(${gridColumns}, minmax(0, 1fr))` } : undefined}>
-              {nodes.map(({ id, label, detail, lane }) => {
+              {nodes.map(({ id, label, detail, lane, tone }) => {
                 const parents = parentsById.get(id) ?? [];
+                const color = nodesById.get(id)?.tone;
+                const position = columns ? { gridColumn: lane === undefined ? "1 / -1" : lane + 1 }
+                  : gridColumns ? { order: lane } : { flex: nodes.length === 1 ? "0 1 16rem" : "1 1 5.5rem", order: lane };
                 return (
                   <div key={id} data-stage-node={id}
                     className={dense
-                      ? "grid min-w-0 content-center justify-items-center gap-0.5 rounded-lg bg-[var(--color-surface)] px-1 py-2 text-center text-xs leading-snug [overflow-wrap:anywhere]"
-                      : "grid min-w-0 content-center justify-items-center gap-0.5 rounded-lg bg-[var(--color-surface)] px-2 py-2 text-center text-sm leading-snug [overflow-wrap:anywhere]"}
-                    style={columns ? { gridColumn: lane === undefined ? "1 / -1" : lane + 1 }
-                      : gridColumns ? { order: lane } : { flex: nodes.length === 1 ? "0 1 16rem" : "0 1 5.5rem", order: lane }}>
-                    <span className="font-semibold" style={{ color: nodesById.get(id)?.tone }}>{label}</span>
+                      ? "grid min-w-0 content-center justify-items-center gap-0.5 rounded-lg bg-[var(--color-panel-muted)] px-1 py-2 text-center text-xs leading-snug [overflow-wrap:anywhere]"
+                      : "grid min-w-0 content-center justify-items-center gap-0.5 rounded-lg bg-[var(--color-panel-muted)] px-2 py-2 text-center text-sm leading-snug [overflow-wrap:anywhere]"}
+                    style={{ ...position, backgroundColor: color ? `color-mix(in oklch, ${color} ${tone === "primary" ? 17 : 10}%, var(--color-surface-solid))` : undefined }}>
+                    <span className={tone === "primary" ? "text-base font-semibold" : "font-semibold"}>{label}</span>
                     {detail && <span className={sharedDetail ? "text-xs text-muted-foreground @max-sm:sr-only" : "text-xs text-muted-foreground"}>{detail}</span>}
                     {parents.length >= 3 && (
                       <span className="my-1 flex h-1.5 w-full max-w-36 gap-0.5" aria-hidden="true">
@@ -123,9 +134,9 @@ export function StageDiagram({ title, lanes, stages, edges }: FigureProps<"diagr
       ))}
       <ul className="space-y-1 text-xs text-muted-foreground"
         aria-label="节点连接">
-        {edges.map(({ from, to, label }) => (
+        {edges.map(({ from, to, label, style }) => (
           <li key={`${from}:${to}`} className={label ? undefined : "sr-only"}>
-            {nodesById.get(from)?.label} → {nodesById.get(to)?.label}{label && ` · ${label}`}
+            {nodesById.get(from)?.label} {style === "line" ? "—" : "→"} {nodesById.get(to)?.label}{label && ` · ${label}`}
           </li>
         ))}
       </ul>
@@ -159,7 +170,7 @@ export function MatrixDiagram({ title, inputs, steps }: FigureProps<"matrix">) {
   const tiles = new Map(inputs.map(({ id, label }, index) => [id, { name: label, tone: tones[index % tones.length] }]));
   return (
     <figure data-teaching-diagram="matrix" className="min-w-0 space-y-3" aria-label={title ?? "矩阵运算图"}>
-      {title && <figcaption className="text-sm font-semibold">{title}</figcaption>}
+      {title && <figcaption className="text-base leading-snug font-semibold [overflow-wrap:anywhere]">{title}</figcaption>}
       <ol className="m-0 grid list-none gap-3 p-0">
         {steps.map((step, index) => {
           const shape = matrixResult(step, shapes);
@@ -168,7 +179,7 @@ export function MatrixDiagram({ title, inputs, steps }: FigureProps<"matrix">) {
           shapes.set(step.id, shape);
           tiles.set(step.id, result);
           return (
-            <li key={step.id} className="space-y-2 rounded-lg bg-[var(--color-surface)] px-2 py-2.5">
+            <li key={step.id} className="space-y-2 px-1 py-2.5 not-first:border-t not-first:border-border/50">
               <div className="text-center text-xs text-muted-foreground">
                 {operationLabel[step.op]}{step.divisor !== undefined && ` ÷ ${step.divisor}`}
               </div>

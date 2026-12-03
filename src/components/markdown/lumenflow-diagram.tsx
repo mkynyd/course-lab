@@ -5,92 +5,61 @@ import { ArrowDown, ArrowUp } from "lucide-react";
 import { parseLumenFlow, type LumenFlowTone } from "@/lib/lumenflow";
 
 interface SalvagedFlow {
+  title?: string;
   nodes: Array<{ id: string; label: string; tone: LumenFlowTone }>;
   returnFlow?: { label: string; text: string };
 }
 
-export function LumenFlowDiagram({ code, isStreaming = false }: { code: string; isStreaming?: boolean }) {
+export function LumenFlowDiagram({ code, isStreaming = false, embedded = false }: {
+  code: string;
+  isStreaming?: boolean;
+  embedded?: boolean;
+}) {
   const parsed = parseLumenFlow(code);
+  const diagram = parsed.ok ? parsed.diagram
+    : /节点文字不能为空|returnFlow 需要长度受限/.test(parsed.error) ? salvageFlow(code) : null;
 
-  if (!parsed.ok) {
-    const salvaged = /节点文字不能为空|returnFlow 需要长度受限/.test(parsed.error)
-      ? salvageFlow(code)
-      : null;
-    if (salvaged) {
-      return (
-        <figure data-render-state={isStreaming ? "pending" : "ready"} className="my-5 rounded-[var(--radius-xl)] bg-[var(--color-surface)] p-4 shadow-[var(--shadow-card)]">
-          <p className="mb-3 text-xs text-[var(--color-text-tertiary)]">
-            图表文字超出长度限制，以下按节点顺序展示；正文保留完整说明。
-          </p>
-          <div className="flex flex-col items-center gap-1">
-            {salvaged.nodes.map((node, index) => (
-              <div key={node.id} className="flex w-full flex-col items-center gap-1">
-                <div
-                  title={node.label}
-                  className={
-                    node.tone === "primary"
-                      ? "w-full max-w-80 rounded-[var(--radius-lg)] bg-[var(--color-brand)] px-4 py-3 text-center text-sm font-semibold break-words whitespace-normal text-white shadow-[var(--shadow-panel)]"
-                      : "w-full max-w-80 rounded-[var(--radius-lg)] bg-[var(--color-panel)] px-4 py-3 text-center text-sm font-semibold break-words whitespace-normal text-[var(--color-text-primary)] shadow-[var(--shadow-panel)]"
-                  }
-                >
-                  {node.label}
-                </div>
-                {index < salvaged.nodes.length - 1 && (
-                  <ArrowDown aria-hidden="true" className="h-5 w-5 shrink-0 text-[var(--color-brand)]" />
-                )}
-              </div>
-            ))}
-          </div>
-          {salvaged.returnFlow && (
-            <div className="mt-4 flex items-center gap-2 text-xs text-[var(--color-text-secondary)]">
-              <ArrowUp aria-hidden="true" className="h-4 w-4 shrink-0 text-[var(--color-text-secondary)]" />
-              <span className="font-semibold text-[var(--color-text-primary)]">{salvaged.returnFlow.label}</span>
-              <span>{salvaged.returnFlow.text}</span>
-            </div>
-          )}
-        </figure>
-      );
-    }
-
+  if (!diagram && !parsed.ok) {
     return (
-      <div data-render-state="failed" className="my-4 rounded-[var(--radius-lg)] bg-[var(--color-surface)] p-3">
-        <p className="mb-2 text-xs font-medium text-[var(--color-warning)]">LumenFlow 格式无效：{parsed.error}</p>
-        <pre className="overflow-x-auto text-xs leading-6 text-[var(--color-text-secondary)]"><code>{code}</code></pre>
+      <div data-render-state="failed" className={embedded ? "min-w-0" : "my-4 rounded-[var(--radius-lg)] bg-[var(--color-surface)] p-3"}>
+        {embedded
+          ? <p className="text-sm text-muted-foreground">暂时无法显示流程图</p>
+          : <>
+            <p className="mb-2 text-xs font-medium text-[var(--color-warning)]">LumenFlow 格式无效：{parsed.error}</p>
+            <pre className="overflow-x-auto text-xs leading-6 text-[var(--color-text-secondary)]"><code>{code}</code></pre>
+          </>}
       </div>
     );
   }
-
-  const { diagram } = parsed;
+  if (!diagram) return null;
 
   return (
-    <figure data-render-state={isStreaming ? "pending" : "ready"} className="my-5 rounded-[var(--radius-xl)] bg-[var(--color-surface)] p-4 shadow-[var(--shadow-card)]">
-      {diagram.title && <figcaption className="mb-3 text-sm font-semibold text-[var(--color-text-primary)]">{diagram.title}</figcaption>}
+    <figure data-render-state={isStreaming ? "pending" : "ready"} className={embedded
+      ? "min-w-0 space-y-3"
+      : "my-5 rounded-[var(--radius-xl)] bg-[var(--color-surface)] p-4 shadow-[var(--shadow-card)]"}>
+      {diagram.title && <figcaption className={embedded ? "text-base font-semibold" : "mb-3 text-sm font-semibold"}>{diagram.title}</figcaption>}
+      {!parsed.ok && !embedded && <p className="mb-3 text-xs text-[var(--color-text-tertiary)]">
+        图表文字超出长度限制，以下按节点顺序展示；正文保留完整说明。
+      </p>}
       <div className="flex flex-col items-center gap-1">
         {diagram.nodes.map((node, index) => (
           <div key={node.id} className="flex w-full flex-col items-center gap-1">
-            <div
-              className={
-                node.tone === "primary"
-                  ? "w-full max-w-80 rounded-[var(--radius-lg)] bg-[var(--color-brand)] px-4 py-3 text-center text-sm font-semibold break-words whitespace-normal text-white shadow-[var(--shadow-panel)]"
-                  : "w-full max-w-80 rounded-[var(--radius-lg)] bg-[var(--color-panel)] px-4 py-3 text-center text-sm font-semibold break-words whitespace-normal text-[var(--color-text-primary)] shadow-[var(--shadow-panel)]"
-              }
-            >
+            <div className={`w-full max-w-sm rounded-lg px-3 py-2.5 text-center text-sm leading-snug font-semibold [overflow-wrap:anywhere]
+              ${embedded
+                ? node.tone === "primary" ? "bg-[var(--color-accent-soft)]" : "bg-[var(--color-panel-muted)]"
+                : node.tone === "primary" ? "bg-[var(--color-brand)] text-white shadow-[var(--shadow-panel)]" : "bg-[var(--color-panel)] shadow-[var(--shadow-panel)]"}`}>
               {node.label}
             </div>
             {index < diagram.nodes.length - 1 && (
-              <ArrowDown
-                aria-hidden="true"
-                className="h-5 w-5 text-[var(--color-brand)]"
-              />
+              <ArrowDown aria-hidden="true" className={`size-4 ${embedded ? "text-muted-foreground" : "text-[var(--color-brand)]"}`} />
             )}
           </div>
         ))}
       </div>
       {diagram.returnFlow && (
-        <div className="mt-4 flex items-center gap-2 text-xs text-[var(--color-text-secondary)]">
-          <ArrowUp aria-hidden="true" className="h-4 w-4 shrink-0 text-[var(--color-text-secondary)]" />
-          <span className="font-semibold text-[var(--color-text-primary)]">{diagram.returnFlow.label}</span>
-          <span>{diagram.returnFlow.text}</span>
+        <div className="mt-3 flex items-start gap-2 text-sm text-muted-foreground">
+          <ArrowUp aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+          <p className="min-w-0 break-words"><strong className="text-foreground">{diagram.returnFlow.label}</strong> {diagram.returnFlow.text}</p>
         </div>
       )}
     </figure>
@@ -126,9 +95,10 @@ function salvageFlow(code: string): SalvagedFlow | null {
     : [];
   if (nodes.length === 0 || nodes.length > 12) return null;
 
+  const title = typeof value.title === "string" ? value.title.trim() || undefined : undefined;
   const rawReturnFlow = value.returnFlow;
   if (!rawReturnFlow || typeof rawReturnFlow !== "object" || Array.isArray(rawReturnFlow)) {
-    return { nodes };
+    return { title, nodes };
   }
   const label = typeof (rawReturnFlow as Record<string, unknown>).label === "string"
     ? ((rawReturnFlow as Record<string, unknown>).label as string).trim()
@@ -136,5 +106,5 @@ function salvageFlow(code: string): SalvagedFlow | null {
   const text = typeof (rawReturnFlow as Record<string, unknown>).text === "string"
     ? ((rawReturnFlow as Record<string, unknown>).text as string).trim()
     : "";
-  return { nodes, ...(label && text ? { returnFlow: { label, text } } : {}) };
+  return { title, nodes, ...(label && text ? { returnFlow: { label, text } } : {}) };
 }

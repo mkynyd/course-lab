@@ -107,15 +107,33 @@ const flow = () => z.strictObject({
   }).optional(),
 });
 
+const exchange = () => z.strictObject({
+  title: label.optional(), participants: z.tuple([label, label]),
+  initial: z.tuple([label.nullable(), label.nullable()]).optional(),
+  events: z.array(z.strictObject({
+    from: z.union([z.literal(0), z.literal(1)]), label, detail: label.optional(),
+    outcome: z.enum(["delivered", "blocked"]).optional(),
+    states: z.tuple([label.nullable(), label.nullable()]).optional(),
+  })).min(1).max(10),
+  note: label.optional(),
+});
+
+const measures = () => z.strictObject({
+  title: label.optional(), unit: label,
+  items: z.array(z.strictObject({ label, value: number.nonnegative(), detail: label.optional() })).min(2).max(12),
+});
+
 const diagram = () => z.strictObject({
   title: label.optional(),
   lanes: z.array(label).min(2).max(8).optional(),
   stages: z.array(z.array(z.strictObject({
     id: identifier, label, detail: label.optional(),
+    tone: z.enum(["neutral", "primary", "success", "warning"]).optional(),
     lane: z.number().int().min(0).max(7).optional(),
   })).min(1).max(8)).min(2).max(8),
   edges: z.array(z.strictObject({
     from: identifier, to: identifier, label: label.optional(),
+    style: z.enum(["arrow", "line", "dashed"]).optional(),
   })).min(1).max(36),
 }).superRefine(({ lanes, stages, edges }, ctx) => {
   const positions = new Map<string, { stage: number; order: number }>();
@@ -199,6 +217,11 @@ export const UI_CATALOG = {
   stack: component(titled, '{title?} + children', true),
   group: component(titled, '{title?} + children，可换行', true),
   compare: component(titled, '{title?} + 两个 children，窄屏用纵向', true),
+  scenarios: component(() => z.strictObject({
+    label, labels: z.array(label).min(2).max(4),
+  }).refine(({ labels }) => new Set(labels).size === labels.length), '{label,labels:短文字[]} + children；2–4 个同顺序的场景，默认展示第一个，点击标签切换整组内容，无需 state。每个 child 用任一内容节点，多个内容用 stack 合并', true),
+  exchange: component(exchange, '{title?,participants:[角色A,角色B],initial?:[A状态或null,B状态或null],events:[{from:0或1,label,detail?,outcome?:"delivered"|"blocked",states?:[A的新状态或null,B的新状态或null]}],note?}。事件依时间排列，from 指发送方，另一方自动为接收方。blocked 表示未到达或通道关闭'),
+  measures: component(measures, '{title?,unit,items:[{label,value:非负数字,detail?}]}。有相同单位的精简数值清单，保留顺序并按最大值画条，如各阶段耗时或各用途预算'),
   disclosure: component(() => z.strictObject({ label }), '{label} + children，可展开', true),
   text: component(() => z.strictObject({ text: z.union([z.string().trim().min(1).max(1200), expression]) }), '{text:文字或 E} 简单 Markdown，链接留在正文'),
   value: component(() => z.strictObject({ label, value: expression, unit: label.optional(), digits: z.number().int().min(0).max(6).optional() }), '{label,value:E,unit?,digits?}'),
@@ -209,7 +232,7 @@ export const UI_CATALOG = {
   bar: component(chart, '{label,unit,source:"demo",labels:文字[],series:[{label,values:E[]}]}。水平条形图，类目沿纵轴向下排列，离散类目比较用 bar'),
   line: component(chart, '{label,unit,source:"demo",labels:文字[],series:[{label,values:E[]}]}。折线图，横轴为时间或连续顺序，仅用于连续趋势'),
   flow: component(flow, '{title?,nodes:[{id,label,tone?}],edges?:[[from,to]],returnFlow?:{label,text}}。纵向流程图：节点按顺序自上而下，edges 可省略（自动按顺序连接）。顺序流程、状态迁移、审批闭环用 flow'),
-  diagram: component(diagram, '{title?,lanes?:文字[],stages:[[{id,label,detail?,lane?}]],edges:[{from,to,label?}]}。用 stages 从上向下排布，用于分支、并行、汇合与架构；边指向后续层或同层右侧。lanes 可选，2–8 列，lane 从 0 开始，每层同一列最多一个节点；没有固定列的多头分支可只写同层节点。单层只有一个汇合节点时可省略 lane 使其居中。同层跨列适合表达交叉注意力等输入'),
+  diagram: component(diagram, '{title?,lanes?:文字[],stages:[[{id,label,detail?,lane?,tone?}]],edges:[{from,to,label?,style?}]}。用 stages 从上向下排布，用于分支、并行、汇合与架构；边指向后续层或同层右侧。lanes 可选，2–8 列，lane 从 0 开始，每层同一列最多一个节点；没有固定列的多头分支可只写同层节点。单层只有一个汇合节点时可省略 lane 使其居中。tone 为 neutral/primary/success/warning，用来突出主节点或标注语义；style 为 arrow（默认）、line（无方向关系）、dashed（附加关系，配标签）'),
   matrix: component(matrix, '{title?,inputs:[{id,label,rows,cols}],steps:[{id,label,op,args,divisor?,shape?:[rows,cols]}]}。args 引用输入或此前步骤的 id；multiply 两个、transpose/softmax/scale 各一个、concat 至少两个并按列拼接。scale 要填正数 divisor。每步输出维度由系统推导，shape 可选并会校验。用此组件表达 Attention、矩阵乘法与拼接'),
   app: component(app, '{label?,html, height?}。自包含单文件 HTML（内联 CSS/JS，无外部依赖）沙箱小应用，用于组件库表达不了的自定义仿真、几何、物理、交互演示。html 内用 CSS 变量 var(--viz-*) 取主题色'),
   input: component(bound, '{label,bind}，绑定 number'),
@@ -257,6 +280,8 @@ function readNode(raw: unknown, depth: number, ids: Set<string>, state: Map<stri
     return null;
   }
   const node = { id, type, props: parsedProps.data, ...(when !== undefined && { when }) } as UINode;
+  if (node.type === "scenarios" && (children?.length !== node.props.labels.length ||
+      children.some((child) => child && typeof child === "object" && "when" in child))) return null;
   if ([...nodeRefs(node)].some((name) => !state.has(name))) return null;
   if ((node.type === "slider" || node.type === "input") && state.get(node.props.bind)?.kind !== "number") return null;
   if (node.type === "sequence") {
@@ -299,10 +324,12 @@ export function readUIGroup(raw: unknown, previous: readonly UIGroup[]): UIGroup
   previous.forEach(({ nodes }) => nodes.forEach(collect));
   const nodes: UINode[] = [];
   for (const rawNode of parsed.data.nodes) {
-    const node = readNode(rawNode, 1, ids, state);
+    const candidateIds = new Set(ids);
+    const node = readNode(rawNode, 1, candidateIds, state);
     // Partial acceptance: drop an invalid node but keep the rest of the group,
     // so one malformed control no longer voids the whole interface.
     if (!node) continue;
+    candidateIds.forEach((id) => ids.add(id));
     if (predicate !== undefined) {
       node.when = node.when === undefined ? predicate : { op: "and", args: [predicate, node.when] };
     }

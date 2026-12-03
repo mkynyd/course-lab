@@ -1,5 +1,6 @@
 "use client";
 
+import { Tabs } from "radix-ui";
 import { createPortal } from "react-dom";
 import type { RefObject } from "react";
 import ReactMarkdown from "react-markdown";
@@ -16,6 +17,7 @@ import { startChatInpReporter } from "@/lib/chat/intelligent-ui/inp-reporter";
 
 import { MatrixDiagram, StageDiagram } from "./teaching-diagrams";
 import { Sequence } from "./sequence";
+import { Exchange, Measures } from "./structured-figures";
 import { SandboxApp } from "./sandbox-app";
 import { LumenFlowDiagram } from "@/components/markdown/lumenflow-diagram";
 import { loadChart } from "./loaders";
@@ -130,11 +132,33 @@ const Node = memo(function Node({
         node.type === "group" ? "flex flex-wrap items-start gap-4 [&>*]:min-w-0 [&>*]:basis-44" : "space-y-3";
       return (
         <div className="min-w-0 space-y-2">
-          {node.props.title && <h3 className="text-sm leading-snug font-semibold break-words">{node.props.title}</h3>}
+          {node.props.title && <h3 className="text-base leading-snug font-semibold break-words">{node.props.title}</h3>}
           <div className={classes}>{children}</div>
         </div>
       );
     }
+    case "scenarios": {
+      if (!node.children?.length) return null;
+      return (
+        <Tabs.Root defaultValue={node.children[0].id} className="min-w-0 space-y-4">
+          <Tabs.List aria-label={node.props.label} className="flex flex-wrap gap-1 border-b border-border/50 pb-2">
+            {node.children.map((child, index) => (
+              <Tabs.Trigger key={child.id} value={child.id}
+                className="min-h-11 min-w-0 cursor-pointer rounded-full px-3 py-1.5 text-left text-sm font-medium break-words text-muted-foreground outline-none hover:bg-[var(--color-interaction-hover)] data-[state=active]:bg-[var(--color-accent-soft)] data-[state=active]:text-foreground focus-visible:underline focus-visible:underline-offset-4">
+                {node.props.labels[index]}
+              </Tabs.Trigger>
+            ))}
+          </Tabs.List>
+          {node.children.map((child, index) => (
+            <Tabs.Content key={child.id} value={child.id} className="min-w-0 focus-visible:outline-offset-4">
+              {children?.[index]}
+            </Tabs.Content>
+          ))}
+        </Tabs.Root>
+      );
+    }
+    case "exchange": return <Exchange {...node.props} />;
+    case "measures": return <Measures {...node.props} />;
     case "disclosure": return (
       <details className="min-w-0">
         <summary className="w-fit cursor-pointer rounded-md px-1.5 py-1 text-sm font-medium break-words outline-none hover:bg-[var(--color-interaction-hover)] focus-visible:bg-primary/15">{node.props.label}</summary>
@@ -142,7 +166,7 @@ const Node = memo(function Node({
       </details>
     );
     case "text": return (
-      <div className="text-sm leading-relaxed break-words [&_ol]:list-decimal [&_ul]:list-disc [&_li]:ms-5">
+      <div className="text-sm leading-relaxed break-words [&_ol]:list-decimal [&_ul]:list-disc [&_li]:ms-5 [&_code]:rounded [&_code]:bg-[var(--color-panel-muted)] [&_code]:px-1">
         <ReactMarkdown allowedElements={["p", "br", "em", "strong", "code", "ul", "ol", "li", "blockquote"]} unwrapDisallowed>{formatValue(evalValue(node.props.text))}</ReactMarkdown>
       </div>
     );
@@ -210,7 +234,7 @@ const Node = memo(function Node({
       const { title, nodes, edges, returnFlow } = node.props;
       const chain = edges ?? nodes.slice(1).map((next, index) => [nodes[index].id, next.id] as [string, string]);
       const code = JSON.stringify({ version: 1, title, nodes, edges: chain, returnFlow });
-      return <LumenFlowDiagram code={code} />;
+      return <LumenFlowDiagram code={code} embedded />;
     }
     case "diagram": return <StageDiagram {...node.props} />;
     case "matrix": return <MatrixDiagram {...node.props} />;
@@ -321,7 +345,7 @@ export default memo(function IntelligentSurface({
   }, [surface.groups]);
 
   if (inlineMarkup && !slots) return null;
-  const sectionClass = "@container min-w-0 max-w-full space-y-3 rounded-2xl bg-[var(--color-panel-muted)] p-3 sm:p-4";
+  const frame = "@container min-w-0 max-w-full space-y-4 rounded-xl bg-[var(--color-surface)] px-3.5 py-4 sm:px-5 sm:py-5";
   const inline = [];
   const trailing = [];
   for (const { group, variables } of groups) {
@@ -329,7 +353,7 @@ export default memo(function IntelligentSurface({
     const slot = inlineMarkup === false ? undefined : slots?.get(group.id);
     if (slot) {
       inline.push(createPortal(
-        <section aria-label="图示与交互" className={`my-4 ${sectionClass}`}>{body}</section>,
+        <section data-intelligent-ui aria-label="图示与交互" className={`my-4 ${frame}`}>{body}</section>,
         slot,
         group.id,
       ));
@@ -341,7 +365,7 @@ export default memo(function IntelligentSurface({
     <>
       {inline}
       {trailing.length > 0 && (
-        <section aria-label="交互内容" className={anchorRoot ? `mt-3 ${sectionClass}` : sectionClass}>
+        <section data-intelligent-ui aria-label="交互内容" className={anchorRoot ? `mt-3 ${frame}` : frame}>
           {trailing}
         </section>
       )}
