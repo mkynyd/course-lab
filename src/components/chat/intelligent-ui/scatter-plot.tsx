@@ -30,7 +30,7 @@ export function ScatterPlot({
   const yMax = Math.max(...coordinates.map(([, y]) => y));
   const position = (value: number, low: number, high: number) => high === low ? 0.5 : (value - low) / (high - low);
   const px = (value: number) => 88 + 450 * position(value, xMin, xMax);
-  const py = (value: number) => 176 - 146 * position(value, yMin, yMax);
+  const py = (value: number) => 176 - 134 * position(value, yMin, yMax);
   const ticks = [0, 0.25, 0.5, 0.75, 1];
   return <figure className="min-w-0 space-y-2" aria-label={label}>
     <figcaption className="text-sm font-medium">{label}{source === "demo" && "（演示数据）"}</figcaption>
@@ -41,7 +41,7 @@ export function ScatterPlot({
         const rawY = yMin + (yMax - yMin) * tick;
         return <g key={tick} fill="currentColor" fontSize="11">
           {(xMin !== xMax || tick === 0) && <>
-            <line x1={px(rawX)} x2={px(rawX)} y1="30" y2="176" stroke="currentColor" opacity="0.18" />
+            <line x1={px(rawX)} x2={px(rawX)} y1="42" y2="176" stroke="currentColor" opacity="0.18" />
             <text x={px(rawX)} y="194" textAnchor="middle">{formatValue(xs.unproject(rawX), 3)}</text>
           </>}
           {(yMin !== yMax || tick === 0) && <>

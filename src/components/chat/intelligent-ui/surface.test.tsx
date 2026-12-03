@@ -51,6 +51,18 @@ it("steps update a shared dataset, matrix highlight and code line across groups"
   expect(screen.getByRole("button", { name: "下一步" })).toBeDisabled();
 });
 
+it("keeps logarithmic tick labels and table values compact at cryptographic magnitudes", async () => {
+  render(<IntelligentSurface reportInp={false} surface={surface({
+    id: "key_sizes", nodes: [{ id: "line", type: "line", props: {
+      label: "密钥空间", unit: "个", source: "demo", yScale: "log", labels: ["56 位", "256 位"],
+      series: [{ label: "候选值", values: [2 ** 56, 2 ** 256] }],
+    } }],
+  })} />);
+  await screen.findByText("纵轴为对数，图中仅绘制正值。");
+  expect(screen.getAllByText("1.16E77").length).toBeGreaterThanOrEqual(1);
+  expect(screen.queryByText(/115,79/u)).not.toBeInTheDocument();
+});
+
 describe("one host renderer for unrelated chat output", () => {
   it("keeps local input and focus when a dependent group arrives", () => {
     const onDraft = vi.fn();

@@ -7,6 +7,13 @@ import { FigureSource } from "./teaching-content";
 
 type ChartProps = Extract<UINode, { type: "line" }>["props"];
 
+const significantDigits = new Intl.NumberFormat("zh-CN", { maximumSignificantDigits: 5 });
+const scientific = new Intl.NumberFormat("zh-CN", { notation: "scientific", maximumFractionDigits: 2 });
+function formatChartNumber(value: number) {
+  const magnitude = Math.abs(value);
+  return (magnitude >= 1e7 || (magnitude > 0 && magnitude < 1e-3) ? scientific : significantDigits).format(value);
+}
+
 const SERIES = [
   "var(--color-accent)",
   "color-mix(in oklch, var(--foreground) 70%, var(--chart-2))",
@@ -36,7 +43,6 @@ export default function Chart({
   const values = plotSeries.flatMap((row) => row.values.filter((value): value is number => value !== null));
   const lower = Math.min(...(useLog ? values : [0, ...values]));
   const upper = Math.max(...(useLog ? values : [0, ...values]));
-  const format = new Intl.NumberFormat("zh-CN", { maximumSignificantDigits: 5 });
 
   return (
     <figure aria-labelledby={caption} className="min-w-0 space-y-2">
@@ -47,8 +53,8 @@ export default function Chart({
       {useLog && <p className="text-xs text-muted-foreground">纵轴为对数，图中仅绘制正值。</p>}
       {values.length > 0 ? (
         kind === "bar"
-          ? <HorizontalBars labels={labels} series={series} lower={lower} upper={upper} format={format} />
-          : <LinePlot labels={labels} series={plotSeries} lower={lower} upper={upper} tickLabel={(value) => format.format(scale.unproject(value))} annotations={annotations} />
+          ? <HorizontalBars labels={labels} series={series} lower={lower} upper={upper} />
+          : <LinePlot labels={labels} series={plotSeries} lower={lower} upper={upper} tickLabel={(value) => formatChartNumber(scale.unproject(value))} annotations={annotations} />
       ) : <p className="text-sm text-muted-foreground">没有可绘制的数据</p>}
       <ul aria-label="数据系列" className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
         {series.map((row, index) => (
@@ -66,7 +72,7 @@ export default function Chart({
             <tbody>{labels.map((text, index) => (
               <tr key={index} className="border-t border-border/60">
                 <th scope="row" className="px-2 py-1 font-normal">{text}</th>
-                {series.map((row, seriesIndex) => <td key={seriesIndex} className="px-2 py-1 text-right tabular-nums">{row.values[index] != null ? format.format(row.values[index]) : "不可用"}</td>)}
+                {series.map((row, seriesIndex) => <td key={seriesIndex} className="px-2 py-1 text-right tabular-nums">{row.values[index] != null ? formatChartNumber(row.values[index]) : "不可用"}</td>)}
               </tr>
             ))}</tbody>
           </table>
@@ -81,12 +87,11 @@ export default function Chart({
 }
 
 /** Horizontal bars: categories run down the y-axis so long lists read top-to-bottom. */
-function HorizontalBars({ labels, series, lower, upper, format }: {
+function HorizontalBars({ labels, series, lower, upper }: {
   labels: string[];
   series: Series;
   lower: number;
   upper: number;
-  format: Intl.NumberFormat;
 }) {
   const left = 116;
   const right = 560;
@@ -107,7 +112,7 @@ function HorizontalBars({ labels, series, lower, upper, format }: {
         return (
           <g key={tick} stroke="currentColor">
             <line x1={horizontal} x2={horizontal} y1={top} y2={plotBottom} strokeOpacity={0.23} />
-            <text x={horizontal} y={plotBottom + 20} fill="currentColor" stroke="none" textAnchor="middle" fontSize="12">{format.format(value)}</text>
+            <text x={horizontal} y={plotBottom + 20} fill="currentColor" stroke="none" textAnchor="middle" fontSize="12">{formatChartNumber(value)}</text>
           </g>
         );
       })}
@@ -142,7 +147,7 @@ function LinePlot({ labels, series, lower, upper, tickLabel, annotations }: {
   tickLabel: (value: number) => string;
   annotations?: ChartProps["annotations"];
 }) {
-  const left = 56;
+  const left = 68;
   const right = 560;
   const top = 18;
   const bottom = 188;
