@@ -33,15 +33,42 @@ describe("ModelSelector", () => {
     render(<Harness />);
     const desktopTrigger = screen.getAllByRole("button", { name: "选择模型" })[0];
     await user.click(desktopTrigger);
-    await user.click(screen.getByRole("button", { name: /切换模型/ }));
     await user.click(screen.getByRole("radio", { name: /Qwen3\.8-Flash/ }));
 
     expect(screen.getByRole("dialog")).toBeVisible();
     expect(desktopTrigger).toHaveTextContent("Qwen3.8-Flash");
-    // 选择后模型列表收起，重新展开确认选中态。
-    await user.click(screen.getByRole("button", { name: /切换模型/ }));
     expect(screen.getByRole("radio", { name: /Qwen3\.8-Flash/ })).toBeChecked();
     expect(screen.getByRole("slider", { name: "思考深度" })).toHaveAttribute("aria-valuetext", "最高");
+  });
+
+  it.each(["desktop", "mobile"])("lets users select a model from the default automatic mode on %s", async (viewport) => {
+    const user = userEvent.setup();
+    function Harness() {
+      const [model, setModel] = useState("deepseek-flash");
+      const [mode, setMode] = useState<"auto" | "manual">("auto");
+      return (
+        <ModelSelector
+          model={model}
+          onChange={setModel}
+          selectionMode={mode}
+          onSelectionModeChange={setMode}
+          onReasoningEffortChange={vi.fn()}
+          availableModels={["deepseek-flash", "qwen3.8-flash"]}
+        />
+      );
+    }
+    render(<Harness />);
+    const desktop = viewport === "desktop";
+    const trigger = screen.getAllByRole("button", { name: "选择模型" })[desktop ? 0 : 1];
+    const modelRole = desktop ? "radio" : "button";
+    await user.click(trigger);
+    const model = screen.getByRole(modelRole, { name: /Qwen3\.8-Flash/ });
+    await user.click(model);
+    expect(trigger).toHaveTextContent("Qwen3.8-Flash");
+    expect(model).toHaveAttribute(desktop ? "aria-checked" : "aria-pressed", "true");
+    await user.click(screen.getByRole("button", { name: /^自动/ }));
+    expect(trigger).toHaveTextContent("自动 · 均衡");
+    expect(model).toHaveAttribute(desktop ? "aria-checked" : "aria-pressed", "false");
   });
 
   it("shows the catalog-backed model detail and a three-stop reasoning slider on desktop", async () => {
@@ -93,8 +120,7 @@ describe("ModelSelector", () => {
     await user.click(triggers.at(-1)!);
 
     expect(screen.getByRole("dialog")).toHaveTextContent("模型与思考");
-    await user.click(screen.getByRole("button", { name: /切换模型/ }));
-    const qwenOption = screen.getByRole("radio", {
+    const qwenOption = screen.getByRole("button", {
       name: /Qwen3\.8-Flash/,
     });
     expect(qwenOption).toHaveTextContent("Qwen3.8-Flash");
@@ -120,8 +146,7 @@ describe("ModelSelector", () => {
 
     const triggers = screen.getAllByRole("button", { name: "选择模型" });
     await user.click(triggers.at(-1)!);
-    await user.click(screen.getByRole("button", { name: /切换模型/ }));
-    await user.click(screen.getByRole("radio", { name: /Qwen3\.8-Flash/ }));
+    await user.click(screen.getByRole("button", { name: /Qwen3\.8-Flash/ }));
 
     expect(onChange).toHaveBeenCalledWith("qwen3.8-flash");
     expect(onReasoningEffortChange).not.toHaveBeenCalled();

@@ -152,11 +152,6 @@ export function ModelSelector({
     triggerLabel.startsWith("DeepSeek ")
       ? triggerLabel.slice("DeepSeek ".length)
       : triggerLabel;
-  // 思考滑杆与模型列表统一由 ReasoningControls 承载：只要声明了推理能力，
-  // 就不再额外渲染一遍 ToggleGroup，避免同一模型出现两份单选。
-  const hasReasoningModelPicker = Boolean(
-    onReasoningEffortChange && (auto || catalogEntry(model)?.capabilities.includes("reasoning"))
-  );
   const [desktopOpen, setDesktopOpen] = useState(false);
   const [mobileOpenState, setMobileOpenState] = useState(false);
   const mobileOpen = mobileDialogOpen ?? mobileOpenState;
@@ -211,38 +206,34 @@ export function ModelSelector({
               <span className="text-xs text-[var(--color-text-tertiary)]">按任务路由</span>
             </button>
           )}
-          {!hasReasoningModelPicker && (
-              <ToggleGroup
-                type="single"
-                value={current?.value ?? ""}
-                onValueChange={(value) => {
-                  if (!value) return;
-                  onSelectionModeChange?.("manual");
-                  onChange(value);
-                }}
-                aria-label="模型"
-                orientation="vertical"
-                spacing={1}
-                className="grid w-full gap-0.5"
+          <ToggleGroup
+            type="single"
+            value={auto ? "" : current?.value ?? ""}
+            onValueChange={(value) => {
+              if (!value) return;
+              onSelectionModeChange?.("manual");
+              onChange(value);
+            }}
+            aria-label="模型"
+            orientation="vertical"
+            spacing={1}
+            className="grid w-full gap-0.5"
+          >
+            {models.map((item) => (
+              <ToggleGroupItem
+                key={item.value}
+                value={item.value}
+                className="h-10 w-full justify-between rounded-[10px] px-2.5 text-[13px] data-[state=on]:bg-[var(--color-interaction-active)]"
               >
-                {models.map((item) => (
-                  <ToggleGroupItem
-                    key={item.value}
-                    value={item.value}
-                    className="h-10 w-full justify-between rounded-[10px] px-2.5 text-[13px] data-[state=on]:bg-[var(--color-interaction-active)]"
-                  >
-                    {item.label}
-                    {current?.value === item.value && <Check className="size-4" aria-hidden />}
-                  </ToggleGroupItem>
-                ))}
-              </ToggleGroup>
-          )}
+                {item.label}
+                {!auto && current?.value === item.value && <Check className="size-4" aria-hidden />}
+              </ToggleGroupItem>
+            ))}
+          </ToggleGroup>
           {onReasoningEffortChange && (
-            <div className={cn(!hasReasoningModelPicker && "mt-2")}>
+            <div className="mt-2">
               <ReasoningControls
                 model={model}
-                models={models}
-                onModelChange={(next) => { onSelectionModeChange?.("manual"); onChange(next); }}
                 value={reasoningEffort}
                 onChange={onReasoningEffortChange}
                 disabled={disabled}
@@ -317,10 +308,9 @@ export function ModelSelector({
             {auto && <Check className="size-4 shrink-0" strokeWidth={2} />}
           </button>
         )}
-        {!hasReasoningModelPicker && (
         <div className="grid gap-1 px-3">
           {models.map((item) => {
-            const active = current?.value === item.value;
+            const active = !auto && current?.value === item.value;
             return (
               <button
                 key={item.value}
@@ -338,13 +328,10 @@ export function ModelSelector({
             );
           })}
         </div>
-        )}
         {onReasoningEffortChange && (
           <div className="px-6 pb-2">
             <ReasoningControls
               model={model}
-              models={models}
-              onModelChange={(next) => { onSelectionModeChange?.("manual"); onChange(next); }}
               value={reasoningEffort}
               onChange={onReasoningEffortChange}
               disabled={disabled}

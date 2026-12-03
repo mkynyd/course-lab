@@ -1,8 +1,7 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type PointerEvent } from "react";
+import { useEffect, useRef, type PointerEvent } from "react";
 import { motion, useReducedMotion, useSpring, type MotionStyle, type MotionValue } from "motion/react";
-import { Check, ChevronDown } from "lucide-react";
 import { Slider as SliderPrimitive } from "radix-ui";
 import {
   chatModelLabel,
@@ -10,9 +9,6 @@ import {
   type ReasoningEffortLevel,
 } from "@/lib/chat/model-catalog";
 import { EXECUTION_PROFILES, type ExecutionProfile } from "@/lib/models/router";
-import { Button } from "@/components/ui/button";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { cn } from "@/lib/utils";
 
 const EFFORT_LABELS: Record<ReasoningEffortLevel, string> = {
   low: "低",
@@ -30,8 +26,6 @@ const EFFORT_SPRING = { stiffness: 480, damping: 38, mass: 0.8, restDelta: 0.001
 
 export function ReasoningControls({
   model,
-  models,
-  onModelChange,
   value,
   onChange,
   disabled,
@@ -40,8 +34,6 @@ export function ReasoningControls({
   onProfileChange,
 }: {
   model?: string;
-  models?: readonly { value: string; label: string }[];
-  onModelChange?: (model: string) => void;
   value: ReasoningEffortLevel;
   onChange: (value: ReasoningEffortLevel) => void;
   disabled?: boolean;
@@ -49,8 +41,6 @@ export function ReasoningControls({
   profile?: ExecutionProfile;
   onProfileChange?: (profile: ExecutionProfile) => void;
 }) {
-  const modelsId = useId();
-  const [modelsOpen, setModelsOpen] = useState(false);
   const modelLabel = model ? chatModelLabel(model) : undefined;
   const selectedIndex = autoMode
     ? EXECUTION_PROFILES.indexOf(profile)
@@ -125,78 +115,16 @@ export function ReasoningControls({
   }
 
 
-  const canChooseModel = !autoMode && Boolean(onModelChange && models?.length);
   const levelLabel = autoMode ? PROFILE_LABELS[profile] : EFFORT_LABELS[value];
   return (
     <motion.div
       className="chat-reasoning-slider w-full px-0 pb-1 pt-1"
       style={sliderStyle}
     >
-      <div className="flex w-full min-w-0 flex-col items-center gap-1.5">
-        {autoMode ? (
-          <span className="flex max-w-full items-center gap-1.5 truncate text-[15px] text-[var(--color-text-secondary)]">
-            <span className="font-medium text-[var(--color-text-primary)]">自动</span>
-            <span className="chat-reasoning-effort-label">{levelLabel}</span>
-          </span>
-        ) : canChooseModel ? (
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            disabled={disabled}
-            aria-label={`切换模型：${modelLabel}`}
-            aria-controls={modelsId}
-            aria-expanded={modelsOpen}
-            onClick={() => setModelsOpen((open) => !open)}
-            className="h-7 max-w-full rounded-full px-2 text-[15px] font-normal text-[var(--color-text-primary)]"
-          >
-            <span className="max-w-[min(62vw,16rem)] truncate font-medium">{modelLabel}</span>
-            <span className="chat-reasoning-effort-label">{levelLabel}</span>
-            <ChevronDown
-              aria-hidden
-              className={cn("size-3 text-[var(--color-text-tertiary)] transition-transform motion-reduce:transition-none", modelsOpen && "rotate-180")}
-            />
-          </Button>
-        ) : (
-          <span className="flex max-w-full items-center gap-1.5 truncate text-[15px] text-[var(--color-text-secondary)]">
-            {modelLabel && <span className="truncate">{modelLabel}</span>}
-            <span className="chat-reasoning-effort-label">{levelLabel}</span>
-          </span>
-        )}
+      <div className="flex min-w-0 items-center justify-center gap-1.5 text-[15px] text-[var(--color-text-secondary)]">
+        <span className="truncate">{autoMode ? "思考档位" : modelLabel}</span>
+        <span className="chat-reasoning-effort-label">{levelLabel}</span>
       </div>
-      {canChooseModel && (
-        <div
-          id={modelsId}
-          className="chat-model-details"
-          data-expanded={modelsOpen}
-          inert={!modelsOpen}
-          aria-hidden={!modelsOpen}
-        >
-          <div className="min-h-0 overflow-hidden">
-            <ToggleGroup
-              type="single"
-              orientation="vertical"
-              value={model ?? ""}
-              aria-label="模型"
-              disabled={disabled}
-              spacing={1}
-              className="grid w-full gap-0.5 py-1"
-              onValueChange={(next) => {
-                if (!next) return;
-                setModelsOpen(false);
-                onModelChange?.(next);
-              }}
-            >
-              {models?.map((option) => (
-                <ToggleGroupItem key={option.value} value={option.value} className="h-10 w-full justify-between rounded-[10px] px-2.5 text-[13px] md:h-9">
-                  <span className="truncate">{option.label}</span>
-                  {model === option.value && <Check aria-hidden className="size-4" />}
-                </ToggleGroupItem>
-              ))}
-            </ToggleGroup>
-          </div>
-        </div>
-      )}
       <div
         className="chat-reasoning-slider-control relative mt-2 flex h-12 w-full touch-pan-y select-none items-center data-disabled:opacity-50"
         data-disabled={disabled || undefined}
