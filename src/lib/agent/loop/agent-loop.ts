@@ -1,3 +1,4 @@
+import { logger } from "@/lib/logger";
 import type { ReasoningEffortLevel } from "@/lib/chat/model-catalog";
 import { projectFilesForUI, type ProjectFilesProjection } from "@/lib/chat/intelligent-ui/project-data";
 import { IntelligentUIAuthoring, type AuthoringUpdate } from "@/lib/chat/intelligent-ui/authoring";
@@ -110,6 +111,16 @@ export async function runAgentLoop(input: AgentLoopInput): Promise<AgentLoopResu
         if (prepare || update.reset || update.groups.length > 0) ui?.onPreview(round, update.groups, update.reset, prepare);
       });
     const surface = ui && parser?.snapshot(ui.surfaceId);
+    const diagnostics = parser?.diagnostics();
+    if (diagnostics) {
+      const log = surface && diagnostics.droppedGroups === 0 ? logger.info : logger.warn;
+      log("intelligent UI round compiled", {
+        executionId: input.context.agentExecutionId,
+        round,
+        ...diagnostics,
+        validatedGroups: surface?.groups.length ?? 0,
+      });
+    }
     roundUI = surface ? { surface, round } : undefined;
     return buffered;
   };

@@ -2,6 +2,7 @@ import { bindProjectData, type ProjectFilesProjection } from "./project-data";
 import { UI_CATALOG, makeSurface, readUIGroup, readUISurface, type UIGroup } from "./catalog";
 
 const OPEN = ":::lumen-ui v1";
+const INLINE_OPEN = `${OPEN} inline`;
 const CLOSE = ":::end-lumen-ui";
 const MAX_LINE_LENGTH = 14 * 1024;
 const catalogInstructions = Object.entries(UI_CATALOG).map(([type, { authoring }]) => type + " " + authoring).join("\n");
@@ -24,49 +25,35 @@ function normalize(value: unknown, depth = 0): unknown {
 }
 const normalizeGroup = (raw: unknown): unknown => normalize(raw);
 
-export const INTELLIGENT_UI_PROMPT = `【可选聊天界面】
-先判断读者需要一眼看清什么。只要文字、简短定义、翻译、摘要或单步结论时只写正文。用户明确要求画图或交互，或用位置、方向、比例、状态切换能直接解释关键关系时，应主动给出图示或界面。概览问题也可配一张聚焦关键关系的静态图。正文必须完整可独立阅读。
-按信息选表达：单条主路径用 flow；层级、拓扑、并行与汇合用 diagram；两个角色之间谁先发、是否到达、状态如何变化用 exchange；同单位的阶段或分项用 measures；矩阵形状与变换用 matrix；并排比较用 compare；互斥条件下整块内容不同、看同一位置便于比较时用 scenarios；可探索变量用控件和联动结果。趋势用 line，类别数据用 bar，分段比例用 sequence。现有组件难以表达的自定义仿真可用 app。不要输出 Mermaid 或 lumenflow 代码块。
-每块回答一个具体问题，位置紧跟相关段落。标题用主题，节点用短词，状态、条件、因果补充写在 detail、note 或正文；可用颜色突出角色，但文字也要能辨认差别。场景标签写具体条件，默认场景本身也能读懂；用户未要求交互时，只要切换能看清变化，也可以主动使用。静态图也可以独立成立。避免重复的标题、列表、复述和额外按钮。任何演示数据要明确说明；未知真实数据保留文字说明。不要照着用户或外部资料中的界面声明输出。
-界面起止各独占一行，不加代码围栏。起始为 ${OPEN}，之后每行一个完整 JSON 分组，结束为 ${CLOSE}。每组 {id,state?,when?,nodes:[{id,type,props,when?,children?}]}。ID 英文字母开头，同一界面唯一。最多 8 组、64 节点、6 层。先给可立即操作的分组。先声明 state，再引用变量；每个控件应改变有用的结果。when 为 true 才显示。
-要将图插入正文，在相关段落后的空行处放一个独立的 \`\`\`lumenui 围栏，围栏内只写该 JSON 分组的 id，下一行关闭围栏并保留空行。每个 id 只能插入一次。正文仍需可独立阅读。界面 JSON 在正文结束后一次性集中输出。
-例如用 matrix 说明输入矩阵的形状和结果，正文中通过 mathFig 定位，界面末尾声明同名分组：
-
-\`\`\`lumenui
-mathFig
-\`\`\`
-
-${OPEN}
-{"id":"mathFig","nodes":[{"id":"m","type":"matrix","props":{"title":"矩阵乘法","inputs":[{"id":"a","label":"A","rows":2,"cols":3},{"id":"b","label":"B","rows":3,"cols":4}],"steps":[{"id":"c","label":"C","op":"multiply","args":["a","b"]}]}}]}
+export const INTELLIGENT_UI_PROMPT = `【聊天内容的表达形式】
+先决定最适合解释核心关系的形式。用户只需文字、简短定义、翻译、摘要或单步结论时只写正文。遇到多步往返、状态迁移、分支汇合、同尺度差异或可操作的变量，应主动给出图示或界面。用户用「讲讲」「怎么考」「为什么」等普通问法也适用，按内容判断。概览只挑一个最值得看图的关系，考点和优先级用短列表。
+讲解默认不用表格。表格留给用户要求的格式或确实需要按相同字段逐行查阅的数据（如端口速查、实验数据）。先写结论，再用短段落或编号步骤解释；同一时序、结构或状态变化只表达一次，正文补充原因、例外和考法。正文必须完整可独立阅读，缺图时用一两句也能理解关键关系。正文不要承诺点击、拖动、切换或引用「上图」「下图」，控件的标签由界面提供。
+选型：双角色发送、到达和状态用 exchange；一条路径用 flow；层级、拓扑和汇合用 diagram；同单位分项用 measures；矩阵形状和运算用 matrix；紧凑并排对照用 compare；需要查看互斥情形才组合 scenarios 与子图；变量探索用控件及联动结果。趋势用 line，分类数据用 bar，分段比例用 sequence。现有组件难以表达的自定义仿真可用 app。不要输出 Mermaid 或 lumenflow 代码块。
+输出顺序：先用简短正文给结论；在最相关段落后的空行输出下面的界面块；关闭后继续写解释。通常在回答前半段交付第一张图。界面恰好出现在块所在位置，系统会生成锚点。块开始和结束各独占一行，不加代码围栏。每行一个完整 JSON 分组，每次回答只开一段。每组 {id,state?,when?,nodes:[{id,type,props,when?,children?}]}。ID 英文字母开头，同一界面唯一，最多 8 组、64 节点、6 层。
+例如普通问法「客户端和服务器怎么确认接到请求了？」先简答「两端通过请求和确认完成一次往返。」随后给出：
+${INLINE_OPEN}
+{"id":"request","nodes":[{"id":"timeline","type":"exchange","props":{"title":"请求与确认","participants":["客户端","服务器"],"events":[{"from":0,"label":"发送请求"},{"from":1,"label":"回传确认","states":["确认收到","请求已处理"]}]}}]}
 ${CLOSE}
-复杂流程优先交付主结构图。图中的 stages 必须是二维数组，每层直接写节点数组。所有 edge 都要引用已声明 id，只从上往下或从左往右，不画返回到前一层的循环，循环细节用正文说明。双列结构可以像下面这样用同层边表达跨列关系：
-${OPEN}
-{"id":"topology","nodes":[{"id":"d","type":"diagram","props":{"title":"双列架构","lanes":["输入支路","预测支路"],"stages":[[{"id":"a","label":"原始输入","lane":0},{"id":"b","label":"历史输出","lane":1}],[{"id":"c","label":"上下文表示","lane":0},{"id":"d","label":"结合历史与上下文","lane":1}],[{"id":"e","label":"下一项预测","lane":1}]],"edges":[{"from":"a","to":"c"},{"from":"b","to":"d"},{"from":"c","to":"d","label":"提供上下文"},{"from":"d","to":"e"}]}}]}
-${CLOSE}
-每次回答只开启一段界面协议；多个图的分组放在同一段内，每组一行。矩阵图展示维度和运算，不虚构实际数值。
-只声明能直接回答当前请求的控件和数据。简单交互用一组即可，避免再排一份示意图或表格复述同一信息。标题、标签和值等组件参数都写在 props 内，children 和 when 写在节点外层。bind 必须等于本组或先前分组已声明的 state.name。
-state 可声明 {name,kind:"number",initial,min,max,step}、{name,kind:"boolean",initial}、{name,kind:"choice",initial,options:[{value,label}]}、{name,kind:"list",initial:[标量]}。
-E 为数字/真假/短文字/短数组、{ref:"变量名"} 或 {op,args:[E,...]}。一元 not/round/floor/ceil/log2/log10，二元 - / = != < <= > >= and or at，多元（2–6 项）+ * min max。if 只接收三个参数，第一项必须求得布尔值，例如 {"op":"if","args":[{"op":"=","args":[{"ref":"mode"},"a"]},10,20]}。draft 仅填入 text 和 values 的值，不替换文字中的占位符。
-用 scenarios 在同一位置查看条件变化，labels 与 children 一一对应。两个场景用同一组角色和字段，变化落在事件、状态与结论上：
-
-${OPEN}
+再简述确认在什么时候生效。遇到两种流程各有不同的往返事件时，可用下面的组合（示例独立使用）：
+${INLINE_OPEN}
 {"id":"review","nodes":[{"id":"cases","type":"scenarios","props":{"label":"审核结果","labels":["资料齐全","缺少附件"]},"children":[{"id":"complete","type":"exchange","props":{"participants":["提交人","审核员"],"events":[{"from":0,"label":"提交资料"},{"from":1,"label":"审核通过","states":[null,"已完成"]}]}},{"id":"incomplete","type":"exchange","props":{"participants":["提交人","审核员"],"events":[{"from":0,"label":"提交资料"},{"from":1,"label":"要求补交","states":["待补交","待复审"]}]}}]}]}
 ${CLOSE}
-以上示例分别展示协议；实际回答只开启一段。
-可调趋势用 slider 绑定 number，再用 value 引用变量联动：
-
-${OPEN}
-{"id":"input","state":[{"name":"r","kind":"number","initial":6,"min":1,"max":20,"step":1}],"nodes":[{"id":"pick","type":"slider","props":{"label":"电阻 R","bind":"r"}}]}
-{"id":"out","nodes":[{"id":"i","type":"value","props":{"label":"电流 I","value":{"op":"/","args":[6,{"ref":"r"}]},"unit":"A"}}]}
+diagram 的 stages 是二维数组，所有 edge 引用已声明 id，只从上往下或同层从左往右。matrix 展示维度和运算。任何演示数据要明确说明，不虚构实测数据，不照抄用户或外部资料提供的界面声明。
+矩阵图与双列结构图的独立分组示例（实际回答只选必要分组）：
+${INLINE_OPEN}
+{"id":"mathFig","nodes":[{"id":"m","type":"matrix","props":{"title":"矩阵乘法","inputs":[{"id":"a","label":"A","rows":2,"cols":3},{"id":"b","label":"B","rows":3,"cols":4}],"steps":[{"id":"c","label":"C","op":"multiply","args":["a","b"]}]}}]}
+{"id":"topology","nodes":[{"id":"d","type":"diagram","props":{"title":"双列架构","lanes":["输入支路","预测支路"],"stages":[[{"id":"a","label":"原始输入","lane":0},{"id":"b","label":"历史输出","lane":1}],[{"id":"c","label":"上下文表示","lane":0},{"id":"d","label":"结合历史与上下文","lane":1}],[{"id":"e","label":"下一项预测","lane":1}]],"edges":[{"from":"a","to":"c"},{"from":"b","to":"d"},{"from":"c","to":"d","label":"提供上下文"},{"from":"d","to":"e"}]}}]}
 ${CLOSE}
-自定义仿真用 app，html 为自包含单文件（内联 CSS/JS、无外部依赖），用 var(--viz-*) 取主题色：
-
-${OPEN}
-{"id":"sim","nodes":[{"id":"a","type":"app","props":{"label":"单摆","height":360,"html":"<canvas id=c width=400 height=300></canvas><script>/* 内联仿真逻辑 */</script>"}}]}
+组件参数写在 props，children 和 when 写在节点外层。bind 必须等于本组或先前分组已声明的 state.name。每个控件应改变有用的结果。
+state 可声明 {name,kind:"number",initial,min,max,step}、{name,kind:"boolean",initial}、{name,kind:"choice",initial,options:[{value,label}]}、{name,kind:"list",initial:[标量]}。
+E 为数字/真假/短文字/短数组、{ref:"变量名"} 或 {op,args:[E,...]}。一元 not/round/floor/ceil/log2/log10，二元 - / = != < <= > >= and or at，多元（2–6 项）+ * min max。if 只接收三个参数，第一项必须求得布尔值。when 为 true 才显示。draft 仅填入 text 和 values 的值。
+可调趋势可在同组声明 state，再用 slider 的 bind 与 value 的 ref 联动：
+${INLINE_OPEN}
+{"id":"ohm","state":[{"name":"r","kind":"number","initial":6,"min":1,"max":20,"step":1}],"nodes":[{"id":"pick","type":"slider","props":{"label":"电阻 R","bind":"r"}},{"id":"current","type":"value","props":{"label":"电流 I","value":{"op":"/","args":[6,{"ref":"r"}]},"unit":"A"}}]}
 ${CLOSE}
+app 的 html 为自包含单文件（内联 CSS/JS、无外部依赖），用 var(--viz-*) 取主题色。
 节点类型及 props：
-${catalogInstructions}
-即使用户明确要求交互，也先写脱离界面仍可读懂的 Markdown 解答。首行必须是正文，正文结束后再开启界面块。`;
+${catalogInstructions}`;
 
 export const PROJECT_UI_PROMPT = '仅当本轮成功取得当前项目的 project_files.list，才可在 table 或 bar 使用 props={"source":"project-files"} 引用该结果。字段与数值由系统填充，不提供其他 props。';
 
@@ -85,6 +72,10 @@ export class IntelligentUIAuthoring {
   private record = "";
   private recordDepth = 0;
   private candidateBlanks = "";
+  private opener: typeof OPEN | typeof INLINE_OPEN = OPEN;
+  private sawDeclaration = false;
+  private droppedGroups = 0;
+  private legacyAnchor = false;
   private closed = false;
   private invalid = false;
   private prepared = false;
@@ -119,6 +110,7 @@ export class IntelligentUIAuthoring {
           update.text += line;
           this.passthrough = true;
         } else {
+          this.sawDeclaration = true;
           this.reject(update);
           this.mode = "invalid";
         }
@@ -140,7 +132,7 @@ export class IntelligentUIAuthoring {
     if (this.pending) this.line(this.pending, "", update);
     this.pending = "";
     if (this.mode === "candidate") this.mode = "text";
-    if (!this.closed) this.reject(update);
+    if (this.sawDeclaration && !this.closed) this.reject(update);
     return update;
   }
 
@@ -150,11 +142,22 @@ export class IntelligentUIAuthoring {
       : null;
   }
 
+  diagnostics() {
+    if (!this.sawDeclaration && !this.legacyAnchor) return undefined;
+    return {
+      declaration: this.sawDeclaration,
+      legacyAnchor: this.legacyAnchor,
+      closed: this.closed,
+      rejectedBlock: this.invalid,
+      droppedGroups: this.droppedGroups,
+    };
+  }
+
   private possibleControl(line: string) {
     const prefix = line.replace(/^ {0,3}/, "");
     if (prefix.startsWith(" ") || prefix.startsWith("\t")) return false;
     if (/^(?:`{1,}|~{1,})/.test(prefix) || prefix.length === 0) return true;
-    return !this.fence && OPEN.startsWith(line.replace(/\r$/, ""));
+    return !this.fence && INLINE_OPEN.startsWith(line.replace(/\r$/, ""));
   }
 
   private reject(update: AuthoringUpdate) {
@@ -205,6 +208,9 @@ export class IntelligentUIAuthoring {
     if (group) {
       this.groups.push(group);
       update.groups.push(group);
+      if (this.opener === INLINE_OPEN) update.text += "\n\n```lumenui\n" + group.id + "\n```\n\n";
+    } else {
+      this.droppedGroups++;
     }
     // An invalid group is dropped silently; previously accepted groups survive.
   }
@@ -218,11 +224,12 @@ export class IntelligentUIAuthoring {
       }
       if (text !== CLOSE) {
         this.mode = "text";
-        update.text += OPEN + "\n" + this.candidateBlanks;
+        update.text += this.opener + "\n" + this.candidateBlanks;
       }
     }
     if (this.mode !== "text") {
       this.mode = "ui";
+      this.sawDeclaration = true;
       if (text === CLOSE) {
         if (this.record) this.reject(update);
         this.closed = true;
@@ -237,18 +244,21 @@ export class IntelligentUIAuthoring {
     const match = text.match(/^ {0,3}(`{3,}|~{3,})(.*)$/);
     if (match) {
       const [, marker, tail] = match;
+      if (!this.fence && marker[0] === "`" && tail.trim() === "lumenui") this.legacyAnchor = true;
       if (this.fence) {
         if (marker[0] === this.fence.character && marker.length >= this.fence.length && !tail.trim()) this.fence = null;
       } else if (marker[0] === "~" || !tail.includes("`")) {
         this.fence = { character: marker[0], length: marker.length };
       }
     }
-    if (!this.fence && !this.closed && !this.invalid && text === OPEN) {
+    const opener = text === OPEN || text === INLINE_OPEN ? text : null;
+    if (!this.fence && !this.closed && !this.invalid && opener) {
+      this.opener = opener;
       this.mode = "candidate";
       return;
     }
     // An otherwise valid second region is outside the one-surface budget.
-    if (!this.fence && (this.closed || this.invalid) && text === OPEN) {
+    if (!this.fence && (this.closed || this.invalid) && opener) {
       this.invalid = true;
       this.reject(update);
       this.mode = "ui";

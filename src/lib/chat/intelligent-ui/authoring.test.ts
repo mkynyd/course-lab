@@ -35,6 +35,27 @@ describe("host intelligence UI contract", () => {
     }
   });
 
+  it("positions valid inline groups between paragraphs at every split point", () => {
+    const source = "先给结论。\n\n" + ":::lumen-ui v1 inline\n" +
+      groupLine({ id: "invalid", nodes: [] }) + groupLine(group) + close + "\n接着解释。";
+    for (let split = 0; split <= source.length; split++) {
+      const parser = new IntelligentUIAuthoring();
+      const output = parser.push(source.slice(0, split)).text +
+        parser.push(source.slice(split)).text + parser.finish().text;
+      expect(output).toMatch(/^先给结论。\n+```lumenui\ninputs\n```\n+接着解释。$/);
+      expect(parser.snapshot("m1")?.groups.map(({ id }) => id)).toEqual(["inputs"]);
+      expect(parser.diagnostics()).toMatchObject({ declaration: true, closed: true, droppedGroups: 1 });
+    }
+  });
+
+  it("keeps the explanation when all inline groups fail", () => {
+    const parser = new IntelligentUIAuthoring();
+    const output = parser.push("先给结论。\n" + ":::lumen-ui v1 inline\n" +
+      groupLine({ id: "bad", nodes: [] }) + close + "接着解释。");
+    expect(output.text + parser.finish().text).toBe("先给结论。\n接着解释。");
+    expect(parser.snapshot("m1")).toBeNull();
+  });
+
   it("preserves a fenced literal and a standalone marker without a declaration", () => {
     const source = "```text\n" + open + groupLine(group) + close + "```\n" + open + "另一段正文。\n";
     const parser = new IntelligentUIAuthoring();
