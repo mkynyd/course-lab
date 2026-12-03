@@ -79,6 +79,8 @@ export class IntelligentUIAuthoring {
   private sawDeclaration = false;
   private droppedGroups = 0;
   private repairedDelimiters = 0;
+  private ignoredBlocks = 0;
+  private discardingBlock = false;
   private legacyAnchor = false;
   private closed = false;
   private invalid = false;
@@ -114,8 +116,10 @@ export class IntelligentUIAuthoring {
           update.text += line;
           this.passthrough = true;
         } else {
-          this.sawDeclaration = true;
-          this.reject(update, "record_limit");
+          if (!this.discardingBlock) {
+            this.sawDeclaration = true;
+            this.reject(update, "record_limit");
+          }
           this.mode = "invalid";
         }
       } else {
@@ -155,6 +159,7 @@ export class IntelligentUIAuthoring {
       rejection: this.rejection,
       droppedGroups: this.droppedGroups,
       repairedDelimiters: this.repairedDelimiters,
+      ignoredBlocks: this.ignoredBlocks,
     };
   }
 
@@ -233,6 +238,13 @@ export class IntelligentUIAuthoring {
 
   private line(line: string, ending: string, update: AuthoringUpdate) {
     const text = line.replace(/\r$/, "");
+    if (this.discardingBlock) {
+      if (text === CLOSE) {
+        this.discardingBlock = false;
+        this.mode = "text";
+      }
+      return;
+    }
     if (this.mode === "candidate" && !text.trimStart().startsWith("{")) {
       if (!text.trim() && this.candidateBlanks.length < 4) {
         this.candidateBlanks += ending;
@@ -281,10 +293,10 @@ export class IntelligentUIAuthoring {
       this.mode = "candidate";
       return;
     }
-    // An otherwise valid second region is outside the one-surface budget.
+    // A later block must not withdraw the already validated first surface.
     if (!this.fence && (this.closed || this.invalid) && opener) {
-      this.invalid = true;
-      this.reject(update, "duplicate_block");
+      this.ignoredBlocks++;
+      this.discardingBlock = true;
       this.mode = "ui";
       return;
     }

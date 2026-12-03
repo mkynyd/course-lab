@@ -71,6 +71,22 @@ describe("host intelligence UI contract", () => {
     expect(malformed.diagnostics()?.rejection).toBe("mismatched_delimiter");
   });
 
+  it("keeps the closed surface when the model starts a second block", () => {
+    const inline = ":::lumen-ui v1 inline\n";
+    const source = "结论。\n" + inline + groupLine(group) + close +
+      "再解释。\n" + inline + groupLine(result) + close + "总结。";
+    for (let split = 0; split <= source.length; split++) {
+      const parser = new IntelligentUIAuthoring();
+      const updates = [parser.push(source.slice(0, split)), parser.push(source.slice(split)), parser.finish()];
+      expect(updates.some((update) => update.reset)).toBe(false);
+      expect(updates.map((update) => update.text).join("")).toMatch(
+        /^结论。\n+```lumenui\ninputs\n```\n+再解释。\n总结。$/,
+      );
+      expect(parser.snapshot("m1")?.groups.map(({ id }) => id)).toEqual(["inputs"]);
+      expect(parser.diagnostics()?.ignoredBlocks).toBe(1);
+    }
+  });
+
   it("keeps the explanation when all inline groups fail", () => {
     const parser = new IntelligentUIAuthoring();
     const output = parser.push("先给结论。\n" + ":::lumen-ui v1 inline\n" +
