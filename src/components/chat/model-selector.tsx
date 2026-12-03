@@ -304,7 +304,7 @@ export function ModelSelector({
             )}
             aria-pressed={auto}
           >
-            <span className="text-sm">自动 · {profileLabel}</span>
+            <span className="text-sm">自动</span>
             {auto && <Check className="size-4 shrink-0" strokeWidth={2} />}
           </button>
         )}
