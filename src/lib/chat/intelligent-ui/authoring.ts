@@ -58,6 +58,8 @@ ${catalogInstructions}`;
 export const PROJECT_UI_PROMPT = '仅当本轮成功取得当前项目的 project_files.list，才可在 table 或 bar 使用 props={"source":"project-files"} 引用该结果。字段与数值由系统填充，不提供其他 props。';
 
 export function permitsIntelligentUI(message: string): boolean {
+  const shortDefinition = /^[\p{L}\p{N}][\p{L}\p{N}./_ -]{0,23}(?:是什么意思|是什么的缩写|的全称是什么)[吗呀啊]?[？?。！!]?$/u;
+  if (shortDefinition.test(message.trim()) && !/画图|图解|图示|交互|演示|举例/u.test(message)) return false;
   return !/(?:只(?:需要|使用|需|要|用|写|输出|返回|给|回复)?\s*(?:纯)?(?:文本|文字|Markdown)|(?:纯文字|纯文本)(?:回答|回复|输出)|(?:不要|不用|无需|禁止)(?:任何|添加|使用|生成)?\s*(?:互动|交互|界面|图表)|(?:text|markdown)[ -]only|only (?:plain )?text|no (?:interactive )?(?:widgets?|charts?|ui)\b)/iu.test(message);
 }
 
@@ -76,6 +78,7 @@ export class IntelligentUIAuthoring {
   private opener: typeof OPEN | typeof INLINE_OPEN = OPEN;
   private sawDeclaration = false;
   private droppedGroups = 0;
+  private repairedDelimiters = 0;
   private legacyAnchor = false;
   private closed = false;
   private invalid = false;
@@ -151,6 +154,7 @@ export class IntelligentUIAuthoring {
       closed: this.closed,
       rejection: this.rejection,
       droppedGroups: this.droppedGroups,
+      repairedDelimiters: this.repairedDelimiters,
     };
   }
 
@@ -198,6 +202,7 @@ export class IntelligentUIAuthoring {
         if (this.delimiters.pop() !== character) return this.reject(update, "mismatched_delimiter");
         if (this.opener === INLINE_OPEN && this.delimiters.length === 0 &&
             /^[ \t]*[}\]]{1,2}[ \t]*$/.test(text.slice(index + 1))) {
+          this.repairedDelimiters++;
           text = text.slice(0, index + 1);
           break;
         }
@@ -244,6 +249,7 @@ export class IntelligentUIAuthoring {
       if (text === CLOSE) {
         if (this.record) {
           if (this.opener === INLINE_OPEN && this.delimiters.length === 1) {
+            this.repairedDelimiters++;
             this.record += this.delimiters.pop();
             this.acceptRecord(update);
           } else {

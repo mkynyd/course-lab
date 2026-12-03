@@ -56,6 +56,7 @@ describe("host intelligence UI contract", () => {
       parser.push(inline + record + "\n" + close);
       parser.finish();
       expect(parser.snapshot("m1")?.groups.map(({ id }) => id)).toEqual(["inputs"]);
+      expect(parser.diagnostics()?.repairedDelimiters).toBe(1);
     }
 
     const truncated = new IntelligentUIAuthoring();
@@ -182,6 +183,10 @@ describe("host intelligence UI contract", () => {
     expect(evaluate({ op: "at", args: [{ ref: "a" }, 1] }, () => [3, 5])).toBe(5);
     expect(evaluate({ op: "/", args: [4, 0] }, () => undefined)).toBeUndefined();
     expect(evaluate({ op: "if", args: [false, { ref: "invalid" }, 7] }, () => undefined)).toBe(7);
+    expect(permitsIntelligentUI("RTT 是什么意思？")).toBe(false);
+    expect(permitsIntelligentUI("TCP 的全称是什么")).toBe(false);
+    expect(permitsIntelligentUI("RTT 是什么意思？用图举个例子")).toBe(true);
+    expect(permitsIntelligentUI("讲讲三次握手和四次挥手")).toBe(true);
     expect(permitsIntelligentUI("比较两个方案，只用 Markdown")).toBe(false);
     expect(permitsIntelligentUI("只用文字描述它")).toBe(false);
     expect(permitsIntelligentUI("比较实验参数，做个可调的界面")).toBe(true);
