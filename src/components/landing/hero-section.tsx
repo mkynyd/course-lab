@@ -16,6 +16,10 @@ export function HeroSection({ signedIn }: { signedIn: boolean }) {
   const rotateX = useTransform(scrollYProgress, [0, 0.35], [7, 0]);
   const stageY = useTransform(scrollYProgress, [0, 0.68], [0, -44]);
   const stageScale = useTransform(scrollYProgress, [0, 0.38, 1], [0.98, 1, 0.94]);
+  // 滚出视口顶时装饰层克制淡出（仅示例窗口，正文不做退场）
+  const stageOpacity = useTransform(scrollYProgress, [0.72, 0.98], [1, 0]);
+  const stageExitY = useTransform(scrollYProgress, [0.72, 0.98], [0, -8]);
+  const stageYCombined = useTransform([stageY, stageExitY], ([base, extra]) => (base as number) + (extra as number));
 
   return (
     <section ref={section} className="relative isolate">
@@ -33,7 +37,7 @@ export function HeroSection({ signedIn }: { signedIn: boolean }) {
         </div>
         <div id="features" className="mx-auto mt-7 max-w-[54rem] scroll-mt-20 [perspective:1100px] sm:mt-10">
           <motion.div
-            style={reduceMotion ? undefined : { rotateX, y: stageY, scale: stageScale }}
+            style={reduceMotion ? undefined : { rotateX, y: stageYCombined, scale: stageScale, opacity: stageOpacity }}
             className="origin-[50%_80%] rounded-[26px] bg-[var(--color-interaction-hover)] p-1.5 ring-1 ring-[var(--color-border-light)] sm:rounded-[34px] sm:p-2"
           >
             <ProjectSample />

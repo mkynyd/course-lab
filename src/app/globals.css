@@ -439,6 +439,19 @@
 
 html {
   font-size: 16px;
+  /* 占位条刷主题背景色（苹果式纯色细条）；锁滚动时的宽度补偿由 modal 根部 padding 完成
+     （Chrome 的 scrollbar-gutter 在 overflow:hidden 下行为不可靠，实测不采用） */
+  background: var(--color-bg);
+}
+
+/* 自定义文档滚动条挂载后：原生滚动条只透明化、保留几何占位，外观交给 overlay thumb */
+html.lumen-custom-scrollbar {
+  scrollbar-color: transparent transparent;
+}
+html.lumen-custom-scrollbar::-webkit-scrollbar,
+html.lumen-custom-scrollbar::-webkit-scrollbar-track,
+html.lumen-custom-scrollbar::-webkit-scrollbar-thumb {
+  background: transparent;
 }
 
 body {

@@ -13,7 +13,7 @@ const KEYS: readonly FeatureKey[] = ["learning", "research", "conversion"];
 const STICKY_TOP = 88;
 const STICKY_STEP = 16;
 
-function StackCard({ feature, index, count, pinned, isLast, scrollY, approach, stickyTop, cardRef, onOpen }: {
+function StackCard({ feature, index, count, pinned, isLast, scrollY, approach, exit, stickyTop, cardRef, onOpen }: {
   feature: FeatureKey;
   index: number;
   count: number;
@@ -22,6 +22,8 @@ function StackCard({ feature, index, count, pinned, isLast, scrollY, approach, s
   scrollY: MotionValue<number>;
   /** [滚动起点, 下一卡吸附点]；未测量时为 null */
   approach: [number, number] | null;
+  /** 段退场进度 0→1（装饰层淡出） */
+  exit: MotionValue<number>;
   stickyTop: number;
   cardRef: (el: HTMLElement | null) => void;
   onOpen: () => void;
@@ -31,15 +33,20 @@ function StackCard({ feature, index, count, pinned, isLast, scrollY, approach, s
   const depth = count - 1 - index;
   const scaleTarget = 1 - 0.05 * depth;
   const shadeTarget = 0.28 + 0.14 * depth;
-  const scale = useTransform(scrollY, covered && approach ? approach : [0, 1], [1, covered ? scaleTarget : 1]);
-  const shade = useTransform(scrollY, covered && approach ? approach : [0, 1], [0, covered ? shadeTarget : 0]);
+  // smoothstep：接近时减速落定，吸附瞬间速度归零
+  const progress = useTransform(scrollY, covered && approach ? approach : [0, 1], [0, 1]);
+  const eased = useTransform(progress, (t) => t * t * (3 - 2 * t));
+  const scale = useTransform(eased, [0, 1], [1, covered ? scaleTarget : 1]);
+  const shade = useTransform(eased, [0, 1], [0, covered ? shadeTarget : 0]);
+  const exitOpacity = useTransform(exit, [0, 1], [1, 0]);
+  const exitY = useTransform(exit, [0, 1], [0, -8]);
   const detail = featureDetails[feature];
   const sample = "example" in detail ? detail : null;
 
   return (
     <motion.article
       ref={cardRef}
-      style={pinned ? { scale: covered ? scale : undefined, top: stickyTop } : undefined}
+      style={pinned ? { scale: covered ? scale : undefined, top: stickyTop, opacity: exitOpacity, y: exitY } : undefined}
       className={cn(
         "relative origin-top overflow-hidden rounded-[24px] bg-[var(--color-panel)] p-5 sm:p-7",
         "shadow-[0_0_0_0.5px_rgb(15_23_42/0.03),0_1px_2px_rgb(15_23_42/0.04),0_3px_8px_rgb(15_23_42/0.05),0_10px_24px_rgb(15_23_42/0.06),0_24px_48px_rgb(15_23_42/0.05)]",
@@ -85,9 +92,11 @@ export function ScenarioStack({ signedIn }: { signedIn: boolean }) {
   const [open, setOpen] = useState<FeatureKey | null>(null);
   const { scrollY } = useScroll();
   const els = useRef<(HTMLElement | null)[]>([]);
+  const sectionRef = useRef<HTMLElement>(null);
   const [tops, setTops] = useState<number[]>([]);
   const [heights, setHeights] = useState<number[]>([]);
   const [viewport, setViewport] = useState(0);
+  const [bottom, setBottom] = useState(0);
 
   useEffect(() => {
     const measure = () => {
@@ -95,11 +104,16 @@ export function ScenarioStack({ signedIn }: { signedIn: boolean }) {
       setTops(rects.map((r) => (r ? r.top + window.scrollY : 0)));
       setHeights(rects.map((r) => r?.height ?? 0));
       setViewport(window.innerHeight);
+      const section = sectionRef.current?.getBoundingClientRect();
+      setBottom(section ? section.bottom + window.scrollY : 0);
     };
     measure();
     window.addEventListener("resize", measure);
     return () => window.removeEventListener("resize", measure);
   }, [pinned]);
+
+  // 段滚出视口顶时装饰层克制淡出（正文段落不做退场）
+  const exit = useTransform(scrollY, bottom && viewport ? [bottom - viewport * 0.6, bottom - viewport * 0.18] : [0, 1], [0, 1]);
 
   // 堆叠停在视口垂直中部，避免贴顶把标题推出视野
   const stickyTops = KEYS.map((_, i) => {
@@ -108,7 +122,7 @@ export function ScenarioStack({ signedIn }: { signedIn: boolean }) {
   });
 
   return (
-    <section id="learning-how-to" className="scroll-mt-20 px-4 py-12 sm:px-8 sm:py-16">
+    <section ref={sectionRef} id="learning-how-to" className="scroll-mt-20 px-4 py-12 sm:px-8 sm:py-16">
       <div className="mx-auto max-w-6xl">
         <Reveal className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
           <h2 className="text-3xl font-semibold tracking-tight text-[var(--color-text-primary)] sm:text-4xl">学习、研究与文档</h2>
@@ -132,6 +146,7 @@ export function ScenarioStack({ signedIn }: { signedIn: boolean }) {
                 isLast={index === KEYS.length - 1}
                 scrollY={scrollY}
                 approach={approach}
+                exit={exit}
                 stickyTop={stickyTops[index]}
                 cardRef={(el) => {
                   els.current[index] = el;

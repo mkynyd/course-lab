@@ -94,12 +94,26 @@ function Sheet({ card, onClose, ariaLabel }: {
 
   useEffect(() => {
     restoreRef.current = document.activeElement as HTMLElement | null;
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
+    // Chrome 的 scrollbar-gutter 在 overflow:hidden 下不保留占位（实测），
+    // 故锁定时在 html 根部补偿滚动条宽度：居中/sticky 布局零位移；
+    // --lumen-lock-gutter 让 fixed 背景层右缘同步收回，stipple 图案不被拉伸。
+    const html = document.documentElement;
+    const gutter = Math.max(0, window.innerWidth - html.clientWidth);
+    const previousOverflow = html.style.overflow;
+    const previousPadding = html.style.paddingRight;
+    const previousGutterVar = html.style.getPropertyValue("--lumen-lock-gutter");
+    if (gutter > 0) {
+      html.style.paddingRight = `${gutter}px`;
+      html.style.setProperty("--lumen-lock-gutter", `${gutter}px`);
+    }
+    html.style.overflow = "hidden";
     closeRef.current?.focus();
     window.dispatchEvent(new CustomEvent("lumen:overlay", { detail: true }));
     return () => {
-      document.body.style.overflow = previousOverflow;
+      html.style.overflow = previousOverflow;
+      html.style.paddingRight = previousPadding;
+      if (previousGutterVar) html.style.setProperty("--lumen-lock-gutter", previousGutterVar);
+      else html.style.removeProperty("--lumen-lock-gutter");
       restoreRef.current?.focus?.();
       window.dispatchEvent(new CustomEvent("lumen:overlay", { detail: false }));
     };
@@ -181,7 +195,7 @@ function Sheet({ card, onClose, ariaLabel }: {
             animate={{ opacity: 1, y: 0 }}
             exit={instant ? { opacity: 0 } : { opacity: 0, transition: { duration: 0.16 } }}
             transition={instant ? { duration: 0 } : { duration: 0.36, delay: 0.1, ease: EASE }}
-            className="min-h-0 overflow-y-auto px-6 pb-6 sm:px-8 sm:pb-8"
+            className="min-h-0 overflow-y-auto [scrollbar-gutter:stable] px-6 pb-6 sm:px-8 sm:pb-8"
           >
             {card.detail}
           </motion.div>

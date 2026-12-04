@@ -610,6 +610,8 @@ const StippleGradient = forwardRef<StippleGradientHandle, StippleGradientProps>(
     let boostVelocity = 0;
     let introClock = 0;
     let introActive = intro && !reduced && !playedRef.current;
+    let resume = 0;
+    let wasLive = false;
     let raf = 0;
     let ticking = false;
     let last = 0;
@@ -690,14 +692,19 @@ const StippleGradient = forwardRef<StippleGradientHandle, StippleGradientProps>(
     const step = (dt: number) => {
       const settings = settingsRef.current;
       const live = !reduced && !settings.paused;
+      // 不对称 easing：停瞬时（滚动期像素静止，blur 可缓存），起 0.35s ease-in 苏醒
+      if (live && !wasLive) resume = 0;
+      wasLive = live;
+      if (live) resume = Math.min(1, resume + dt / 0.35);
+      const resumeFactor = resume * resume * (3 - 2 * resume);
       const rate = clamp(finite(settings.speed, 1), 0, 5) * FLOW_RATE;
       charge *= Math.exp(-dt / 0.7);
       const goal = Math.min(charge, 1.2);
       boostVelocity += (36 * (goal - boost) - 12 * boostVelocity) * dt;
       boost += boostVelocity * dt;
       if (live) {
-        flow += dt * rate * (1 + Math.max(0, boost) * 2 * clamp(finite(settings.stir, 1), 0, 3));
-        clock += dt * rate;
+        flow += dt * rate * resumeFactor * (1 + Math.max(0, boost) * 2 * clamp(finite(settings.stir, 1), 0, 3));
+        clock += dt * rate * resumeFactor;
       }
       for (let index = tides.length - 1; index >= 0; index -= 1) {
         const wave = tides[index];

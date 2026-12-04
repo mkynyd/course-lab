@@ -34,7 +34,7 @@ export function LandingBackdrop() {
   const paused = overlay || scrolling;
 
   return (
-    <div aria-hidden="true" className="pointer-events-none fixed inset-0 -z-10 bg-[radial-gradient(ellipse_at_54%_72%,var(--color-accent-soft),transparent_75%)]">
+    <div aria-hidden="true" className="pointer-events-none fixed inset-y-0 left-0 right-[var(--lumen-lock-gutter,0px)] -z-10 bg-[radial-gradient(ellipse_at_54%_72%,var(--color-accent-soft),transparent_75%)]">
       <div
         data-stipple-stage
         className="h-full w-full opacity-60 [mask-image:linear-gradient(to_bottom,transparent,rgba(0,0,0,0.28)_22%,black_66%,black)] dark:opacity-20"
@@ -51,6 +51,7 @@ export function LandingBackdrop() {
           drift={15}
           speed={0.5}
           seed={6}
+          interactive={false}
           paused={paused}
         />
       </div>
