@@ -8,7 +8,7 @@ import { DEFAULT_CHAT_MODEL, DEFAULT_CHAT_MODELS } from "@/lib/chat/model-catalo
 import { storeLandingDraft, type LandingDraft } from "@/lib/chat/landing-draft";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { FeatureDetails } from "./feature-details";
+import { FeatureModalTrigger } from "./feature-details";
 
 const defaults: Omit<LandingDraft, "content" | "attachments"> = {
   model: DEFAULT_CHAT_MODEL,
@@ -51,7 +51,7 @@ export function LandingComposer({ signedIn }: { signedIn: boolean }) {
       </div>
       <div className={cn("flex min-h-11 items-center justify-center gap-2 px-3 md:justify-end md:px-4", toolsOpen && "max-md:invisible")}>
         {!signedIn && <Button asChild variant="ghost" className="h-9 rounded-full px-3"><Link href="/login">登录</Link></Button>}
-        <FeatureDetails feature="chat" label="聊天详情" href={signedIn ? "/chat" : undefined} className="h-9" />
+        <FeatureModalTrigger feature="chat" label="聊天详情" signedIn={signedIn} className="h-9" />
       </div>
       {error && <p role="status" className="px-4 text-sm text-[var(--color-error)]">{error}</p>}
     </div>

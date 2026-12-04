@@ -458,7 +458,7 @@ export function Sidebar({
       <button
         type="button"
         className={cn(
-          "fixed inset-0 z-40 bg-transparent lg:hidden",
+          "fixed inset-0 z-40 overflow-hidden bg-transparent lg:hidden",
           mobileOpen ? "pointer-events-auto" : "pointer-events-none"
         )}
         onClick={onClose}
@@ -466,7 +466,15 @@ export function Sidebar({
         aria-hidden={!mobileOpen}
         tabIndex={mobileOpen ? 0 : -1}
       >
-        <ProgressiveBlur direction="left" active={mobileOpen} tone="overlay" className="absolute inset-0" />
+        <ProgressiveBlur
+          direction="left"
+          active={mobileOpen}
+          tone="overlay"
+          className={cn(
+            "absolute inset-y-0 right-0",
+            mobileOpen ? "left-[min(20rem,85vw)]" : "left-full"
+          )}
+        />
       </button>
 
       <aside

@@ -9,7 +9,7 @@ export function ProgressiveBlur({ className, direction, active = true, tone }: {
 }) {
   return (
     <div className={cn(styles.root, className)} data-progressive-blur data-direction={direction} data-inactive={!active || undefined} data-tint={tone} aria-hidden="true">
-      <span /><span /><span /><span />
+      <span /><span /><span /><span /><span /><span /><span />
     </div>
   );
 }

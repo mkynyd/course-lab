@@ -24,6 +24,9 @@ export function HeroSection({ signedIn }: { signedIn: boolean }) {
           <h1 className="whitespace-nowrap text-[clamp(2rem,8.8vw,6.6rem)] font-semibold leading-[1.05] tracking-[-0.055em] text-[var(--color-text-primary)]">
             开启你的<RotatingText texts={heroWords} interval={2400} rotatingWrapperClassName="align-bottom text-[var(--color-accent)]" />
           </h1>
+          <p className="mx-auto mt-4 max-w-2xl text-balance text-sm leading-6 text-[var(--color-text-secondary)] sm:mt-5 sm:text-base sm:leading-7">
+            上传课件、习题与讲义，LumenLab 结合你的资料回答问题、整理错题、生成研究报告与可编辑文档。
+          </p>
           <div className="mt-5 sm:mt-8">
             <LandingComposer signedIn={signedIn} />
           </div>
