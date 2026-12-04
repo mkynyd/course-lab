@@ -1,0 +1,43 @@
+.layerA {
+  animation: bg-drift-a 52s ease-in-out infinite alternate;
+  will-change: transform, opacity;
+}
+
+.layerB {
+  animation: bg-drift-b 67s ease-in-out infinite alternate;
+  will-change: transform, opacity;
+}
+
+.paused .layerA,
+.paused .layerB {
+  animation-play-state: paused;
+}
+
+@keyframes bg-drift-a {
+  from {
+    transform: translate3d(-2.2%, -1.4%, 0) scale(1.04);
+    opacity: 0.95;
+  }
+  to {
+    transform: translate3d(2.2%, 1.6%, 0) scale(1.08);
+    opacity: 0.8;
+  }
+}
+
+@keyframes bg-drift-b {
+  from {
+    transform: translate3d(2.4%, 1.8%, 0) scale(1.06);
+    opacity: 0.5;
+  }
+  to {
+    transform: translate3d(-2.4%, -1.6%, 0) scale(1.03);
+    opacity: 0.85;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .layerA,
+  .layerB {
+    animation: none;
+  }
+}
