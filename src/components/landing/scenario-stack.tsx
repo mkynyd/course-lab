@@ -1,9 +1,9 @@
 "use client";
 
-import { useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowUpRight, BookOpen, FileOutput, Search } from "lucide-react";
-import { motion, useScroll, useTransform, type MotionStyle, type MotionValue } from "motion/react";
+import { ArrowDown, ArrowUpRight, BookOpen, FileOutput, Search } from "lucide-react";
+import { AnimatePresence, motion, useMotionValueEvent, useScroll } from "motion/react";
 import { usePrefersReducedMotion } from "./prefers-motion";
 
 const scenarios = [
@@ -21,39 +21,113 @@ const scenarios = [
   },
 ] as const;
 
+const STICKY_TOP = 76;
+const cardVariants = {
+  enter: (direction: number) => ({ x: `${direction * 24}%`, rotateY: direction * 16, opacity: 0, scale: 0.95 }),
+  active: { x: 0, rotateY: 0, opacity: 1, scale: 1 },
+  exit: (direction: number) => ({ x: `${direction * -18}%`, rotateY: direction * -12, opacity: 0, scale: 0.96 }),
+};
+
 export function ScenarioStack({ signedIn }: { signedIn: boolean }) {
-  const list = useRef<HTMLOListElement>(null);
+  const track = useRef<HTMLDivElement>(null);
+  const runway = useRef<HTMLDivElement>(null);
   const reduceMotion = usePrefersReducedMotion();
-  const { scrollYProgress } = useScroll({ target: list, offset: ["start 75%", "end 35%"] });
+  const { scrollY } = useScroll();
+  const [{ active, direction }, setSlide] = useState({ active: 0, direction: 1 });
+
+  const show = useCallback((index: number) => {
+    setSlide((slide) => index === slide.active ? slide : { active: index, direction: Math.sign(index - slide.active) });
+  }, []);
+
+  const syncToScroll = useCallback(() => {
+    const step = (runway.current?.offsetHeight ?? 0) / scenarios.length;
+    if (!track.current || !step) return;
+    const distance = STICKY_TOP - track.current.getBoundingClientRect().top;
+    show(Math.min(scenarios.length - 1, Math.max(0, Math.floor(distance / step))));
+  }, [show]);
+
+  useMotionValueEvent(scrollY, "change", syncToScroll);
+  useEffect(() => {
+    const frame = window.requestAnimationFrame(syncToScroll);
+    window.addEventListener("resize", syncToScroll);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      window.removeEventListener("resize", syncToScroll);
+    };
+  }, [syncToScroll]);
+
+  function navigate(index: number) {
+    if (index < 0 || index >= scenarios.length || index === active) return;
+    const step = (runway.current?.offsetHeight ?? 0) / scenarios.length;
+    if (track.current && step) {
+      const start = window.scrollY + track.current.getBoundingClientRect().top - STICKY_TOP;
+      window.scrollTo({ top: start + (index + 0.5) * step, behavior: "instant" });
+    }
+    show(index);
+  }
 
   return (
-    <section id="learning-how-to" className="mx-auto max-w-7xl scroll-mt-20 px-4 py-14 sm:px-8 sm:py-20">
-      <h2 className="text-3xl font-semibold tracking-tight text-[var(--color-text-primary)] sm:text-4xl">学习、研究与文档</h2>
-      <ol ref={list} className="mt-7 grid gap-4 lg:gap-7">
-        {scenarios.map((item, index) => (
-          <li key={item.href} className={reduceMotion ? "" : "lg:[@media(min-height:700px)]:sticky lg:[@media(min-height:700px)]:top-[var(--landing-card-top)]"} style={{ "--landing-card-top": `${90 + index * 20}px` } as React.CSSProperties}>
-            <ScenarioCard item={item} index={index} progress={scrollYProgress} signedIn={signedIn} />
-          </li>
-        ))}
-      </ol>
+    <section id="learning-how-to" className="scroll-mt-20 border-b border-[var(--color-border-light)] bg-[var(--color-bg)] px-4 py-12 sm:px-8 sm:py-16">
+      <div ref={track} data-scenario-track className="mx-auto max-w-6xl">
+        <div
+          data-scenario-stage
+          className="bg-[var(--color-bg)] py-3 motion-safe:lg:[@media(min-height:580px)]:sticky motion-safe:lg:[@media(min-height:580px)]:top-[76px]"
+        >
+          <h2 className="text-3xl font-semibold tracking-tight text-[var(--color-text-primary)] sm:text-4xl">学习、研究与文档</h2>
+          <div className="mt-5 grid grid-cols-3 gap-1 rounded-xl bg-[var(--color-interaction-hover)] p-1 sm:mt-6 sm:w-fit">
+            {scenarios.map(({ title }, index) => (
+              <button
+                key={title}
+                type="button"
+                aria-pressed={active === index}
+                onClick={() => navigate(index)}
+                className="min-h-10 rounded-lg px-2 text-sm text-[var(--color-text-secondary)] transition-colors hover:text-[var(--color-text-primary)] aria-pressed:bg-[var(--color-surface)] aria-pressed:font-semibold aria-pressed:text-[var(--color-text-primary)] sm:px-5"
+              >
+                {title}
+              </button>
+            ))}
+          </div>
+          <div className="relative mt-3 overflow-hidden rounded-[24px] bg-[var(--color-panel)] ring-1 ring-[var(--color-border-light)] [perspective:1100px] sm:mt-4 lg:rounded-[32px]">
+            <AnimatePresence initial={false} mode="popLayout" custom={direction}>
+              <motion.article
+                key={scenarios[active].href}
+                data-scenario-card
+                variants={cardVariants}
+                custom={direction}
+                initial={reduceMotion ? false : "enter"}
+                animate="active"
+                exit={reduceMotion ? undefined : "exit"}
+                transition={{ duration: reduceMotion ? 0 : 0.42, ease: [0.22, 1, 0.36, 1] }}
+                onPanEnd={(_, { offset }) => {
+                  if (Math.abs(offset.x) > 45 && Math.abs(offset.x) > Math.abs(offset.y)) {
+                    navigate(active - Math.sign(offset.x));
+                  }
+                }}
+                className="grid min-h-64 w-full touch-pan-y items-center gap-4 bg-[var(--color-panel)] p-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] sm:gap-8 sm:p-5 lg:min-h-[18rem] lg:p-6"
+              >
+                <ScenarioCard item={scenarios[active]} signedIn={signedIn} />
+              </motion.article>
+            </AnimatePresence>
+          </div>
+          <div className="mt-4 flex items-center justify-between gap-3 text-sm text-[var(--color-text-secondary)]">
+            <span className="hidden motion-safe:lg:[@media(min-height:580px)]:inline">向下滚动切换</span>
+            <span className="motion-safe:lg:[@media(min-height:580px)]:hidden">左右滑动切换</span>
+            <a href="#smart-ui" className="inline-flex items-center gap-1.5 text-[var(--color-accent)]">
+              体验交互图示 <ArrowDown size={15} />
+            </a>
+          </div>
+        </div>
+        <div ref={runway} data-scenario-runway className="hidden motion-safe:lg:[@media(min-height:580px)]:block motion-safe:lg:[@media(min-height:580px)]:h-[clamp(510px,72svh,810px)]" />
+      </div>
     </section>
   );
 }
 
-function ScenarioCard({ item, index, progress, signedIn }: {
-  item: typeof scenarios[number];
-  index: number;
-  progress: MotionValue<number>;
-  signedIn: boolean;
-}) {
-  const scale = useTransform(progress, [0.35 + index * 0.2, 0.75 + index * 0.1], [1, 1 - (scenarios.length - 1 - index) * 0.035]);
+function ScenarioCard({ item, signedIn }: { item: typeof scenarios[number]; signedIn: boolean }) {
   const Icon = item.icon;
 
   return (
-    <motion.article
-      style={{ "--landing-card-scale": scale } as MotionStyle}
-      className="grid origin-top items-center gap-4 rounded-[24px] bg-[var(--color-panel)] p-3 ring-1 ring-[var(--color-border-light)] sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] sm:gap-8 sm:p-5 lg:min-h-[18rem] lg:rounded-[32px] lg:p-6 lg:motion-safe:[@media(min-height:700px)]:scale-[var(--landing-card-scale)]"
-    >
+    <>
       <div className="flex flex-wrap items-center justify-between gap-3 px-2 pt-2 sm:block sm:px-5 sm:pt-0">
         <h3 className="flex items-center gap-3 text-xl font-semibold text-[var(--color-text-primary)] sm:text-3xl">
           <Icon size={22} strokeWidth={1.7} className="text-[var(--color-accent)]" /> {item.title}
@@ -72,6 +146,6 @@ function ScenarioCard({ item, index, progress, signedIn }: {
           ))}
         </ul>
       </div>
-    </motion.article>
+    </>
   );
 }

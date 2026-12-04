@@ -8,8 +8,8 @@ import { ThemeToggle } from "@/components/ui/theme-toggle";
 
 const links = [
   { href: "#features", label: "体验示例" },
-  { href: "#smart-ui", label: "智能界面" },
   { href: "#learning-how-to", label: "使用场景" },
+  { href: "#smart-ui", label: "智能界面" },
   { href: "/docs", label: "文档" },
 ];
 
