@@ -13,9 +13,10 @@ const KEYS: readonly FeatureKey[] = ["learning", "research", "conversion"];
 const STICKY_TOP = 88;
 const STICKY_STEP = 16;
 
-function StackCard({ feature, index, pinned, isLast, scrollY, approach, stickyTop, cardRef, onOpen }: {
+function StackCard({ feature, index, count, pinned, isLast, scrollY, approach, stickyTop, cardRef, onOpen }: {
   feature: FeatureKey;
   index: number;
+  count: number;
   pinned: boolean;
   isLast: boolean;
   scrollY: MotionValue<number>;
@@ -26,8 +27,12 @@ function StackCard({ feature, index, pinned, isLast, scrollY, approach, stickyTo
   onOpen: () => void;
 }) {
   const covered = pinned && !isLast && approach !== null;
-  const scale = useTransform(scrollY, covered && approach ? approach : [0, 1], [1, covered ? 0.94 : 1]);
-  const shade = useTransform(scrollY, covered && approach ? approach : [0, 1], [0, covered ? 0.55 : 0]);
+  // 层级递进：越靠后越小越暗（0.90 / 0.95 / 1.0），peek 宽度逐层收窄
+  const depth = count - 1 - index;
+  const scaleTarget = 1 - 0.05 * depth;
+  const shadeTarget = 0.28 + 0.14 * depth;
+  const scale = useTransform(scrollY, covered && approach ? approach : [0, 1], [1, covered ? scaleTarget : 1]);
+  const shade = useTransform(scrollY, covered && approach ? approach : [0, 1], [0, covered ? shadeTarget : 0]);
   const detail = featureDetails[feature];
   const sample = "example" in detail ? detail : null;
 
@@ -37,6 +42,8 @@ function StackCard({ feature, index, pinned, isLast, scrollY, approach, stickyTo
       style={pinned ? { scale: covered ? scale : undefined, top: stickyTop } : undefined}
       className={cn(
         "relative origin-top overflow-hidden rounded-[24px] bg-[var(--color-panel)] p-5 sm:p-7",
+        "shadow-[0_0_0_0.5px_rgb(15_23_42/0.03),0_1px_2px_rgb(15_23_42/0.04),0_3px_8px_rgb(15_23_42/0.05),0_10px_24px_rgb(15_23_42/0.06),0_24px_48px_rgb(15_23_42/0.05)]",
+        "dark:shadow-[0_0_0_0.5px_rgb(255_255_255/0.04),0_1px_2px_rgb(0_0_0/0.24),0_3px_8px_rgb(0_0_0/0.22),0_10px_24px_rgb(0_0_0/0.2),0_24px_48px_rgb(0_0_0/0.18),inset_0_1px_0_rgb(255_255_255/0.06)]",
         pinned ? "sticky mb-[38vh]" : "mb-4 sm:mb-5"
       )}
     >
@@ -120,6 +127,7 @@ export function ScenarioStack({ signedIn }: { signedIn: boolean }) {
                 key={feature}
                 feature={feature}
                 index={index}
+                count={KEYS.length}
                 pinned={pinned}
                 isLast={index === KEYS.length - 1}
                 scrollY={scrollY}

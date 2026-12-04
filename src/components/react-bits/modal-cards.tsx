@@ -219,7 +219,7 @@ const ModalCards = ({ cards, className, gridClassName, ariaLabel }: ModalCardsPr
         {cards.map((card) => (
           <div
             key={card.id}
-            className="group relative flex flex-col overflow-hidden rounded-[22px] bg-[var(--color-panel)] p-5 text-left transition-colors hover:bg-[var(--color-surface)] sm:p-6"
+            className="group relative flex flex-col overflow-hidden rounded-[22px] bg-[var(--color-panel)] p-5 text-left transition-colors hover:bg-[var(--color-surface)] shadow-[0_0_0_0.5px_rgb(15_23_42/0.03),0_1px_2px_rgb(15_23_42/0.04),0_3px_8px_rgb(15_23_42/0.05),0_10px_24px_rgb(15_23_42/0.06),0_24px_48px_rgb(15_23_42/0.05)] dark:shadow-[0_0_0_0.5px_rgb(255_255_255/0.04),0_1px_2px_rgb(0_0_0/0.24),0_3px_8px_rgb(0_0_0/0.22),0_10px_24px_rgb(0_0_0/0.2),0_24px_48px_rgb(0_0_0/0.18),inset_0_1px_0_rgb(255_255_255/0.06)] sm:p-6"
           >
             <h3 className="text-lg font-semibold tracking-tight text-[var(--color-text-primary)]">
               {card.title}
