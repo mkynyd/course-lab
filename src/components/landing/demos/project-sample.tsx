@@ -1,6 +1,6 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { ArrowDownToLine, FileSpreadsheet, FolderOpen, MessageSquareText, NotebookPen } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { Button } from "@/components/ui/button";
@@ -18,6 +18,12 @@ const steps = [
   { id: "result", title: "成果", icon: NotebookPen },
 ] as const;
 type Step = (typeof steps)[number]["id"];
+
+const slide = {
+  enter: (side: number) => ({ x: `${side * 70}%`, opacity: 0, scale: 0.96 }),
+  center: { x: 0, opacity: 1, scale: 1 },
+  exit: (side: number) => ({ x: `${-side * 65}%`, opacity: 0, scale: 0.96 }),
+};
 
 const SAMPLE_CHANGE = "lumenlab:sample-change";
 
@@ -47,6 +53,13 @@ function selectStep(step: Step) {
 export function ProjectSample() {
   const step = useSyncExternalStore(subscribe, readStep, () => "answer");
   const reducedMotion = useReducedMotion();
+  const index = steps.findIndex(({ id }) => id === step);
+  const [previousIndex, setPreviousIndex] = useState(index);
+  const [direction, setDirection] = useState(1);
+  if (previousIndex !== index) {
+    setPreviousIndex(index);
+    setDirection(Math.sign(index - previousIndex));
+  }
 
   return (
     <div className="overflow-hidden rounded-[22px] bg-[var(--color-panel)] shadow-[var(--shadow-pill)] sm:rounded-[28px]">
@@ -67,18 +80,25 @@ export function ProjectSample() {
             aria-pressed={step === id}
             onClick={() => selectStep(id)}
             className={cn(
-              "flex min-h-10 items-center justify-center gap-1.5 rounded-lg px-2 text-sm transition-colors motion-reduce:transition-none",
+              "relative isolate flex min-h-10 items-center justify-center gap-1.5 rounded-lg px-2 text-sm transition-colors motion-reduce:transition-none",
               step === id
-                ? "bg-[var(--color-surface)] font-semibold text-[var(--color-text-primary)]"
+                ? "font-semibold text-[var(--color-text-primary)]"
                 : "text-[var(--color-text-secondary)] hover:bg-[var(--color-interaction-active)]"
             )}
           >
+            {step === id && (
+              <motion.div
+                layoutId="landing-sample-track"
+                transition={{ type: "spring", stiffness: 380, damping: 34 }}
+                className="absolute inset-0 -z-10 rounded-lg bg-[var(--color-surface)] shadow-sm"
+              />
+            )}
             <Icon size={15} strokeWidth={1.75} /> {title}
           </button>
         ))}
       </div>
 
-      <div className="m-4 rounded-2xl bg-[var(--color-surface)] p-4 sm:m-6 sm:p-6">
+      <div className="m-4 overflow-hidden rounded-2xl bg-[var(--color-surface)] p-4 sm:m-6 sm:p-6">
         <button
           type="button"
           onClick={() => selectStep("source")}
@@ -87,54 +107,64 @@ export function ProjectSample() {
           <FileSpreadsheet size={15} className="shrink-0 text-[var(--color-accent)]" /> {SAMPLE_FILE}
           {step === "answer" && <span className="text-[var(--color-text-secondary)]">· 第 1、3 行</span>}
         </button>
-        <AnimatePresence initial={false}>
-          <motion.div
-            key={step}
-            initial={reducedMotion ? false : { opacity: 0, y: 7 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: reducedMotion ? 0 : 0.19, ease: "easeOut" }}
-            className="min-h-[9rem] text-[var(--color-text-primary)]"
-          >
-            {step === "source" && (
-              <>
-                <h2 className="text-lg font-semibold tracking-tight">频率与遏止电压</h2>
-                <table className="mt-2 w-full text-left text-xs tabular-nums sm:text-sm">
-                  <thead className="text-[var(--color-text-secondary)]">
-                    <tr><th className="py-2 pr-2 font-medium">行</th><th className="py-2 pr-2 font-medium">频率（10¹⁴ Hz）</th><th className="py-2 font-medium">遏止电压（V）</th></tr>
-                  </thead>
-                  <tbody>
-                    {rows.map(({ row, frequency, voltage }) => (
-                      <tr key={row} className="border-t border-[var(--color-border-light)]">
-                        <td className="py-2 pr-2">{row}</td><td className="py-2 pr-2">{frequency}</td><td className="py-2">{voltage}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </>
-            )}
-            {step === "answer" && (
-              <>
-                <p className="text-sm text-[var(--color-text-secondary)]">怎么从测量数据估算截止频率？</p>
-                <h2 className="mt-1.5 text-xl font-semibold tracking-tight sm:text-2xl">截止频率约为{" "}<span className="whitespace-nowrap">4.50 × 10¹⁴ Hz</span></h2>
-                <p className="mt-2 text-sm leading-relaxed text-[var(--color-text-secondary)]">用第 1、3 行算斜率，将频率与遏止电压的直线外推到 0 V。</p>
-                <Button variant="ghost" size="sm" onClick={() => selectStep("result")} className="-ml-2 mt-2 text-[var(--color-accent)]">查看复习提纲 →</Button>
-              </>
-            )}
-            {step === "result" && (
-              <>
-                <h2 className="text-lg font-semibold tracking-tight">光电效应实验复习提纲</h2>
-                <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm leading-relaxed text-[var(--color-text-secondary)]">
-                  <li>整理频率和遏止电压数据</li>
-                  <li>用斜率和零电压截距估算截止频率</li>
-                  <li>复查电压零点偏移对结论的影响</li>
-                </ol>
-                <Button asChild variant="ghost" size="sm" className="-ml-2 mt-2 text-[var(--color-accent)]">
-                  <a href="/examples/photoelectric-review.md" download><ArrowDownToLine size={15} /> 下载 Markdown 示例</a>
-                </Button>
-              </>
-            )}
-          </motion.div>
-        </AnimatePresence>
+        <div className="relative -mx-4 -mb-4 overflow-hidden sm:-mx-6 sm:-mb-6">
+          <AnimatePresence initial={false} mode="popLayout" custom={direction}>
+            <motion.div
+              key={step}
+              custom={direction}
+              variants={slide}
+              initial={reducedMotion ? false : "enter"}
+              animate="center"
+              exit={reducedMotion ? undefined : "exit"}
+              transition={{ duration: reducedMotion ? 0 : 0.38, ease: [0.22, 1, 0.36, 1] }}
+              onPanEnd={(_, { offset }) => {
+                if (Math.abs(offset.x) < 44 || Math.abs(offset.x) <= Math.abs(offset.y)) return;
+                const target = steps[index - Math.sign(offset.x)];
+                if (target) selectStep(target.id);
+              }}
+              className="min-h-[12.5rem] w-full touch-pan-y px-4 pb-4 text-[var(--color-text-primary)] sm:min-h-[13rem] sm:px-6 sm:pb-6"
+            >
+              {step === "source" && (
+                <>
+                  <h2 className="text-lg font-semibold tracking-tight">频率与遏止电压</h2>
+                  <table className="mt-2 w-full text-left text-xs tabular-nums sm:text-sm">
+                    <thead className="text-[var(--color-text-secondary)]">
+                      <tr><th className="py-2 pr-2 font-medium">行</th><th className="py-2 pr-2 font-medium">频率（10¹⁴ Hz）</th><th className="py-2 font-medium">遏止电压（V）</th></tr>
+                    </thead>
+                    <tbody>
+                      {rows.map(({ row, frequency, voltage }) => (
+                        <tr key={row} className="border-t border-[var(--color-border-light)]">
+                          <td className="py-2 pr-2">{row}</td><td className="py-2 pr-2">{frequency}</td><td className="py-2">{voltage}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </>
+              )}
+              {step === "answer" && (
+                <>
+                  <p className="text-sm text-[var(--color-text-secondary)]">怎么从测量数据估算截止频率？</p>
+                  <h2 className="mt-1.5 text-xl font-semibold tracking-tight sm:text-2xl">截止频率约为{" "}<span className="whitespace-nowrap">4.50 × 10¹⁴ Hz</span></h2>
+                  <p className="mt-2 text-sm leading-relaxed text-[var(--color-text-secondary)]">用第 1、3 行算斜率，将频率与遏止电压的直线外推到 0 V。</p>
+                  <Button variant="ghost" size="sm" onClick={() => selectStep("result")} className="-ml-2 mt-2 text-[var(--color-accent)]">查看复习提纲 →</Button>
+                </>
+              )}
+              {step === "result" && (
+                <>
+                  <h2 className="text-lg font-semibold tracking-tight">光电效应实验复习提纲</h2>
+                  <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm leading-relaxed text-[var(--color-text-secondary)]">
+                    <li>整理频率和遏止电压数据</li>
+                    <li>用斜率和零电压截距估算截止频率</li>
+                    <li>复查电压零点偏移对结论的影响</li>
+                  </ol>
+                  <Button asChild variant="ghost" size="sm" className="-ml-2 mt-2 text-[var(--color-accent)]">
+                    <a href="/examples/photoelectric-review.md" download><ArrowDownToLine size={15} /> 下载 Markdown 示例</a>
+                  </Button>
+                </>
+              )}
+            </motion.div>
+          </AnimatePresence>
+        </div>
       </div>
     </div>
   );
