@@ -1,6 +1,5 @@
 "use client";
 
-import { ProgressiveBlur } from "@/components/ui/progressive-blur";
 import { useCallback, useEffect, useLayoutEffect, useState, useRef } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import { signOut, useSession } from "next-auth/react";
@@ -466,26 +465,14 @@ export function Sidebar({
         aria-label="关闭侧边栏遮罩"
         aria-hidden={!mobileOpen}
         tabIndex={mobileOpen ? 0 : -1}
-      >
-        <ProgressiveBlur
-          direction="left"
-          active={mobileOpen}
-          tone="overlay"
-          className={cn(
-            "absolute inset-y-0 right-0",
-            // 关闭态 left-0（visibility 隐藏）：left 与面板 translate 同曲线同duration，
-            // 模糊条全程恰好覆盖暴露区 [面板右缘, 视口右缘]，刚性跟随无拼接感。
-            mobileOpen ? "left-[min(20rem,85vw)]" : "left-0"
-          )}
-        />
-      </button>
+      />
 
       <aside
         className={cn(
           "sidebar-drawer fixed inset-y-0 left-0 z-50 flex w-[min(20rem,85vw)] flex-col overflow-hidden",
           "border-r border-[var(--color-border-light)] bg-[var(--sidebar)]",
           // Tailwind v4 的 translate-* 走独立 translate 属性，过渡列表必须包含它，
-          // 否则抽屉瞬移而内容/模糊条慢半拍。
+          // 否则抽屉瞬移而内容慢半拍。
           "transition-[transform,translate,width,opacity,visibility] duration-300 ease-[cubic-bezier(0.25,1,0.5,1)] motion-reduce:transition-none",
           mobileOpen
             ? "visible translate-x-0"

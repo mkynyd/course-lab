@@ -28,6 +28,9 @@ export function ChatShell({
         ? "learning"
         : "chat";
   const isInsideProject = /^\/projects\/[^/]+/.test(pathname || "");
+  // 聊天路由移动端不做顶部固定占位：悬浮菜单按钮直接压在正文上，
+  // 落位空间由消息滚动内容自带 padding 承担（滚走后正文铺到视口顶）。
+  const isChatRoute = pathname === "/chat" || pathname.startsWith("/chat/");
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [userCollapsed, setUserCollapsed] = useState(false);
   // 项目页把整个主导航让给项目资料栏；离开后恢复用户在其他工作区的偏好。
@@ -101,8 +104,8 @@ export function ChatShell({
                   id="workbench-main"
                   className={cn(
                     "workbench-view-enter flex min-h-0 flex-1 flex-col overflow-hidden bg-[var(--color-bg)]",
-                    // 移动端为悬浮胶囊留出落位空间；桌面端无顶栏，正文全高
-                    !isInsideProject && "pt-16 lg:pt-0"
+                    // 非聊天视图仍为悬浮胶囊留出落位空间；聊天路由正文全高，桌面端无顶栏
+                    !isInsideProject && (isChatRoute ? "lg:pt-0" : "pt-16 lg:pt-0")
                   )}
                 >
                   {children}

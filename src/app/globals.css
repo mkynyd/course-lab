@@ -1272,10 +1272,9 @@ pre code {
   opacity: 1;
 }
 
-/* 移动抽屉：纯背景模糊材质覆盖内容（不推内容），低填充+强模糊，边缘交给渐进式模糊条分隔。 */
+/* 移动抽屉：纯背景模糊材质覆盖内容（不推内容），低填充+强模糊，发丝边与正文分隔。 */
 @media (width < 64rem) {
   .sidebar-drawer {
-    border-right: 0;
     background: color-mix(in srgb, var(--sidebar) 62%, transparent);
     -webkit-backdrop-filter: blur(calc(var(--material-blur) * 2)) saturate(var(--material-saturate));
     backdrop-filter: blur(calc(var(--material-blur) * 2)) saturate(var(--material-saturate));
@@ -1305,7 +1304,7 @@ pre code {
 
 .chat-composer {
   border-radius: 30px;
-  /* 半透明材质：背后消息文本经底部渐进式模糊后再透过坞面；无描边，多层细浅阴影抬升。 */
+  /* 半透明材质：背后消息文本经坞面自身 backdrop 模糊后透过；无描边，多层细浅阴影抬升。 */
   background: color-mix(in srgb, var(--color-control) var(--material-fill), transparent);
   -webkit-backdrop-filter: blur(var(--material-blur)) saturate(var(--material-saturate));
   backdrop-filter: blur(var(--material-blur)) saturate(var(--material-saturate));
@@ -1361,6 +1360,10 @@ pre code {
     --composer-edge-gap: 5px;
     --composer-control-radius: calc(var(--composer-control-size) / 2);
     border-radius: calc(var(--composer-edge-gap) + var(--composer-control-radius));
+    /* 移动端更低填充+强模糊（与抽屉同源玻璃）：正文从坞面透成柔斑，不遮阅读。 */
+    background: color-mix(in srgb, var(--color-control) 62%, transparent);
+    -webkit-backdrop-filter: blur(calc(var(--material-blur) * 2)) saturate(var(--material-saturate));
+    backdrop-filter: blur(calc(var(--material-blur) * 2)) saturate(var(--material-saturate));
   }
 
   .chat-composer-layout {

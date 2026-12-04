@@ -80,12 +80,15 @@ export function VirtualMessageList({
   onSkillFollowUp,
   intelligentUIStream,
   onIntelligentDraft,
+  floatingNavInset = false,
 }: {
   messages: ChatMessage[];
   onSaveArtifact?: SaveArtifact;
   onSkillFollowUp?: SkillFollowUp;
   intelligentUIStream?: ChatUIStream;
   onIntelligentDraft?: (text: string) => void;
+  /** 聊天路由移动端顶部无固定栏：落位 padding 放进滚动内容，滚走后正文铺到视口顶。 */
+  floatingNavInset?: boolean;
 }) {
   const parentRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
@@ -185,7 +188,7 @@ export function VirtualMessageList({
 
   return (
     <div className="relative flex min-h-0 flex-1 flex-col">
-      <div ref={parentRef} className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain bg-[var(--color-bg)] pb-36 sm:pb-32">
+      <div ref={parentRef} className={`min-h-0 flex-1 overflow-y-auto overscroll-y-contain bg-[var(--color-bg)] pb-36 sm:pb-32${floatingNavInset ? " pt-16 lg:pt-0" : ""}`}>
         {messages.length === 0 ? (
           <div className="flex h-full flex-col items-center justify-center gap-3 px-6 text-center">
             <p className="text-sm font-medium text-[var(--color-text-primary)]">
