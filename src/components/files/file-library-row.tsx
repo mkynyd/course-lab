@@ -163,7 +163,7 @@ export function FileLibraryRow({
         <button
           type="button"
           onClick={() => onPreview(file)}
-          className="block w-full truncate rounded-[var(--radius-md)] text-left text-sm font-medium text-[var(--color-text-primary)] focus-visible:outline-none"
+          className="block w-full line-clamp-2 break-all sm:truncate rounded-[var(--radius-md)] text-left text-sm font-medium text-[var(--color-text-primary)] focus-visible:outline-none"
         >
           <Highlight text={file.originalName} query={query} />
         </button>

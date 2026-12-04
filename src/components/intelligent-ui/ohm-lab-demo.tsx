@@ -1,7 +1,11 @@
 "use client";
 
+import type { Expression } from "@/lib/chat/intelligent-ui/catalog";
 import IntelligentSurface from "@/components/chat/intelligent-ui/surface";
 import { makeSurface, type UISurface } from "@/lib/chat/intelligent-ui/surface-data";
+
+const current: Expression = { op: "/", args: [6, { ref: "resistance" }] };
+const power: Expression = { op: "/", args: [36, { ref: "resistance" }] };
 
 const OHM_LAB: UISurface = makeSurface("landing-ohm-lab", [
   {
@@ -15,23 +19,20 @@ const OHM_LAB: UISurface = makeSurface("landing-ohm-lab", [
   {
     id: "readout",
     nodes: [
-      { id: "current", type: "value", props: { label: "电流 I", value: { op: "/", args: [6, { ref: "resistance" }] }, unit: "A", digits: 2 } },
-      { id: "power", type: "value", props: { label: "功率 P", value: { op: "/", args: [36, { op: "*", args: [{ ref: "resistance" }, { ref: "resistance" }] }] }, unit: "W", digits: 2 } },
+      { id: "current", type: "value", props: { label: "电流 I", value: current, unit: "A", digits: 2 } },
+      { id: "power", type: "value", props: { label: "功率 P", value: power, unit: "W", digits: 2 } },
       {
         id: "chart",
         type: "bar",
         props: {
-          label: "当前读数",
-          unit: "A / W",
+          label: "电阻变化时的功率",
+          unit: "W",
           source: "demo",
-          labels: ["电流 A", "功率 W"],
+          labels: ["当前功率"],
           series: [
             {
               label: "当前值",
-              values: [
-                { op: "/", args: [6, { ref: "resistance" }] },
-                { op: "/", args: [36, { op: "*", args: [{ ref: "resistance" }, { ref: "resistance" }] }] },
-              ],
+              values: [power],
             },
           ],
         },

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { projectEntry } from "@/lib/auth/project-entry";
 import { verifySendSchema } from "@/lib/validators";
 import { sendVerificationEmail } from "@/lib/email/service";
 import { parseLoginIdentifier } from "@/lib/auth/identifier";
@@ -64,5 +65,19 @@ export async function POST(request: Request) {
     );
   }
 
-  return NextResponse.json({ success: true, resendAfter: 60 });
+  const response = NextResponse.json({ success: true, resendAfter: 60 });
+  // Email links can open in another tab. This cookie only carries a fixed navigation choice.
+  const intent = body && typeof body === "object" && "intent" in body ? body.intent : null;
+  if (intent === projectEntry.intent) {
+    response.cookies.set(projectEntry.cookie, projectEntry.intent, {
+      httpOnly: true,
+      sameSite: "lax",
+      secure: process.env.NODE_ENV === "production",
+      path: "/api/auth/verify/link",
+      maxAge: 1800,
+    });
+  } else {
+    response.cookies.set(projectEntry.cookie, "", { path: "/api/auth/verify/link", maxAge: 0 });
+  }
+  return response;
 }

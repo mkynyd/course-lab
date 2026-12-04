@@ -6,6 +6,7 @@ import { signIn } from "next-auth/react";
 import Link from "next/link";
 import { Loader2 } from "lucide-react";
 import { AuthShell } from "@/components/auth/auth-shell";
+import { projectEntry } from "@/lib/auth/project-entry";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PasswordInput } from "@/components/ui/password-input";
@@ -13,7 +14,8 @@ import { PasswordInput } from "@/components/ui/password-input";
 function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const callbackUrl = searchParams.get("from") || "/chat";
+  const isProjectEntry = searchParams.get("intent") === projectEntry.intent;
+  const callbackUrl = isProjectEntry ? projectEntry.target : searchParams.get("from") || "/chat";
   const errorId = useId();
   const noticeId = useId();
 
@@ -76,7 +78,7 @@ function LoginForm() {
         <>
           还没有账户？{" "}
           <Link
-            href="/register"
+            href={isProjectEntry ? projectEntry.registration : "/register"}
             className="inline-flex min-h-11 min-w-11 items-center justify-center px-1 text-[var(--color-accent)] transition-colors hover:text-[var(--color-accent-hover)]"
           >
             注册

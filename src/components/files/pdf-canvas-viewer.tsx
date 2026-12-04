@@ -54,10 +54,7 @@ export function PdfCanvasViewer({
     (async () => {
       try {
         const pdfjs = await import("pdfjs-dist");
-        pdfjs.GlobalWorkerOptions.workerSrc = new URL(
-          "pdfjs-dist/build/pdf.worker.mjs",
-          import.meta.url
-        ).toString();
+        pdfjs.GlobalWorkerOptions.workerSrc = `/pdfjs/pdf.worker.js?v=${pdfjs.version}`;
         const document = await pdfjs.getDocument({ url }).promise;
         if (!active) return;
         documentRef.current = document;

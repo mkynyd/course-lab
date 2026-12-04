@@ -862,7 +862,7 @@ export default function ProjectDetailPage() {
           onValueChange={setChatInputValue}
           attachments={chatAttachments}
           onAttachmentsChange={setChatAttachments}
-          contextHint={selectedFileIds.size > 0 ? contextHint : undefined}
+          contextHint={contextHint}
           model={model}
           onModelChange={setModel}
           availableModels={availableModels}

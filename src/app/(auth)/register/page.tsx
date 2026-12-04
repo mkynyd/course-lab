@@ -7,6 +7,7 @@ import { Check, Loader2 } from "lucide-react";
 import { AuthShell } from "@/components/auth/auth-shell";
 import { PasswordStrength } from "@/components/auth/password-strength";
 import { parseLoginIdentifier, maskIdentifier, type IdentityType } from "@/lib/auth/identifier";
+import { projectEntry } from "@/lib/auth/project-entry";
 import { Input } from "@/components/ui/input";
 import { PasswordInput } from "@/components/ui/password-input";
 import { Stepper, type Step } from "@/components/ui/stepper";
@@ -20,6 +21,11 @@ function RegisterFlow() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const errorId = useId();
+  const isProjectEntry = searchParams.get("intent") === projectEntry.intent;
+  const loginHref = isProjectEntry ? projectEntry.login : "/login";
+  const registeredHref = isProjectEntry
+    ? `${projectEntry.login}&registered=true`
+    : "/login?registered=true";
 
   // 链接通道：/register?verified=1&ticket=<t>&email=<e> 直达密码步；
   // /register?verify=failed 显示链接失效提示。首渲染时从 URL 解析初始状态。
@@ -91,6 +97,7 @@ function RegisterFlow() {
     if (!identifier || identifier.type !== method) fail(`${label}格式不正确`, "email");
     const { res, data } = await postJson("/api/auth/verify/send", {
       identifier: email.trim(),
+      ...(isProjectEntry ? { intent: projectEntry.intent } : {}),
     }).catch(() => fail("网络异常，请稍后重试", null));
 
     if (!res.ok) {
@@ -224,7 +231,7 @@ function RegisterFlow() {
         <>
           {" "}
           <Link
-            href="/login"
+            href={loginHref}
             className="text-[var(--color-accent)] transition-colors hover:text-[var(--color-accent-hover)]"
           >
             去登录
@@ -431,7 +438,7 @@ function RegisterFlow() {
             账户 {email} 已创建，现在可以登录了
           </p>
           <Link
-            href="/login?registered=true"
+            href={registeredHref}
             className="mt-2 inline-flex h-8 items-center rounded-[var(--radius-md)] px-4 text-sm font-medium bg-[var(--color-accent)] text-[var(--color-accent-contrast)] hover:bg-[var(--color-accent-hover)] transition-colors duration-150"
           >
             去登录
@@ -449,7 +456,7 @@ function RegisterFlow() {
         <>
           已有账户？{" "}
           <Link
-            href="/login"
+            href={loginHref}
             className="inline-flex min-h-11 min-w-11 items-center justify-center px-1 text-[var(--color-accent)] transition-colors hover:text-[var(--color-accent-hover)]"
           >
             登录
@@ -469,7 +476,7 @@ function RegisterFlow() {
         steps={steps}
         currentStep={step}
         onStepChange={handleStepChange}
-        onComplete={() => router.push("/login?registered=true")}
+        onComplete={() => router.push(registeredHref)}
         allowForwardJump={false}
         variant="dots"
         nextLabel={

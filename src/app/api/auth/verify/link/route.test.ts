@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
+import { projectEntry } from "@/lib/auth/project-entry";
 
 const { authChallengeRepository } = vi.hoisted(() => ({
   authChallengeRepository: {
@@ -55,7 +56,7 @@ describe("GET /api/auth/verify/link", () => {
     vi.restoreAllMocks();
   });
 
-  it("redirects to the register page with the issued ticket", async () => {
+  it.each([false, true])("redirects with the issued ticket (project entry: %s)", async (fromProject) => {
     const { sha256 } = await import("@/lib/auth-challenge");
     const now = new Date();
     authChallengeRepository.findToken.mockResolvedValue({
@@ -69,7 +70,8 @@ describe("GET /api/auth/verify/link", () => {
     });
 
     const request = new NextRequest(
-      "https://localhost:3000/api/auth/verify/link?token=challenge-1.rawTokenPart"
+      "https://localhost:3000/api/auth/verify/link?token=challenge-1.rawTokenPart",
+      fromProject ? { headers: { cookie: `${projectEntry.cookie}=${projectEntry.intent}` } } : undefined
     );
     const response = await GET(request);
 
@@ -80,6 +82,8 @@ describe("GET /api/auth/verify/link", () => {
     expect(location).toContain("verified=1");
     expect(location).toContain("ticket=challenge-1.");
     expect(location).toContain("email=new%40example.com");
+    expect(new URL(location).searchParams.get("intent")).toBe(fromProject ? "project" : null);
+    if (fromProject) expect(response.cookies.get(projectEntry.cookie)?.maxAge).toBe(0);
     expect(authChallengeRepository.markTokenVerified).toHaveBeenCalled();
   });
 

@@ -1,4 +1,4 @@
-import { cp, mkdir, readFile, writeFile } from "node:fs/promises";
+import { access, cp, mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 /**
@@ -21,7 +21,9 @@ async function main() {
   const version = await installedVersion();
   const marker = join(target, ".version");
   const current = await readFile(marker, "utf8").catch(() => null);
-  if (current?.trim() === version) {
+  const worker = join(target, "pdf.worker.js");
+  const hasWorker = await access(worker).then(() => true, () => false);
+  if (current?.trim() === version && hasWorker) {
     console.log(`[pdfjs-assets] up to date (${version})`);
     return;
   }
@@ -29,8 +31,10 @@ async function main() {
   for (const directory of ["cmaps", "standard_fonts"]) {
     await cp(join(source, directory), join(target, directory), { recursive: true, force: true });
   }
+  // Serve the module as .js so production static servers apply the JavaScript MIME.
+  await cp(join(source, "legacy", "build", "pdf.worker.mjs"), worker, { force: true });
   await writeFile(marker, `${version}\n`, "utf8");
-  console.log(`[pdfjs-assets] copied cmaps and standard_fonts for pdfjs-dist ${version}`);
+  console.log(`[pdfjs-assets] copied worker, cmaps and standard_fonts for pdfjs-dist ${version}`);
 }
 
 main().catch((error) => {

@@ -1,8 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { CloudUpload, Page, Search, Filter } from "iconoir-react";
+import { libraryHref } from "@/lib/files/library-navigation";
 import { Button } from "@/components/ui/button";
 import { FileUploadDialog } from "@/components/files/file-upload-dialog";
 import {
@@ -91,6 +92,7 @@ export function FileLibraryView() {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
+  const scrollArea = useRef<HTMLDivElement>(null);
 
   const urlQuery = searchParams.get("q") ?? "";
   const projectId = searchParams.get("projectId") ?? undefined;
@@ -157,6 +159,14 @@ export function FileLibraryView() {
     () => query.data?.pages.flatMap((page) => page.files) ?? [],
     [query.data]
   );
+  const restoreOffset = Number(searchParams.get("offset"));
+  useEffect(() => {
+    const container = scrollArea.current;
+    if (!container || !query.data || !Number.isSafeInteger(restoreOffset) || restoreOffset <= 0) return;
+    container.scrollTop = restoreOffset;
+    router.replace(libraryHref(new URLSearchParams(searchParams)), { scroll: false });
+  }, [query.data, restoreOffset, router, searchParams]);
+
   const projectsQuery = useProjects();
   const deleteMutation = useDeleteLibraryFile();
   const reparseMutation = useReparseLibraryFile();
@@ -370,7 +380,7 @@ export function FileLibraryView() {
     "h-8 w-auto min-w-[6.5rem] rounded-full bg-[var(--color-project-control)] text-xs";
 
   return (
-    <div className="h-full overflow-y-auto bg-[var(--color-bg)]">
+    <div ref={scrollArea} className="h-full overflow-y-auto bg-[var(--color-bg)]">
       <div className="mx-auto max-w-5xl px-4 py-6 sm:px-6 sm:py-10">
         <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -586,7 +596,12 @@ export function FileLibraryView() {
                   query={urlQuery || undefined}
                   selected={selectedIds.has(file.id)}
                   onSelectedChange={toggleSelected}
-                  onPreview={(target) => router.push(`/files/${target.id}`)}
+                  onPreview={(target) => {
+                    const filters = new URLSearchParams(searchParams);
+                    filters.set("q", searchInput.trim());
+                    const context = libraryHref(filters, Math.round(scrollArea.current?.scrollTop ?? 0));
+                    router.push(`/files/${target.id}${context.slice("/files".length)}`);
+                  }}
                   onReparse={(target) => reparseMutation.mutate(target.id)}
                   onDelete={setDeleteTarget}
                 />

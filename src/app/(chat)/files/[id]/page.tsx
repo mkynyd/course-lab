@@ -1,12 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import Link from "next/link";
-import { useParams, useRouter } from "next/navigation";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, Send, Sparks } from "iconoir-react";
 import { Button } from "@/components/ui/button";
 import { FileDetailDialog } from "@/components/files/file-detail-dialog";
+import { libraryHref } from "@/lib/files/library-navigation";
 import { fetchJson } from "@/lib/api/client";
 import { queryKeys } from "@/lib/query-keys";
 
@@ -24,9 +25,11 @@ interface PageFileDetail {
  * 外面这层：面包屑导航，以及底部常驻的「询问关于此文件的问题」——把问题带到
  * 文件所属项目的对话里，并在那边预选好这份文件。
  */
-export default function FileDetailPage() {
+function FileDetail() {
   const params = useParams();
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const returnHref = libraryHref(new URLSearchParams(searchParams), Number(searchParams.get("offset")));
   const fileId = params.id as string;
   const [question, setQuestion] = useState("");
 
@@ -51,7 +54,7 @@ export default function FileDetailPage() {
       <header className="flex shrink-0 items-center gap-2 px-3 py-2 sm:px-4">
         <button
           type="button"
-          onClick={() => router.push("/files")}
+          onClick={() => router.replace(returnHref)}
           aria-label="返回资料库"
           className="flex size-9 items-center justify-center rounded-[var(--radius-sm)] text-[var(--color-text-secondary)] transition-colors hover:bg-[var(--color-project-surface-hover)] hover:text-[var(--color-text-primary)]"
         >
@@ -63,7 +66,7 @@ export default function FileDetailPage() {
         >
           <button
             type="button"
-            onClick={() => router.push("/files")}
+            onClick={() => router.replace(returnHref)}
             className="shrink-0 text-[var(--color-text-tertiary)] transition-colors hover:text-[var(--color-text-secondary)]"
           >
             资料库
@@ -93,7 +96,7 @@ export default function FileDetailPage() {
       <FileDetailDialog
         file={{ id: fileId }}
         shell="embedded"
-        onClose={() => router.push("/files")}
+        onClose={() => router.replace(returnHref)}
         onChanged={() => void detailQuery.refetch()}
       />
 
@@ -135,4 +138,8 @@ export default function FileDetailPage() {
       </footer>
     </div>
   );
+}
+
+export default function FileDetailPage() {
+  return <Suspense><FileDetail /></Suspense>;
 }

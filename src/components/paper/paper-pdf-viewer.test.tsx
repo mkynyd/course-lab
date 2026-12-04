@@ -5,6 +5,7 @@ const getDocument = vi.hoisted(() => vi.fn());
 
 vi.mock("pdfjs-dist/legacy/build/pdf.mjs", () => ({
   getDocument,
+  version: "test-version",
   GlobalWorkerOptions: { workerSrc: "" },
 }));
 

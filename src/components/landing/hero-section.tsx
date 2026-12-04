@@ -1,116 +1,38 @@
-"use client";
-
 import Link from "next/link";
-import { ArrowRight } from "lucide-react";
-import { motion, type Variants } from "motion/react";
+import { ArrowDown, ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { RotatingText } from "@/components/ui/rotating-text";
-import { ChatDemo } from "./demos/chat-demo";
-import { ScrollReveal } from "./scroll-reveal";
-import { usePrefersReducedMotion } from "./prefers-motion";
+import { ProjectSample } from "./demos/project-sample";
 
-/**
- * Apple 宣传页式入场曲线：起步快、收尾长，无回弹。
- */
-const HERO_EASE = [0.28, 0.11, 0.32, 1] as const;
-
-const heroContainer: Variants = {
-  hidden: {},
-  visible: {
-    transition: { staggerChildren: 0.1, delayChildren: 0.05 },
-  },
-};
-
-const heroItem: Variants = {
-  hidden: { opacity: 0, y: 24 },
-  visible: {
-    opacity: 1,
-    y: 0,
-    transition: { duration: 1, ease: HERO_EASE },
-  },
-};
-
-/**
- * 居中的产品承诺 + 一块真实诊断练习界面预览。
- * 首屏文本在加载时错峰淡入上移，预览面板随滚动淡入并轻微放大。
- */
-export function HeroSection() {
-  const reduced = usePrefersReducedMotion();
-
+export function HeroSection({ startHref, startLabel, signedIn }: {
+  startHref: string;
+  startLabel: string;
+  signedIn: boolean;
+}) {
   return (
-    <section className="relative overflow-hidden pb-24 pt-24 sm:pb-32 sm:pt-32">
-      <div className="mx-auto w-full max-w-7xl px-4 sm:px-6">
-        <motion.div
-          initial={reduced ? false : "hidden"}
-          animate="visible"
-          variants={heroContainer}
-          className="mx-auto flex max-w-5xl flex-col items-center text-center"
-        >
-          <motion.p
-            variants={heroItem}
-            className="text-[13px] font-medium leading-snug text-[var(--color-accent)]"
-          >
-            LumenLab · 大学生 AI 学习工作台
-          </motion.p>
-
-          <motion.h1
-            variants={heroItem}
-            className="mt-5 whitespace-nowrap text-[clamp(2.5rem,7.2vw,6.6rem)] font-semibold leading-[0.98] tracking-[-0.055em] text-[var(--color-text-primary)]"
-          >
-            开启你的
-            <RotatingText
-              texts={["聊天。", "学习。", "项目。"]}
-              interval={2400}
-              rotatingWrapperClassName="align-bottom"
-            />
-          </motion.h1>
-
-          <motion.p
-            variants={heroItem}
-            className="mt-7 max-w-[54ch] text-[16px] leading-7 text-[var(--color-text-secondary)] sm:text-[18px] sm:leading-8"
-            style={{ textWrap: "pretty" }}
-          >
-            课程资料、AI 对话、学习闭环和文档导出都在同一个项目里，不用反复切换工具。
-          </motion.p>
-
-          <motion.div
-            variants={heroItem}
-            className="mt-9 flex flex-wrap items-center justify-center gap-2"
-          >
-            <Button
-              asChild
-              size="lg"
-              className="cta-pill h-11 text-[14px] font-medium"
-            >
-              <Link href="/register">
-                <span>开始使用</span>
-                <ArrowRight size={16} />
-              </Link>
+    <section className="relative isolate overflow-hidden">
+      <div className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_83%_24%,var(--color-accent-soft),transparent_63%)] opacity-70" />
+      <div className="mx-auto grid max-w-7xl items-center gap-8 px-4 pb-12 pt-10 sm:gap-10 sm:px-8 sm:pb-20 sm:pt-16 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-12 lg:py-24">
+        <div className="min-w-0">
+          <h1 className="text-[clamp(2rem,4.2vw,3.75rem)] font-semibold leading-[1.12] tracking-[-0.055em] text-[var(--color-text-primary)]">
+            <span className="block">用课程资料提问，</span>
+            <span className="block">把结果留在项目里</span>
+          </h1>
+          <p className="mt-4 max-w-[28rem] text-[15px] leading-7 text-[var(--color-text-secondary)] sm:mt-6 sm:text-base">
+            上传讲义和实验数据，核对回答依据，保存成复习提纲。
+          </p>
+          <div className="mt-5 flex flex-wrap gap-2 sm:mt-8">
+            <Button asChild className="h-11 rounded-full px-5">
+              <Link href={startHref}>{startLabel} <ArrowRight size={16} /></Link>
             </Button>
-            <Button
-              asChild
-              variant="ghost"
-              size="lg"
-              className="cta-pill h-11 text-[14px] font-medium"
-            >
-              <Link href="#features"><span>查看工作流</span></Link>
+            <Button asChild variant="ghost" className="h-11 rounded-full px-4">
+              <a href="#features">体验示例 <ArrowDown size={15} /></a>
             </Button>
-          </motion.div>
-          <motion.p
-            variants={heroItem}
-            className="mt-3 text-[12px] text-[var(--color-text-tertiary)]"
-          >
-            Alpha 阶段免费 · 邮箱注册即可使用
-          </motion.p>
-        </motion.div>
-
-        <ScrollReveal
-          scale
-          className="relative mx-auto mt-16 h-[520px] w-full max-w-6xl overflow-hidden rounded-[28px] bg-[var(--color-surface)] sm:mt-20 sm:h-[640px] sm:rounded-[32px]"
-          yOffset={24}
-        >
-          <ChatDemo className="h-full w-full" />
-        </ScrollReveal>
+          </div>
+          {!signedIn && <p className="mt-3 text-xs text-[var(--color-text-secondary)]">Alpha 阶段免费 · 邮箱或手机号注册</p>}
+        </div>
+        <div id="features" className="min-w-0 scroll-mt-20">
+          <ProjectSample />
+        </div>
       </div>
     </section>
   );

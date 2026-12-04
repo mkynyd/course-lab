@@ -79,12 +79,12 @@ function PaperPdfViewerInner({ pdfUrl, mapUrl, selectedNodeId }: { pdfUrl: strin
     let active = true;
     async function loadPdf() {
       try {
-        const [{ getDocument, GlobalWorkerOptions }, response] = await Promise.all([
+        const [{ getDocument, GlobalWorkerOptions, version }, response] = await Promise.all([
           import("pdfjs-dist/legacy/build/pdf.mjs"),
           fetch(pdfUrl, { credentials: "same-origin" }),
         ]);
         if (!response.ok) throw new Error("PDF 暂不可用");
-        GlobalWorkerOptions.workerSrc = new URL("pdfjs-dist/build/pdf.worker.mjs", import.meta.url).toString();
+        GlobalWorkerOptions.workerSrc = `/pdfjs/pdf.worker.js?v=${version}`;
         // CID-keyed CJK fonts need pdf.js's own CMap/standard-font tables; without
         // them the preview silently drops every Chinese glyph. `scripts/copy-pdfjs-assets.ts`
         // copies them into public/pdfjs before dev/build.

@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { projectEntry } from "@/lib/auth/project-entry";
 import { resolveAppOrigin } from "@/lib/app-origin";
 import { verifyWithLink } from "@/lib/auth-challenge";
 import { authChallengeRepository } from "@/lib/data/auth-challenge-repository";
@@ -25,5 +26,11 @@ export async function GET(request: NextRequest) {
   registerUrl.searchParams.set("verified", "1");
   registerUrl.searchParams.set("ticket", result.ticket);
   registerUrl.searchParams.set("email", result.email);
-  return NextResponse.redirect(registerUrl);
+  if (request.cookies.get(projectEntry.cookie)?.value !== projectEntry.intent) {
+    return NextResponse.redirect(registerUrl);
+  }
+  registerUrl.searchParams.set("intent", projectEntry.intent);
+  const response = NextResponse.redirect(registerUrl);
+  response.cookies.set(projectEntry.cookie, "", { path: "/api/auth/verify/link", maxAge: 0 });
+  return response;
 }

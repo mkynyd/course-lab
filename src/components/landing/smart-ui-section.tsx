@@ -1,78 +1,16 @@
-"use client";
-
-import { ScrollReveal } from "./scroll-reveal";
+import Link from "next/link";
 import { SmartUiDemo } from "./demos/smart-ui-demo";
 
-const POINTS = [
-  {
-    title: "比较，并排看",
-    body: "多个方案、参数或版本放在同一张卡片里，差异不用来回翻正文。",
-  },
-  {
-    title: "过程，逐步走",
-    body: "状态迁移、算法步骤和实验阶段可以前后切换，停在关键节点看变化。",
-  },
-  {
-    title: "变量，直接调",
-    body: "滑杆、选项和图表联动。改一个条件，读数和结论立刻重算。",
-  },
-];
-
-/**
- * 智能界面板块：与现有「创建项目」「学习上手」共用同一套滚动揭示和两栏语法。
- * 不插入 ProductStory 的 ScrollTrigger 时间线，避免打乱原有六章叙事。
- */
 export function SmartUiSection() {
   return (
-    <section
-      id="smart-ui"
-      aria-label="智能界面"
-      className="relative py-24 sm:py-36"
-    >
-      <div className="mx-auto grid w-full max-w-7xl gap-14 px-4 sm:px-6 lg:grid-cols-[minmax(0,0.72fr)_minmax(0,1.28fr)] lg:gap-20">
-        <ScrollReveal className="flex flex-col justify-center">
-          <p className="mb-4 text-[13px] font-medium text-[var(--color-accent)]">
-            智能界面
-          </p>
-          <h2 className="text-[clamp(2rem,4.6vw,4rem)] font-semibold leading-[1.04] tracking-[-0.04em] text-[var(--color-text-primary)]">
-            答案可操作
-          </h2>
-          <p
-            className="mt-6 max-w-[42ch] text-[16px] leading-7 text-[var(--color-text-secondary)]"
-            style={{ textWrap: "pretty" }}
-          >
-            同一个问题，模型会按内容选择文字、流程图或可交互组件，让比较、过程和变量关系直接看得见。
-          </p>
-
-          <ol className="mt-10 border-t border-[var(--color-border-light)]">
-            {POINTS.map((point, index) => (
-              <li
-                key={point.title}
-                className="grid grid-cols-[30px_minmax(0,1fr)] gap-3 border-b border-[var(--color-border-light)] py-5"
-              >
-                <span className="pt-0.5 text-[12px] font-medium tabular-nums text-[var(--color-text-tertiary)]">
-                  0{index + 1}
-                </span>
-                <div>
-                  <h3 className="text-[15px] font-semibold leading-snug text-[var(--color-text-primary)]">
-                    {point.title}
-                  </h3>
-                  <p className="mt-1.5 max-w-[42ch] text-[14px] leading-6 text-[var(--color-text-secondary)]">
-                    {point.body}
-                  </p>
-                </div>
-              </li>
-            ))}
-          </ol>
-        </ScrollReveal>
-
-        <ScrollReveal
-          scale
-          yOffset={20}
-          className="overflow-hidden rounded-[28px] bg-[var(--color-surface)]"
-        >
-          <SmartUiDemo />
-        </ScrollReveal>
+    <section id="smart-ui" className="mx-auto grid max-w-7xl scroll-mt-20 items-center gap-6 px-4 py-14 sm:px-8 sm:py-20 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-12">
+      <div>
+        <h2 className="text-3xl font-semibold tracking-tight text-[var(--color-text-primary)] sm:text-4xl">改一个条件，看看结果怎么变</h2>
+        <p className="mt-3 max-w-md text-[15px] leading-7 text-[var(--color-text-secondary)]">从实验数据里找到答案，再用交互图示验证变量之间的关系。</p>
+        <Link href="/docs/guides/intelligent-ui" className="mt-4 inline-flex py-2 text-sm font-medium text-[var(--color-accent)]">查看智能界面文档 →</Link>
+      </div>
+      <div className="min-w-0 overflow-hidden rounded-[22px] bg-[var(--color-panel)]">
+        <SmartUiDemo />
       </div>
     </section>
   );
