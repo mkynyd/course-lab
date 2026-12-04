@@ -1336,17 +1336,19 @@ pre code {
 
 @media (width < 48rem) {
   .chat-composer {
+    --composer-control-size: 36px;
+    --composer-edge-gap: 5px;
+    --composer-control-radius: calc(var(--composer-control-size) / 2);
     border: 1px solid var(--color-border-light);
-    border-radius: 999px;
+    border-radius: calc(var(--composer-edge-gap) + var(--composer-control-radius));
   }
 
   .chat-composer-layout {
     display: grid;
-    grid-template-columns: 44px minmax(0, 1fr) 44px;
+    grid-template-columns: var(--composer-control-size) minmax(0, 1fr) var(--composer-control-size);
     align-items: center;
     gap: 0;
-    min-height: 46px;
-    padding: 1px 2px;
+    padding: calc(var(--composer-edge-gap) - 1px);
   }
 
   .chat-composer-add { grid-area: 1 / 1; }
@@ -1355,10 +1357,15 @@ pre code {
   .chat-composer-model { display: none; }
   .chat-composer-submit { grid-area: 1 / 3; }
 
-  .chat-composer-add,
-  .chat-composer-submit {
-    width: 44px;
-    height: 44px;
+  .chat-composer .chat-composer-layout :is(.chat-composer-add, .chat-composer-submit, .model-trigger) {
+    min-width: var(--composer-control-size);
+    min-height: var(--composer-control-size);
+    height: var(--composer-control-size);
+    border-radius: var(--composer-control-radius);
+  }
+
+  .chat-composer-layout :is(.chat-composer-add, .chat-composer-submit) {
+    width: var(--composer-control-size);
   }
 
   .chat-composer-submit:disabled {
@@ -1372,10 +1379,9 @@ pre code {
   }
 
   .chat-composer:is([data-expanded], :has(.chat-composer-field:focus, .chat-composer-model:focus-within)) {
-    border-radius: 22px;
+    --composer-control-radius: 10px;
 
-    .chat-composer-layout { padding-top: 5px; }
-    .chat-composer-writing { grid-area: 1 / 1 / 2 / -1; padding-inline: 11px; }
+    .chat-composer-writing { grid-area: 1 / 1 / 2 / -1; padding-inline: 8px; }
     .chat-composer-field { text-align: left; }
     .chat-composer-add { grid-area: 2 / 1; }
     .chat-composer-model { display: block; grid-area: 2 / 2; justify-self: start; }

@@ -73,7 +73,7 @@ export function MobileFloatingNav({
     return () => observer.disconnect();
   }, [activeMode, learningNavigationVisible]);
   const modeClassName =
-    "relative inline-flex h-10 min-w-0 flex-1 items-center justify-center whitespace-nowrap rounded-full px-1.5 text-[13px] font-medium leading-none transition-[color,transform] duration-200 active:scale-[0.97] focus-visible:bg-[var(--color-interaction-hover)] focus-visible:outline-none motion-reduce:transition-none min-[400px]:min-w-14 min-[400px]:px-3";
+    "relative inline-flex h-9 min-w-0 md:h-10 flex-1 items-center justify-center whitespace-nowrap rounded-full px-1.5 text-[13px] font-medium leading-none transition-[color,transform] duration-200 active:scale-[0.97] focus-visible:bg-[var(--color-interaction-hover)] focus-visible:outline-none motion-reduce:transition-none min-[400px]:min-w-14 min-[400px]:px-3";
 
   function renderModeLink(
     mode: "learning" | "chat" | "projects" | "files",
@@ -102,14 +102,14 @@ export function MobileFloatingNav({
       initial={reduceMotion ? false : { opacity: 0, y: -6 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
-      className="pointer-events-none fixed inset-x-0 top-3 z-40 grid grid-cols-[2.75rem_minmax(0,1fr)_2.75rem] items-center gap-1 px-3 lg:hidden"
+      className="pointer-events-none fixed inset-x-0 top-3 z-40 grid grid-cols-[2.25rem_minmax(0,1fr)_2.25rem] md:grid-cols-[2.75rem_minmax(0,1fr)_2.75rem] items-center gap-1 px-3 lg:hidden"
     >
       <ProgressiveBlur direction="top" className="absolute inset-x-0 -top-3 h-[5.5rem]" />
       <button
         type="button"
         onClick={onMenuToggle}
         className={cn(
-          "pointer-events-auto relative inline-flex size-11 items-center justify-center rounded-full",
+          "pointer-events-auto relative inline-flex size-9 items-center max-md:min-h-0! max-md:min-w-0! md:size-11 justify-center rounded-full",
           "bg-[var(--color-panel)] text-[var(--color-text-secondary)] shadow-[var(--shadow-pill)]",
           "transition-[background-color,color,transform] duration-200 ease-[cubic-bezier(0.26,1.24,0.42,1)] hover:text-[var(--color-text-primary)] active:scale-[0.96] focus-visible:bg-[var(--color-interaction-hover)] focus-visible:outline-none motion-reduce:transition-none"
         )}
