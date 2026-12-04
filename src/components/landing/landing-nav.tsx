@@ -20,6 +20,9 @@ export function LandingNav({ startHref, startLabel }: { startHref: string; start
           <ThemeToggle compact className="size-9 min-h-0! min-w-0! sm:hidden" />
           <ThemeToggle className="hidden bg-transparent sm:flex" />
           <Button asChild variant="ghost" className="h-9 rounded-full px-2.5 text-xs font-medium max-sm:min-h-0! sm:h-9 sm:px-3.5 sm:text-sm">
+            <Link href="/technology">技术架构</Link>
+          </Button>
+          <Button asChild variant="ghost" className="h-9 rounded-full px-2.5 text-xs font-medium max-sm:min-h-0! sm:h-9 sm:px-3.5 sm:text-sm">
             <Link href="/docs">文档</Link>
           </Button>
           <Button asChild className="h-9 rounded-full px-2.5 text-xs max-sm:min-h-0! sm:h-9 sm:px-3.5 sm:text-sm">

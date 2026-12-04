@@ -108,7 +108,7 @@ export function ScenarioStack({ signedIn }: { signedIn: boolean }) {
   });
 
   return (
-    <section id="learning-how-to" className="scroll-mt-20 border-b border-[var(--color-border-light)] px-4 py-12 sm:px-8 sm:py-16">
+    <section id="learning-how-to" className="scroll-mt-20 px-4 py-12 sm:px-8 sm:py-16">
       <div className="mx-auto max-w-6xl">
         <Reveal className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
           <h2 className="text-3xl font-semibold tracking-tight text-[var(--color-text-primary)] sm:text-4xl">学习、研究与文档</h2>

@@ -3,7 +3,7 @@ import { BrandWordmark } from "@/components/brand/brand-wordmark";
 
 export function LandingFooter() {
   return (
-    <footer className="border-t border-[var(--color-border-light)]">
+    <footer>
       <div className="mx-auto max-w-7xl px-4 py-10 sm:px-8">
         <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-[var(--color-text-secondary)]">
           <Link href="/home"><BrandWordmark /></Link>

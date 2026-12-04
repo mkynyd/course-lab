@@ -68,7 +68,7 @@ export default function Timeline1() {
   return (
     <section
       aria-labelledby={id}
-      className="relative overflow-hidden border-y border-[var(--color-border-light)] bg-[var(--color-panel)] px-4 py-12 sm:px-8 sm:py-20"
+      className="relative overflow-hidden px-4 py-12 sm:px-8 sm:py-20"
     >
       <div className="mx-auto w-full max-w-6xl">
         <motion.div
@@ -118,10 +118,10 @@ export default function Timeline1() {
                     dots.current[index] = node;
                   }}
                   aria-hidden="true"
-                  className={`absolute left-0 top-3.5 h-[11px] w-[11px] rounded-full border transition-colors duration-500 sm:top-[18px] lg:left-1/2 lg:top-[19px] lg:-translate-x-1/2 ${
+                  className={`absolute left-0 top-3.5 h-[11px] w-[11px] rounded-full transition-all duration-500 sm:top-[18px] lg:left-1/2 lg:top-[19px] lg:-translate-x-1/2 ${
                     done
-                      ? "border-[var(--color-accent)] bg-[var(--color-accent)]"
-                      : "border-[var(--color-border-light)] bg-[var(--color-bg)]"
+                      ? "bg-[var(--color-accent)] shadow-[0_0_0_4px_var(--color-accent-soft)]"
+                      : "bg-[var(--color-border-light)]"
                   }`}
                 />
 

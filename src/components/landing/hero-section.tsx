@@ -18,7 +18,7 @@ export function HeroSection({ signedIn }: { signedIn: boolean }) {
   const stageScale = useTransform(scrollYProgress, [0, 0.38, 1], [0.98, 1, 0.94]);
 
   return (
-    <section ref={section} className="relative isolate border-b border-[var(--color-border-light)]">
+    <section ref={section} className="relative isolate">
       <div className="mx-auto max-w-7xl px-4 pb-10 pt-11 sm:px-8 sm:pb-16 sm:pt-16 lg:pt-20">
         <div className="text-center">
           <h1 className="whitespace-nowrap text-[clamp(2rem,8.8vw,6.6rem)] font-semibold leading-[1.05] tracking-[-0.055em] text-[var(--color-text-primary)]">
