@@ -6,13 +6,32 @@ import StippleGradient from "@/components/react-bits/stipple-gradient";
 const colors: [string, string] = ["#0052ff", "#a4edff"];
 
 export function LandingBackdrop() {
-  const [paused, setPaused] = useState(false);
+  const [overlay, setOverlay] = useState(false);
+  const [scrolling, setScrolling] = useState(false);
 
   useEffect(() => {
-    const handle = (event: Event) => setPaused(Boolean((event as CustomEvent).detail));
+    const handle = (event: Event) => setOverlay(Boolean((event as CustomEvent).detail));
     window.addEventListener("lumen:overlay", handle);
     return () => window.removeEventListener("lumen:overlay", handle);
   }, []);
+
+  // 滚动期间背景静止：导航 7 层 backdrop-filter 的 backdrop 不变即可缓存，
+  // 避免「动画背景 × 逐帧重模糊」的乘法开销；停滚 180ms 后恢复 drift。
+  useEffect(() => {
+    let timer = 0;
+    const onScroll = () => {
+      setScrolling(true);
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => setScrolling(false), 180);
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("scroll", onScroll);
+    };
+  }, []);
+
+  const paused = overlay || scrolling;
 
   return (
     <div aria-hidden="true" className="pointer-events-none fixed inset-0 -z-10 bg-[radial-gradient(ellipse_at_54%_72%,var(--color-accent-soft),transparent_75%)]">
