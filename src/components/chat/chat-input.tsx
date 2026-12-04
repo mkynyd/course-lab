@@ -188,6 +188,7 @@ export function ChatInput({
   const latestDraft = useRef({ value: "", attachments });
   const [internalValue, setInternalValue] = useState("");
   const [toolsOpen, setToolsOpen] = useState(false);
+  const [toolsOpenedFromEditor, setToolsOpenedFromEditor] = useState(false);
   const [mobileModelOpen, setMobileModelOpen] = useState(false);
   const showMobileModelTool = Boolean(model && onModelChange);
   const compactTools = toolsSide === "bottom";
@@ -196,15 +197,6 @@ export function ChatInput({
     compactTools && "max-md:h-12"
   );
 
-  function changeToolsOpen(open: boolean) {
-    setToolsOpen(open);
-    onToolsOpenChange?.(open);
-  }
-
-  function openMobileModel() {
-    changeToolsOpen(false);
-    setMobileModelOpen(true);
-  }
   // 附件校验的非阻断提示：自动消隐，不阻塞输入与发送。
   const [attachmentNotice, setAttachmentNotice] = useState<string[]>([]);
   useEffect(() => {
@@ -235,6 +227,23 @@ export function ChatInput({
     fontFamily: '"Noto Sans SC"',
   });
 
+  function keepMobileEditorFocus(event: React.PointerEvent<HTMLElement>) {
+    // A blur would move the mobile trigger before its click is delivered.
+    if (window.matchMedia?.("(width < 48rem)").matches && document.activeElement === textareaRef.current) {
+      event.preventDefault();
+    }
+  }
+
+  function changeToolsOpen(open: boolean) {
+    setToolsOpen(open);
+    setToolsOpenedFromEditor(open && document.activeElement === textareaRef.current);
+    onToolsOpenChange?.(open);
+  }
+
+  function openMobileModel() {
+    changeToolsOpen(false);
+    setMobileModelOpen(true);
+  }
   function updateValue(nextValue: string) {
     if (value === undefined) {
       setInternalValue(nextValue);
@@ -443,7 +452,7 @@ export function ChatInput({
         </p>
       )}
       <div
-        data-expanded={hasSendableContent || mobileModelOpen || undefined}
+        data-expanded={hasSendableContent || mobileModelOpen || toolsOpenedFromEditor || undefined}
         className="workbench-input-dock chat-composer relative bg-[var(--color-control)]"
         onDragEnter={handleDragEnter}
         onDragOver={handleDragOver}
@@ -505,6 +514,7 @@ export function ChatInput({
                 disabled={disabled || isStreaming}
                 className="chat-composer-add size-10 shrink-0 rounded-full text-[var(--color-text-secondary)] md:size-9 md:bg-[var(--color-panel-muted)]"
                 aria-label="更多输入选项"
+                onPointerDown={keepMobileEditorFocus}
               >
                 <Plus />
               </Button>
@@ -647,10 +657,7 @@ export function ChatInput({
             {model && onModelChange && (
               <div
                 className="chat-composer-model"
-                onPointerDown={(event) => {
-                  // Keep an empty mobile editor expanded until the model trigger receives its click.
-                  if (event.pointerType === "touch" && document.activeElement === textareaRef.current) event.preventDefault();
-                }}
+                onPointerDown={keepMobileEditorFocus}
               >
                 <ModelSelector
                   model={model}
