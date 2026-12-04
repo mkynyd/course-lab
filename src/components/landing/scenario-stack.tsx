@@ -67,11 +67,11 @@ export function ScenarioStack({ signedIn }: { signedIn: boolean }) {
   }
 
   return (
-    <section id="learning-how-to" className="scroll-mt-20 border-b border-[var(--color-border-light)] bg-[var(--color-bg)] px-4 py-12 sm:px-8 sm:py-16">
+    <section id="learning-how-to" className="scroll-mt-20 border-b border-[var(--color-border-light)] px-4 py-12 sm:px-8 sm:py-16">
       <div ref={track} data-scenario-track className="mx-auto max-w-6xl">
         <div
           data-scenario-stage
-          className="bg-[var(--color-bg)] py-3 motion-safe:lg:[@media(min-height:580px)]:sticky motion-safe:lg:[@media(min-height:580px)]:top-[76px]"
+          className="py-3 motion-safe:lg:[@media(min-height:580px)]:sticky motion-safe:lg:[@media(min-height:580px)]:top-[76px]"
         >
           <h2 className="text-3xl font-semibold tracking-tight text-[var(--color-text-primary)] sm:text-4xl">学习、研究与文档</h2>
           <div className="mt-5 grid grid-cols-3 gap-1 rounded-xl bg-[var(--color-interaction-hover)] p-1 sm:mt-6 sm:w-fit">

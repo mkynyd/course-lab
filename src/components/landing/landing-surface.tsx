@@ -3,6 +3,7 @@ import { ArrowUpRight } from "lucide-react";
 import { projectEntry } from "@/lib/auth/project-entry";
 import { Button } from "@/components/ui/button";
 import { HeroSection } from "./hero-section";
+import { LandingBackdrop } from "./landing-backdrop";
 import { LandingFooter } from "./landing-footer";
 import { LandingNav } from "./landing-nav";
 import { ScenarioStack } from "./scenario-stack";
@@ -14,7 +15,8 @@ export function LandingSurface({ signedIn }: { signedIn: boolean }) {
   const projectHref = signedIn ? projectEntry.target : projectEntry.registration;
 
   return (
-    <div className="min-h-screen bg-[var(--color-bg)]">
+    <div className="relative isolate min-h-screen bg-[var(--color-bg)]">
+      <LandingBackdrop />
       <LandingNav startHref={startHref} startLabel={startLabel} />
       <main>
         <HeroSection signedIn={signedIn} />

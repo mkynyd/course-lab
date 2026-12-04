@@ -15,7 +15,6 @@ import { attachmentIconFor } from "@/lib/files/attachment-icon";
 import { formatFileSize } from "@/lib/files/format-file-size";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
-import { ProgressiveBlur } from "@/components/ui/progressive-blur";
 import { Textarea } from "@/components/ui/textarea";
 import { ModelSelector } from "@/components/chat/model-selector";
 import { SkillSelector, type SkillSelectorValue } from "@/components/chat/skill-selector";
@@ -41,6 +40,7 @@ interface ChatInputProps {
   placeholder?: string;
   submitLabel?: string;
   toolsSide?: "top" | "bottom";
+  onToolsOpenChange?: (open: boolean) => void;
   blockedReason?: string;
   model?: string;
   onModelChange?: (model: string) => void;
@@ -145,6 +145,7 @@ export function ChatInput({
   placeholder = "问点什么",
   submitLabel = "发送消息",
   toolsSide = "top",
+  onToolsOpenChange,
   blockedReason,
   model,
   onModelChange,
@@ -189,6 +190,21 @@ export function ChatInput({
   const [toolsOpen, setToolsOpen] = useState(false);
   const [mobileModelOpen, setMobileModelOpen] = useState(false);
   const showMobileModelTool = Boolean(model && onModelChange);
+  const compactTools = toolsSide === "bottom";
+  const sourceButtonClassName = cn(
+    "flex h-16 flex-col items-center justify-center gap-1 rounded-[10px] px-1 text-[12px] font-normal text-[var(--color-text-secondary)]",
+    compactTools && "max-md:h-12"
+  );
+
+  function changeToolsOpen(open: boolean) {
+    setToolsOpen(open);
+    onToolsOpenChange?.(open);
+  }
+
+  function openMobileModel() {
+    changeToolsOpen(false);
+    setMobileModelOpen(true);
+  }
   // 附件校验的非阻断提示：自动消隐，不阻塞输入与发送。
   const [attachmentNotice, setAttachmentNotice] = useState<string[]>([]);
   useEffect(() => {
@@ -393,7 +409,6 @@ export function ChatInput({
       autoComplete="off"
       className="relative mx-auto flex w-full max-w-[48rem] shrink-0 flex-col gap-2 bg-transparent px-3 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-1 md:px-4 md:pb-4 md:pt-2"
     >
-      <ProgressiveBlur direction="bottom" className="absolute inset-x-3 bottom-full h-4 sm:inset-x-4 sm:h-5" />
       {blockedReason && (
         <div className="flex min-h-7 flex-wrap items-center justify-between gap-2 rounded-[var(--radius-md)] bg-[var(--color-warning-muted)] px-2 py-1 text-[var(--color-warning)]">
           <span className="min-w-0 truncate text-xs">{blockedReason}</span>
@@ -482,7 +497,7 @@ export function ChatInput({
         />
 
         <div className="chat-composer-layout flex items-center gap-2.5 px-3 py-3 md:min-h-[3.75rem]">
-          <Popover open={toolsOpen} onOpenChange={setToolsOpen}>
+          <Popover open={toolsOpen} onOpenChange={changeToolsOpen}>
             <PopoverTrigger asChild>
               <Button
                 type="button"
@@ -500,18 +515,18 @@ export function ChatInput({
               align="start"
               sideOffset={8}
               aria-label="添加来源"
-              className="chat-composer-popover w-[min(18rem,calc(100vw-1.25rem))] border-0 p-2"
+              className={cn("chat-composer-popover w-[min(18rem,calc(100vw-1.25rem))] border-0 p-2", compactTools && "max-md:w-[min(18rem,calc(100vw-2.5rem))]")}
             >
-              <div className="grid grid-cols-3 gap-1.5">
+              <div className={cn("grid grid-cols-3 gap-1.5", compactTools && showMobileModelTool && "max-md:grid-cols-4")}>
                 <Button
                   type="button"
                   variant="ghost"
                   disabled={disabled || isStreaming}
                   onClick={() => {
-                    setToolsOpen(false);
+                    changeToolsOpen(false);
                     cameraInputRef.current?.click();
                   }}
-                  className="flex h-16 flex-col items-center justify-center gap-1 rounded-[10px] px-1 text-[12px] font-normal text-[var(--color-text-secondary)]"
+                  className={sourceButtonClassName}
                 >
                   <Camera size={18} strokeWidth={1.8} />
                   拍照
@@ -521,10 +536,10 @@ export function ChatInput({
                   variant="ghost"
                   disabled={disabled || isStreaming}
                   onClick={() => {
-                    setToolsOpen(false);
+                    changeToolsOpen(false);
                     photoInputRef.current?.click();
                   }}
-                  className="flex h-16 flex-col items-center justify-center gap-1 rounded-[10px] px-1 text-[12px] font-normal text-[var(--color-text-secondary)]"
+                  className={sourceButtonClassName}
                 >
                   <ImageIcon size={18} strokeWidth={1.8} />
                   照片
@@ -534,25 +549,27 @@ export function ChatInput({
                   variant="ghost"
                   disabled={disabled || isStreaming}
                   onClick={() => {
-                    setToolsOpen(false);
+                    changeToolsOpen(false);
                     fileInputRef.current?.click();
                   }}
-                  className="flex h-16 flex-col items-center justify-center gap-1 rounded-[10px] px-1 text-[12px] font-normal text-[var(--color-text-secondary)]"
+                  className={sourceButtonClassName}
                 >
                   <Paperclip size={18} strokeWidth={1.8} />
                   文件
                 </Button>
+                {compactTools && showMobileModelTool && (
+                  <Button type="button" variant="ghost" onClick={openMobileModel} disabled={disabled || isStreaming} className={cn(sourceButtonClassName, "md:hidden")} aria-label="模型与思考">
+                    <Gauge size={18} strokeWidth={1.8} /> 模型
+                  </Button>
+                )}
               </div>
-              {showMobileModelTool && (
+              {showMobileModelTool && !compactTools && (
                 <div className="mt-1.5 border-t border-[var(--color-border-light)] pt-1 md:hidden">
                   <Button
                     type="button"
                     variant="ghost"
                     disabled={disabled || isStreaming}
-                    onClick={() => {
-                      setToolsOpen(false);
-                      setMobileModelOpen(true);
-                    }}
+                    onClick={openMobileModel}
                     className="h-10 w-full justify-start gap-3 rounded-[10px] px-2 text-[13px] font-normal"
                   >
                     <Gauge size={18} strokeWidth={1.8} /> 模型与思考
@@ -677,7 +694,6 @@ export function ChatInput({
           </div>
         </div>
       </div>
-      {toolsSide === "bottom" && toolsOpen && <div className={cn("h-20 shrink-0", showMobileModelTool && "max-md:h-32")} />}
     </form>
   );
 }
