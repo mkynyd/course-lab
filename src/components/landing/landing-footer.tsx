@@ -8,6 +8,7 @@ export function LandingFooter() {
         <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-[var(--color-text-secondary)]">
           <Link href="/home"><BrandWordmark /></Link>
           <div className="flex gap-4">
+            <Link href="/technology">技术架构</Link>
             <Link href="/docs">文档</Link>
             <span>© 2026 LumenLab</span>
           </div>

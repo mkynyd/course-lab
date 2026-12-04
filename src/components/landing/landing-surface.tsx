@@ -15,9 +15,9 @@ export function LandingSurface({ signedIn }: { signedIn: boolean }) {
 
   return (
     <div className="min-h-screen bg-[var(--color-bg)]">
-      <LandingNav signedIn={signedIn} startHref={startHref} startLabel={startLabel} />
+      <LandingNav startHref={startHref} startLabel={startLabel} />
       <main>
-        <HeroSection startHref={startHref} startLabel={startLabel} />
+        <HeroSection signedIn={signedIn} />
         <ScenarioStack signedIn={signedIn} />
         <SmartUiSection />
         <section id="how-to" className="scroll-mt-20 border-y border-[var(--color-border-light)]">

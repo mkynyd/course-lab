@@ -38,6 +38,8 @@ interface ChatInputProps {
   onAttachmentsChange?: (files: FileAttachment[]) => void;
   contextHint?: string;
   placeholder?: string;
+  submitLabel?: string;
+  toolsSide?: "top" | "bottom";
   blockedReason?: string;
   model?: string;
   onModelChange?: (model: string) => void;
@@ -140,6 +142,8 @@ export function ChatInput({
   onAttachmentsChange,
   contextHint,
   placeholder = "问点什么",
+  submitLabel = "发送消息",
+  toolsSide = "top",
   blockedReason,
   model,
   onModelChange,
@@ -485,7 +489,8 @@ export function ChatInput({
               </Button>
             </PopoverTrigger>
             <PopoverContent
-              side="top"
+              side={toolsSide}
+              avoidCollisions={toolsSide === "top"}
               align="start"
               sideOffset={8}
               aria-label="添加来源"
@@ -630,7 +635,8 @@ export function ChatInput({
                 disabled={!hasSendableContent || disabled || isSubmitting || Boolean(blockedReason)}
                 variant="primary"
                 className="size-10 shrink-0 rounded-full md:size-9"
-                aria-label="发送消息"
+                aria-label={submitLabel}
+                title={submitLabel}
               >
                 <ArrowUp />
               </Button>
@@ -638,6 +644,7 @@ export function ChatInput({
           </div>
         </div>
       </div>
+      {toolsSide === "bottom" && toolsOpen && <div className="h-20 shrink-0" />}
     </form>
   );
 }

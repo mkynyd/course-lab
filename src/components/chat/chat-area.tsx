@@ -7,6 +7,7 @@ import { useWebSearch } from "@/lib/hooks/use-web-search";
 import type { FileAttachment } from "@/lib/chat/router";
 import { ChatInput } from "@/components/chat/chat-input";
 import { VirtualMessageList } from "@/components/chat/virtual-message-list";
+import { clearLandingDraft, loadLandingDraft } from "@/lib/chat/landing-draft";
 import { onNewChat } from "@/lib/chat/new-chat-event";
 import { TokenUsageBar } from "@/components/chat/token-usage-bar";
 import { ContextBudgetWarning } from "@/components/chat/context-budget-warning";
@@ -21,6 +22,7 @@ import { effectiveWebSearchActive, modelSupportsWebSearch } from "@/lib/chat/mod
 
 interface ChatAreaProps {
   initialModel?: string;
+  restoreLandingDraft?: boolean;
   initialConversationId?: string;
   initialMessages?: Array<{
     id: string;
@@ -42,6 +44,7 @@ interface ChatAreaProps {
 
 export function ChatArea({
   initialModel,
+  restoreLandingDraft = false,
   initialConversationId,
   initialMessages,
 }: ChatAreaProps) {
@@ -88,6 +91,24 @@ export function ChatArea({
     setInputValue((current) => current.trim() ? `${current}\n${text}` : text);
   }, []);
   const [attachments, setAttachments] = useState<FileAttachment[]>([]);
+  const restoredDraft = useRef(false);
+  useEffect(() => {
+    if (!restoreLandingDraft || restoredDraft.current) return;
+    let cancelled = false;
+    void loadLandingDraft().then((stored) => {
+      if (!stored || cancelled) return;
+      restoredDraft.current = true;
+      const { draft, id } = stored;
+      setInputValue((current) => current ? `${draft.content}\n${current}` : draft.content);
+      setAttachments((current) => [...draft.attachments, ...current]);
+      setModel(draft.model);
+      setSelectionMode(draft.selectionMode);
+      setExecutionProfile(draft.executionProfile);
+      setReasoningEffort(draft.reasoningEffort);
+      void clearLandingDraft(id).catch(() => {});
+    }).catch(() => {});
+    return () => { cancelled = true; };
+  }, [restoreLandingDraft, setModel, setSelectionMode, setExecutionProfile, setReasoningEffort]);
   const [userSkillValue, setUserSkillValue] = useState<SkillSelectorValue>("auto");
   const { webSearchActive, toggle: toggleWebSearch } = useWebSearch();
 

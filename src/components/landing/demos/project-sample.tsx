@@ -5,6 +5,7 @@ import { ArrowDownToLine, FileSpreadsheet, FolderOpen, MessageSquareText, Notebo
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { FeatureDetails } from "../feature-details";
 
 const SAMPLE_FILE = "光电效应测量.csv";
 const rows = [
@@ -70,7 +71,7 @@ export function ProjectSample() {
           </span>
           <p className="text-sm font-semibold text-[var(--color-text-primary)] sm:text-base">光电效应实验复盘</p>
         </div>
-        <span className="shrink-0 text-xs text-[var(--color-text-tertiary)]">示例项目</span>
+        <FeatureDetails feature="project" className="shrink-0" />
       </div>
       <div className="mx-4 grid grid-cols-3 gap-1 rounded-xl bg-[var(--color-interaction-hover)] p-1 sm:mx-6">
         {steps.map(({ id, title, icon: Icon }) => (

@@ -1,22 +1,22 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import Link from "next/link";
-import { ArrowDown, ArrowUpRight, BookOpen, FileOutput, Search } from "lucide-react";
+import { ArrowDown, BookOpen, FileOutput, Search } from "lucide-react";
 import { AnimatePresence, motion, useMotionValueEvent, useScroll } from "motion/react";
+import { FeatureDetails } from "./feature-details";
 import { usePrefersReducedMotion } from "./prefers-motion";
 
 const scenarios = [
   {
-    title: "错题复习", icon: BookOpen, href: "/learning", guide: "/docs/user-guide",
+    title: "错题复习", icon: BookOpen, href: "/learning", feature: "learning",
     example: "计算机网络 · 错题本", rows: [["TCP 三次握手", "待复习"], ["滑动窗口与拥塞控制", "已掌握"], ["IP 数据报分片", "待复习"]],
   },
   {
-    title: "深度研究", icon: Search, href: "/research", guide: "/docs/guides/deep-research",
+    title: "深度研究", icon: Search, href: "/research", feature: "research",
     example: "校园建筑如何降低用电峰值？", rows: [["分时用电与负荷转移", "研究问题"], ["建筑群用电监测数据", "证据"], ["调峰策略与适用条件", "报告提纲"]],
   },
   {
-    title: "文档转换", icon: FileOutput, href: "/tools", guide: "/docs/guides/artifacts",
+    title: "文档转换", icon: FileOutput, href: "/tools", feature: "conversion",
     example: "操作系统讲义.pdf", rows: [["提取标题与段落", "文本"], ["解析页表与地址换算", "公式"], ["嵌入进程状态转换图", "图片"]],
   },
 ] as const;
@@ -132,9 +132,7 @@ function ScenarioCard({ item, signedIn }: { item: typeof scenarios[number]; sign
         <h3 className="flex items-center gap-3 text-xl font-semibold text-[var(--color-text-primary)] sm:text-3xl">
           <Icon size={22} strokeWidth={1.7} className="text-[var(--color-accent)]" /> {item.title}
         </h3>
-        <Link href={signedIn ? item.href : item.guide} className="inline-flex items-center gap-1.5 text-sm text-[var(--color-accent)] sm:ml-9 sm:mt-4">
-          {signedIn ? "打开" : "查看用法"} <ArrowUpRight size={16} />
-        </Link>
+        <FeatureDetails feature={item.feature} href={signedIn ? item.href : undefined} className="sm:ml-6 sm:mt-4" />
       </div>
       <div className="min-w-0 rounded-[18px] bg-[var(--color-surface)] p-4 sm:p-6 lg:rounded-[22px]">
         <p className="font-semibold text-[var(--color-text-primary)]">{item.example}</p>

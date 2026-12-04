@@ -4,6 +4,8 @@ import { useSyncExternalStore } from "react";
 import { useTheme } from "@/components/ui/theme-provider";
 import { Sun, Moon, Monitor } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 
 const options = [
   { key: "light" as const, Icon: Sun, label: "浅色" },
@@ -13,7 +15,7 @@ const options = [
 
 const subscribeToHydration = () => () => undefined;
 
-export function ThemeToggle({ className }: { className?: string }) {
+export function ThemeToggle({ className, compact = false }: { className?: string; compact?: boolean }) {
   const { theme = "system", setTheme } = useTheme();
   const mounted = useSyncExternalStore(
     subscribeToHydration,
@@ -22,6 +24,26 @@ export function ThemeToggle({ className }: { className?: string }) {
   );
 
   const selectedTheme = mounted ? theme : "system";
+
+  if (compact) {
+    const ActiveIcon = options.find(({ key }) => key === selectedTheme)?.Icon ?? Monitor;
+    return (
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button variant="ghost" size="icon-sm" aria-label="主题" className={cn("rounded-full", className)}>
+            <ActiveIcon size={16} />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          <DropdownMenuRadioGroup value={selectedTheme} onValueChange={setTheme}>
+            {options.map(({ key, Icon, label }) => (
+              <DropdownMenuRadioItem key={key} value={key}><Icon size={14} />{label}</DropdownMenuRadioItem>
+            ))}
+          </DropdownMenuRadioGroup>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    );
+  }
 
   return (
     <div
