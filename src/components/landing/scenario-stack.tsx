@@ -13,7 +13,7 @@ const KEYS: readonly FeatureKey[] = ["learning", "research", "conversion"];
 const STICKY_TOP = 88;
 const STICKY_STEP = 16;
 
-function StackCard({ feature, index, pinned, isLast, scrollY, approach, cardRef, onOpen }: {
+function StackCard({ feature, index, pinned, isLast, scrollY, approach, stickyTop, cardRef, onOpen }: {
   feature: FeatureKey;
   index: number;
   pinned: boolean;
@@ -21,6 +21,7 @@ function StackCard({ feature, index, pinned, isLast, scrollY, approach, cardRef,
   scrollY: MotionValue<number>;
   /** [滚动起点, 下一卡吸附点]；未测量时为 null */
   approach: [number, number] | null;
+  stickyTop: number;
   cardRef: (el: HTMLElement | null) => void;
   onOpen: () => void;
 }) {
@@ -33,7 +34,7 @@ function StackCard({ feature, index, pinned, isLast, scrollY, approach, cardRef,
   return (
     <motion.article
       ref={cardRef}
-      style={pinned ? { scale: covered ? scale : undefined, top: STICKY_TOP + index * STICKY_STEP } : undefined}
+      style={pinned ? { scale: covered ? scale : undefined, top: stickyTop } : undefined}
       className={cn(
         "relative origin-top overflow-hidden rounded-[24px] bg-[var(--color-panel)] p-5 sm:p-7",
         pinned ? "sticky mb-[38vh]" : "mb-4 sm:mb-5"
@@ -78,17 +79,26 @@ export function ScenarioStack({ signedIn }: { signedIn: boolean }) {
   const { scrollY } = useScroll();
   const els = useRef<(HTMLElement | null)[]>([]);
   const [tops, setTops] = useState<number[]>([]);
+  const [heights, setHeights] = useState<number[]>([]);
   const [viewport, setViewport] = useState(0);
 
   useEffect(() => {
     const measure = () => {
-      setTops(els.current.map((el) => (el ? el.getBoundingClientRect().top + window.scrollY : 0)));
+      const rects = els.current.map((el) => el?.getBoundingClientRect());
+      setTops(rects.map((r) => (r ? r.top + window.scrollY : 0)));
+      setHeights(rects.map((r) => r?.height ?? 0));
       setViewport(window.innerHeight);
     };
     measure();
     window.addEventListener("resize", measure);
     return () => window.removeEventListener("resize", measure);
   }, [pinned]);
+
+  // 堆叠停在视口垂直中部，避免贴顶把标题推出视野
+  const stickyTops = KEYS.map((_, i) => {
+    const h = heights[i] || 460;
+    return Math.max(STICKY_TOP, Math.round((viewport - h) / 2)) + i * STICKY_STEP;
+  });
 
   return (
     <section id="learning-how-to" className="scroll-mt-20 border-b border-[var(--color-border-light)] px-4 py-12 sm:px-8 sm:py-16">
@@ -102,7 +112,7 @@ export function ScenarioStack({ signedIn }: { signedIn: boolean }) {
         <div className="relative mt-6 sm:mt-8">
           {KEYS.map((feature, index) => {
             const nextTop = tops[index + 1];
-            const pinAt = nextTop - (STICKY_TOP + (index + 1) * STICKY_STEP);
+            const pinAt = nextTop - stickyTops[index + 1];
             const approach: [number, number] | null =
               pinned && nextTop ? [pinAt - viewport * 0.55, pinAt] : null;
             return (
@@ -114,6 +124,7 @@ export function ScenarioStack({ signedIn }: { signedIn: boolean }) {
                 isLast={index === KEYS.length - 1}
                 scrollY={scrollY}
                 approach={approach}
+                stickyTop={stickyTops[index]}
                 cardRef={(el) => {
                   els.current[index] = el;
                 }}
@@ -121,7 +132,7 @@ export function ScenarioStack({ signedIn }: { signedIn: boolean }) {
               />
             );
           })}
-          <div aria-hidden="true" className={pinned ? "h-[16vh]" : "h-0"} />
+          <div aria-hidden="true" className={pinned ? "h-[32vh]" : "h-0"} />
         </div>
       </div>
       <ModalCardOverlay
