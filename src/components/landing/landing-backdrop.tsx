@@ -1,8 +1,19 @@
+"use client";
+
+import { useEffect, useState } from "react";
 import StippleGradient from "@/components/react-bits/stipple-gradient";
 
 const colors: [string, string] = ["#0052ff", "#a4edff"];
 
 export function LandingBackdrop() {
+  const [paused, setPaused] = useState(false);
+
+  useEffect(() => {
+    const handle = (event: Event) => setPaused(Boolean((event as CustomEvent).detail));
+    window.addEventListener("lumen:overlay", handle);
+    return () => window.removeEventListener("lumen:overlay", handle);
+  }, []);
+
   return (
     <div aria-hidden="true" className="pointer-events-none fixed inset-0 -z-10 bg-[radial-gradient(ellipse_at_54%_72%,var(--color-accent-soft),transparent_75%)]">
       <div
@@ -21,6 +32,7 @@ export function LandingBackdrop() {
           drift={15}
           speed={0.5}
           seed={6}
+          paused={paused}
         />
       </div>
     </div>

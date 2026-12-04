@@ -10,7 +10,7 @@ export function SmartUiSection() {
         <p className="mt-3 max-w-md text-sm leading-6 text-[var(--color-text-secondary)] sm:text-base sm:leading-7">
           {featureDetails.visual.description}
         </p>
-        <FeatureModalTrigger feature="visual" label="了解交互图示" className="-ml-3 mt-3" />
+        <FeatureModalTrigger feature="visual" label="了解交互图示" className="mt-4" />
       </div>
       <div className="min-w-0 overflow-hidden rounded-[22px] bg-[var(--color-panel)]">
         <SmartUiDemo />

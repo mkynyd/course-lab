@@ -2,9 +2,10 @@
 
 /**
  * Adapted from ReactBits `modal-cards` for LumenLab.
- * Cards expand into a full-screen modal (Apple product-page pattern).
- * Content cards instead of photo cards; project tokens, no borders,
- * flat light hover, focus trap + restore, reduced-motion support.
+ * Apple product-page sheet pattern: the visual stays on the card, a capsule
+ * trigger below opens a detail sheet. The scrim fades dim + blur in place and
+ * the sheet rises with translate + opacity only — no shared-element layout
+ * scaling, so glyphs never stretch mid-transition.
  */
 
 import { motion, AnimatePresence, useReducedMotion } from "motion/react";
@@ -17,12 +18,14 @@ export interface CardData {
   id: string;
   /** Title displayed on the card and modal header */
   title: string;
-  /** Low-saturation hue for the backdrop gradient edge */
+  /** Low-saturation hue kept for callers; scrim stays neutral */
   gradientColor?: string;
-  /** Card face content */
+  /** Card face content (visual / component) */
   face: ReactNode;
   /** Expanded modal body */
   detail: ReactNode;
+  /** Capsule trigger label */
+  triggerLabel?: string;
 }
 
 export interface ModalCardsProps {
@@ -33,10 +36,9 @@ export interface ModalCardsProps {
   ariaLabel?: string;
 }
 
-const SPRING = { type: "spring" as const, stiffness: 300, damping: 30 };
 const EASE = [0.32, 0.72, 0, 1] as const;
 
-function PlusGlyph({ size = 16 }: { size?: number }) {
+function PlusGlyph({ size = 14 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 16 16" fill="none" aria-hidden="true">
       <path d="M8 3V13M3 8H13" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
@@ -52,29 +54,54 @@ function CloseGlyph({ size = 18 }: { size?: number }) {
   );
 }
 
-/**
- * Portal overlay shared by the card grid (shared-element expand) and
- * standalone triggers (fade/scale in place when `shared` is false).
- */
-export function ModalCardOverlay({ card, onClose, shared = true, ariaLabel }: {
+/** Apple 式胶囊触发器：软底药丸 + 实心圆形加号，hover 有明确反馈。 */
+export function CapsuleTrigger({ label, onClick, className }: {
+  label: string;
+  onClick: () => void;
+  className?: string;
+}) {
+  const reduceMotion = useReducedMotion();
+  return (
+    <motion.button
+      type="button"
+      aria-haspopup="dialog"
+      onClick={onClick}
+      whileTap={reduceMotion ? undefined : { scale: 0.97 }}
+      transition={{ duration: 0.12 }}
+      className={cn(
+        "inline-flex h-10 shrink-0 items-center gap-2.5 rounded-full bg-[var(--color-interaction-hover)] pl-4 pr-1.5 text-sm font-medium text-[var(--color-text-primary)] transition-colors hover:bg-[var(--color-accent-soft)] focus-visible:bg-[var(--color-accent-soft)] outline-none",
+        className
+      )}
+    >
+      {label}
+      <span className="grid size-7 place-items-center rounded-full bg-[var(--color-accent)] text-white">
+        <PlusGlyph />
+      </span>
+    </motion.button>
+  );
+}
+
+function Sheet({ card, onClose, ariaLabel }: {
   card: CardData;
   onClose: () => void;
-  shared?: boolean;
   ariaLabel?: string;
 }) {
   const reduceMotion = useReducedMotion();
   const panelRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const restoreRef = useRef<HTMLElement | null>(null);
+  const instant = reduceMotion;
 
   useEffect(() => {
     restoreRef.current = document.activeElement as HTMLElement | null;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     closeRef.current?.focus();
+    window.dispatchEvent(new CustomEvent("lumen:overlay", { detail: true }));
     return () => {
       document.body.style.overflow = previousOverflow;
       restoreRef.current?.focus?.();
+      window.dispatchEvent(new CustomEvent("lumen:overlay", { detail: false }));
     };
   }, []);
 
@@ -104,72 +131,79 @@ export function ModalCardOverlay({ card, onClose, shared = true, ariaLabel }: {
     return () => document.removeEventListener("keydown", handleKey, true);
   }, [onClose]);
 
-  const layout = (key: string) => (shared && !reduceMotion ? `${key}-${card.id}` : undefined);
-  const instant = reduceMotion;
-
-  return createPortal(
-    <AnimatePresence>
+  return (
+    <>
       <motion.div
         key="backdrop"
-        initial={instant ? { opacity: 1 } : { opacity: 0 }}
+        initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
-        exit={instant ? { opacity: 0 } : { opacity: 0 }}
-        transition={instant ? { duration: 0 } : { duration: 0.32, ease: EASE }}
+        exit={instant ? { opacity: 0 } : { opacity: 0, transition: { duration: 0.24, ease: EASE } }}
+        transition={instant ? { duration: 0 } : { duration: 0.36, ease: EASE }}
         onClick={onClose}
-        className="fixed inset-0 z-[90] cursor-pointer backdrop-blur-[8px]"
-        style={{
-          background: `radial-gradient(125% 125% at 50% 10%, color-mix(in srgb, var(--color-bg) 88%, transparent) 40%, ${card.gradientColor || "var(--color-accent-muted)"} 100%)`,
-        }}
+        className="fixed inset-0 z-[90] cursor-pointer backdrop-blur-[14px]"
+        style={{ background: "color-mix(in srgb, var(--color-bg) 66%, transparent)" }}
         role="button"
         aria-label="关闭详情"
         tabIndex={-1}
       />
       <div
         key="stage"
-        className="pointer-events-none fixed inset-0 z-[91] flex items-center justify-center p-4 sm:p-8"
+        className="pointer-events-none fixed inset-0 z-[91] flex items-center justify-center p-3 sm:p-6"
         role="dialog"
         aria-modal="true"
         aria-label={ariaLabel || card.title}
       >
         <motion.div
           ref={panelRef}
-          layoutId={layout("card")}
-          initial={instant ? { opacity: 1 } : shared ? undefined : { opacity: 0, scale: 0.94 }}
-          animate={{ opacity: 1, scale: 1 }}
-          exit={instant ? { opacity: 0 } : shared ? undefined : { opacity: 0, scale: 0.94 }}
-          transition={instant ? { duration: 0 } : SPRING}
+          initial={instant ? { opacity: 1 } : { opacity: 0, y: 64 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={instant ? { opacity: 0 } : { opacity: 0, y: 48, transition: { duration: 0.26, ease: EASE } }}
+          transition={instant ? { duration: 0 } : { duration: 0.44, ease: EASE }}
           onClick={(event) => event.stopPropagation()}
-          className="pointer-events-auto relative flex max-h-[84dvh] w-full max-w-2xl flex-col overflow-hidden rounded-[26px] bg-[var(--color-bg)] shadow-[var(--shadow-pill)] sm:rounded-[32px]"
+          className="pointer-events-auto relative flex max-h-[88dvh] w-full max-w-[52rem] flex-col overflow-hidden rounded-[24px] bg-[var(--color-panel)] shadow-[var(--shadow-pill)] sm:rounded-[28px]"
         >
-          <div className="flex items-start justify-between gap-4 px-6 pb-4 pt-6 sm:px-8 sm:pt-8">
-            <motion.h3
-              layoutId={layout("title")}
-              className="text-2xl font-semibold tracking-tight text-[var(--color-text-primary)] sm:text-3xl"
-            >
+          <div className="flex items-start justify-between gap-4 px-6 pb-4 pt-6 sm:px-8 sm:pt-7">
+            <h3 className="text-2xl font-semibold tracking-tight text-[var(--color-text-primary)] sm:text-[1.75rem]">
               {card.title}
-            </motion.h3>
-            <motion.button
+            </h3>
+            <button
               ref={closeRef}
-              layoutId={layout("icon")}
               type="button"
               onClick={onClose}
               aria-label="关闭详情"
-              className="grid size-9 shrink-0 place-items-center rounded-full bg-[var(--color-interaction-hover)] text-[var(--color-text-secondary)] transition-colors hover:bg-[var(--color-interaction-active)] hover:text-[var(--color-text-primary)]"
+              className="grid size-9 shrink-0 place-items-center rounded-full bg-[var(--color-interaction-hover)] text-[var(--color-text-secondary)] transition-colors hover:bg-[var(--color-interaction-active)] hover:text-[var(--color-text-primary)] outline-none focus-visible:bg-[var(--color-interaction-active)]"
             >
               <CloseGlyph />
-            </motion.button>
+            </button>
           </div>
           <motion.div
-            initial={instant ? { opacity: 1 } : { opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={instant ? { duration: 0 } : { duration: 0.24, delay: 0.1, ease: EASE }}
+            initial={instant ? { opacity: 1 } : { opacity: 0, y: 14 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={instant ? { opacity: 0 } : { opacity: 0, transition: { duration: 0.16 } }}
+            transition={instant ? { duration: 0 } : { duration: 0.36, delay: 0.1, ease: EASE }}
             className="min-h-0 overflow-y-auto px-6 pb-6 sm:px-8 sm:pb-8"
           >
             {card.detail}
           </motion.div>
         </motion.div>
       </div>
+    </>
+  );
+}
+
+/**
+ * Portal overlay. `card` nullable so AnimatePresence can play the exit
+ * (sheet slides down while the scrim blur fades out).
+ */
+export function ModalCardOverlay({ card, onClose, ariaLabel }: {
+  card: CardData | null;
+  onClose: () => void;
+  ariaLabel?: string;
+}) {
+  if (typeof document === "undefined") return null;
+  return createPortal(
+    <AnimatePresence>
+      {card && <Sheet key={card.id} card={card} onClose={onClose} ariaLabel={ariaLabel} />}
     </AnimatePresence>,
     document.body
   );
@@ -177,48 +211,29 @@ export function ModalCardOverlay({ card, onClose, shared = true, ariaLabel }: {
 
 const ModalCards = ({ cards, className, gridClassName, ariaLabel }: ModalCardsProps) => {
   const [selected, setSelected] = useState<CardData | null>(null);
-  const reduceMotion = useReducedMotion();
   const close = useCallback(() => setSelected(null), []);
 
   return (
     <div className={cn("relative w-full", className)}>
       <div className={cn("grid grid-cols-1 gap-4 md:grid-cols-3 sm:gap-5", gridClassName)}>
         {cards.map((card) => (
-          <motion.div
+          <div
             key={card.id}
-            layoutId={reduceMotion ? undefined : `card-${card.id}`}
-            role="button"
-            tabIndex={0}
-            aria-haspopup="dialog"
-            onClick={() => setSelected(card)}
-            onKeyDown={(event) => {
-              if (event.key === "Enter" || event.key === " ") {
-                event.preventDefault();
-                setSelected(card);
-              }
-            }}
-            whileTap={reduceMotion ? undefined : { scale: 0.98 }}
-            transition={SPRING}
-            className="group relative cursor-pointer overflow-hidden rounded-[22px] bg-[var(--color-panel)] p-5 text-left outline-none transition-colors hover:bg-[var(--color-surface)] focus-visible:bg-[var(--color-surface)] sm:p-6"
+            className="group relative flex flex-col overflow-hidden rounded-[22px] bg-[var(--color-panel)] p-5 text-left transition-colors hover:bg-[var(--color-surface)] sm:p-6"
           >
-            <motion.h3
-              layoutId={reduceMotion ? undefined : `title-${card.id}`}
-              className="pr-10 text-lg font-semibold tracking-tight text-[var(--color-text-primary)]"
-            >
+            <h3 className="text-lg font-semibold tracking-tight text-[var(--color-text-primary)]">
               {card.title}
-            </motion.h3>
-            <div className="mt-3">{card.face}</div>
-            <motion.span
-              layoutId={reduceMotion ? undefined : `icon-${card.id}`}
-              aria-hidden="true"
-              className="absolute right-4 top-4 grid size-8 place-items-center rounded-full bg-[var(--color-interaction-hover)] text-[var(--color-text-secondary)] transition-colors group-hover:bg-[var(--color-accent-soft)] group-hover:text-[var(--color-accent)]"
-            >
-              <PlusGlyph />
-            </motion.span>
-          </motion.div>
+            </h3>
+            <div className="mt-3 min-w-0 flex-1">{card.face}</div>
+            <CapsuleTrigger
+              label={card.triggerLabel || "展开详情"}
+              onClick={() => setSelected(card)}
+              className="mt-4 w-fit"
+            />
+          </div>
         ))}
       </div>
-      {selected && <ModalCardOverlay card={selected} onClose={close} ariaLabel={ariaLabel} />}
+      <ModalCardOverlay card={selected} onClose={close} ariaLabel={ariaLabel} />
     </div>
   );
 };

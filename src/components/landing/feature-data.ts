@@ -8,6 +8,7 @@ export const featureDetails = {
     guide: "/docs/guides/agent-mode",
     href: "/chat",
     gradientColor: "#71849c",
+    highlights: ["截图与文件可随提问一起发送", "引用编号可定位到来源段落", "交互图示的读数与图形实时联动"],
   },
   project: {
     title: "从资料到项目成果",
@@ -17,6 +18,7 @@ export const featureDetails = {
     guide: "/docs/guides/projects",
     href: "/projects",
     gradientColor: "#7d8563",
+    highlights: ["资料解析后建立项目内索引", "回答引用限定在当前项目资料", "成果可导出 Markdown 与 Word"],
   },
   learning: {
     title: "错题复习",
@@ -28,6 +30,7 @@ export const featureDetails = {
     gradientColor: "#6f8f6a",
     example: "计算机网络 · 错题本",
     rows: [["TCP 三次握手", "待复习"], ["滑动窗口与拥塞控制", "已掌握"], ["IP 数据报分片", "待复习"]],
+    highlights: ["题面与解析状态长期保留", "掌握状态决定复习节奏", "确认后写入学习日历"],
   },
   research: {
     title: "深度研究",
@@ -39,6 +42,7 @@ export const featureDetails = {
     gradientColor: "#71849c",
     example: "校园建筑如何降低用电峰值？",
     rows: [["分时用电与负荷转移", "研究问题"], ["建筑群用电监测数据", "证据"], ["调峰策略与适用条件", "报告提纲"]],
+    highlights: ["确认范围后才开始检索", "每条证据保留可复查出处", "成文后仍可回到来源核对"],
   },
   conversion: {
     title: "文档转换",
@@ -50,6 +54,7 @@ export const featureDetails = {
     gradientColor: "#a8835a",
     example: "操作系统讲义.pdf",
     rows: [["提取标题与段落", "文本"], ["解析页表与地址换算", "公式"], ["嵌入进程状态转换图", "图片"]],
+    highlights: ["公式保留为可编辑 LaTeX", "图片随章节结构一并导出", "预览确认后再下载完整包"],
   },
   visual: {
     title: "交互图示",
@@ -58,6 +63,7 @@ export const featureDetails = {
     stages: [["生成", "模型给出正文和结构化组件声明"], ["校验", "检查组件、参数和变量引用"], ["渲染", "用工作台内置组件更新图表与读数"]],
     guide: "/docs/guides/intelligent-ui",
     gradientColor: "#8a7fa8",
+    highlights: ["组件声明经过参数校验", "调整参数即更新读数与图形", "示例电路可直接拖动电阻"],
   },
 } as const;
 

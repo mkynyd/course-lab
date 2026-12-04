@@ -2,9 +2,9 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { ArrowDown, ArrowRight, ArrowUpRight } from "lucide-react";
+import { ArrowDown, ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import ModalCards, { ModalCardOverlay, type CardData } from "@/components/react-bits/modal-cards";
+import ModalCards, { ModalCardOverlay, CapsuleTrigger, type CardData } from "@/components/react-bits/modal-cards";
 import { cn } from "@/lib/utils";
 
 import { featureDetails, type FeatureKey } from "./feature-data";
@@ -24,6 +24,14 @@ function FeatureDetailBody({ feature, href }: { feature: FeatureKey; href?: stri
           </li>
         ))}
       </ol>
+      <ul className="mt-5 grid gap-2.5">
+        {detail.highlights.map((point) => (
+          <li key={point} className="flex items-start gap-2.5 text-sm leading-6 text-[var(--color-text-secondary)]">
+            <span aria-hidden="true" className="mt-2 size-1.5 shrink-0 rounded-full bg-[var(--color-accent)]" />
+            {point}
+          </li>
+        ))}
+      </ul>
       <div className="mt-6 flex flex-wrap gap-2">
         {href && <Button asChild className="rounded-full"><Link href={href}>前往工作台 <ArrowRight size={16} /></Link></Button>}
         <Button asChild variant="ghost" className="rounded-full"><Link href={detail.guide}>阅读文档 <ArrowRight size={16} /></Link></Button>
@@ -32,7 +40,7 @@ function FeatureDetailBody({ feature, href }: { feature: FeatureKey; href?: stri
   );
 }
 
-function featureCard(feature: FeatureKey, signedIn: boolean): CardData {
+export function featureCardData(feature: FeatureKey, signedIn: boolean): CardData {
   const detail = featureDetails[feature];
   const sample = "example" in detail ? detail : null;
   return {
@@ -61,7 +69,7 @@ function featureCard(feature: FeatureKey, signedIn: boolean): CardData {
   };
 }
 
-/** Apple 式卡片网格：点卡片放大为详情 modal。 */
+/** Apple 式卡片网格：视觉在上，胶囊按钮展开详情 sheet。 */
 export function FeatureModalCards({ features, signedIn, className, gridClassName }: {
   features: readonly FeatureKey[];
   signedIn: boolean;
@@ -70,7 +78,7 @@ export function FeatureModalCards({ features, signedIn, className, gridClassName
 }) {
   return (
     <ModalCards
-      cards={features.map((feature) => featureCard(feature, signedIn))}
+      cards={features.map((feature) => featureCardData(feature, signedIn))}
       className={className}
       gridClassName={gridClassName}
       ariaLabel="功能详情"
@@ -78,7 +86,7 @@ export function FeatureModalCards({ features, signedIn, className, gridClassName
   );
 }
 
-/** 行内文字触发器：无共享元素，就地放大同一份详情。 */
+/** 行内胶囊触发器：就地展开同一份详情 sheet。 */
 export function FeatureModalTrigger({ feature, signedIn = false, label, className }: {
   feature: FeatureKey;
   signedIn?: boolean;
@@ -89,29 +97,18 @@ export function FeatureModalTrigger({ feature, signedIn = false, label, classNam
   const detail = featureDetails[feature];
   return (
     <>
-      <Button
-        type="button"
-        variant="ghost"
-        size="sm"
-        aria-haspopup="dialog"
-        onClick={() => setOpen(true)}
-        className={cn("rounded-full px-3 text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]", className)}
-      >
-        {label}<ArrowUpRight size={14} className="text-[var(--color-text-tertiary)]" />
-      </Button>
-      {open && (
-        <ModalCardOverlay
-          card={{
-            id: feature,
-            title: detail.title,
-            gradientColor: detail.gradientColor,
-            face: null,
-            detail: <FeatureDetailBody feature={feature} href={signedIn && "href" in detail ? detail.href : undefined} />,
-          }}
-          onClose={() => setOpen(false)}
-          shared={false}
-        />
-      )}
+      <CapsuleTrigger label={label} onClick={() => setOpen(true)} className={cn(className)} />
+      <ModalCardOverlay
+        card={open ? {
+          id: feature,
+          title: detail.title,
+          gradientColor: detail.gradientColor,
+          face: null,
+          detail: <FeatureDetailBody feature={feature} href={signedIn && "href" in detail ? detail.href : undefined} />,
+        } : null}
+        onClose={() => setOpen(false)}
+        ariaLabel="功能详情"
+      />
     </>
   );
 }

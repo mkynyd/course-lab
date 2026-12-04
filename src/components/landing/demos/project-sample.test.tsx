@@ -5,7 +5,14 @@ import { ProjectSample } from "./project-sample";
 vi.mock("motion/react", () => ({
   AnimatePresence: ({ children }: { children: React.ReactNode }) => children,
   useReducedMotion: () => true,
-  motion: { div: ({ children }: { children: React.ReactNode }) => <div>{children}</div> },
+  motion: {
+    div: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
+    button: ({ children, whileTap, transition, ...rest }: React.ButtonHTMLAttributes<HTMLButtonElement> & { whileTap?: unknown; transition?: unknown }) => {
+      void whileTap;
+      void transition;
+      return <button {...rest}>{children}</button>;
+    },
+  },
 }));
 
 afterEach(() => {

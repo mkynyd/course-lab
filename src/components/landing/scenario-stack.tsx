@@ -1,0 +1,134 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { ArrowDown } from "lucide-react";
+import { motion, useScroll, useTransform, type MotionValue } from "motion/react";
+import { ModalCardOverlay, CapsuleTrigger } from "@/components/react-bits/modal-cards";
+import { featureCardData, featureDetails, type FeatureKey } from "./feature-details";
+import { Reveal } from "./reveal";
+import { useMediaQuery, usePrefersReducedMotion } from "./prefers-motion";
+import { cn } from "@/lib/utils";
+
+const KEYS: readonly FeatureKey[] = ["learning", "research", "conversion"];
+const STICKY_TOP = 88;
+const STICKY_STEP = 16;
+
+function StackCard({ feature, index, pinned, isLast, scrollY, approach, cardRef, onOpen }: {
+  feature: FeatureKey;
+  index: number;
+  pinned: boolean;
+  isLast: boolean;
+  scrollY: MotionValue<number>;
+  /** [滚动起点, 下一卡吸附点]；未测量时为 null */
+  approach: [number, number] | null;
+  cardRef: (el: HTMLElement | null) => void;
+  onOpen: () => void;
+}) {
+  const covered = pinned && !isLast && approach !== null;
+  const scale = useTransform(scrollY, covered && approach ? approach : [0, 1], [1, covered ? 0.94 : 1]);
+  const shade = useTransform(scrollY, covered && approach ? approach : [0, 1], [0, covered ? 0.55 : 0]);
+  const detail = featureDetails[feature];
+  const sample = "example" in detail ? detail : null;
+
+  return (
+    <motion.article
+      ref={cardRef}
+      style={pinned ? { scale: covered ? scale : undefined, top: STICKY_TOP + index * STICKY_STEP } : undefined}
+      className={cn(
+        "relative origin-top overflow-hidden rounded-[24px] bg-[var(--color-panel)] p-5 sm:p-7",
+        pinned ? "sticky mb-[38vh]" : "mb-4 sm:mb-5"
+      )}
+    >
+      <p className="text-xs font-medium tracking-wide text-[var(--color-text-tertiary)]">0{index + 1}</p>
+      <h3 className="mt-1.5 text-xl font-semibold tracking-tight text-[var(--color-text-primary)] sm:text-2xl">
+        {detail.title}
+      </h3>
+      <p className="mt-2 max-w-2xl text-sm leading-6 text-[var(--color-text-secondary)]">{detail.tagline}</p>
+      {sample && (
+        <div className="mt-4 rounded-[14px] bg-[var(--color-surface)] p-4 sm:mt-5">
+          <p className="text-sm font-semibold text-[var(--color-text-primary)]">{sample.example}</p>
+          <ul className="mt-2 text-sm text-[var(--color-text-secondary)]">
+            {sample.rows.map(([label, kind]) => (
+              <li key={label} className="flex items-center justify-between gap-3 border-t border-[var(--color-border-light)] py-2">
+                <span className="min-w-0 truncate">{label}</span>
+                <span className="shrink-0 text-xs">{kind}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      <CapsuleTrigger label="展开详情" onClick={onOpen} className="mt-5" />
+      {covered && (
+        <motion.div
+          aria-hidden="true"
+          style={{ opacity: shade }}
+          className="pointer-events-none absolute inset-0 bg-[var(--color-bg)]"
+        />
+      )}
+    </motion.article>
+  );
+}
+
+/** 滚动堆叠场景段：sticky 卡片随滚动依次覆盖，被盖卡片缩放压暗。 */
+export function ScenarioStack({ signedIn }: { signedIn: boolean }) {
+  const reduceMotion = usePrefersReducedMotion();
+  const roomy = useMediaQuery("(min-width: 1024px) and (min-height: 620px)");
+  const pinned = roomy && !reduceMotion;
+  const [open, setOpen] = useState<FeatureKey | null>(null);
+  const { scrollY } = useScroll();
+  const els = useRef<(HTMLElement | null)[]>([]);
+  const [tops, setTops] = useState<number[]>([]);
+  const [viewport, setViewport] = useState(0);
+
+  useEffect(() => {
+    const measure = () => {
+      setTops(els.current.map((el) => (el ? el.getBoundingClientRect().top + window.scrollY : 0)));
+      setViewport(window.innerHeight);
+    };
+    measure();
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
+  }, [pinned]);
+
+  return (
+    <section id="learning-how-to" className="scroll-mt-20 border-b border-[var(--color-border-light)] px-4 py-12 sm:px-8 sm:py-16">
+      <div className="mx-auto max-w-6xl">
+        <Reveal className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+          <h2 className="text-3xl font-semibold tracking-tight text-[var(--color-text-primary)] sm:text-4xl">学习、研究与文档</h2>
+          <a href="#smart-ui" className="inline-flex items-center gap-1.5 text-sm text-[var(--color-accent)] transition-colors hover:text-[var(--color-accent-hover)]">
+            体验交互图示 <ArrowDown size={15} />
+          </a>
+        </Reveal>
+        <div className="relative mt-6 sm:mt-8">
+          {KEYS.map((feature, index) => {
+            const nextTop = tops[index + 1];
+            const pinAt = nextTop - (STICKY_TOP + (index + 1) * STICKY_STEP);
+            const approach: [number, number] | null =
+              pinned && nextTop ? [pinAt - viewport * 0.55, pinAt] : null;
+            return (
+              <StackCard
+                key={feature}
+                feature={feature}
+                index={index}
+                pinned={pinned}
+                isLast={index === KEYS.length - 1}
+                scrollY={scrollY}
+                approach={approach}
+                cardRef={(el) => {
+                  els.current[index] = el;
+                }}
+                onOpen={() => setOpen(feature)}
+              />
+            );
+          })}
+          <div aria-hidden="true" className={pinned ? "h-[16vh]" : "h-0"} />
+        </div>
+      </div>
+      <ModalCardOverlay
+        card={open ? featureCardData(open, signedIn) : null}
+        onClose={() => setOpen(null)}
+        ariaLabel="功能详情"
+      />
+    </section>
+  );
+}
