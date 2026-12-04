@@ -6,6 +6,7 @@ import { useChat } from "@/lib/hooks/use-chat";
 import { useWebSearch } from "@/lib/hooks/use-web-search";
 import type { FileAttachment } from "@/lib/chat/router";
 import { ChatInput } from "@/components/chat/chat-input";
+import { ChatBottomOverlay } from "@/components/chat/chat-bottom-overlay";
 import { VirtualMessageList } from "@/components/chat/virtual-message-list";
 import { clearLandingDraft, loadLandingDraft } from "@/lib/chat/landing-draft";
 import { onNewChat } from "@/lib/chat/new-chat-event";
@@ -232,28 +233,25 @@ export function ChatArea({
           </div>
         </div>
       ) : (
-        <VirtualMessageList
-          messages={messages}
-          intelligentUIStream={intelligentUIStream}
-          onIntelligentDraft={onIntelligentDraft}
-          onSkillFollowUp={handleSkillFollowUp}
-        />
-      )}
-
-      {/* Token 用量条（移动端底部显示） */}
-      {usage && (
-        <div className="px-4 py-1.5 border-t border-[var(--color-border-light)] md:hidden">
-          <TokenUsageBar
-            used={usage.totalTokens}
-            cacheHit={usage.cacheHitTokens}
+        <div className="relative flex min-h-0 flex-1 flex-col">
+          <VirtualMessageList
+            messages={messages}
+            intelligentUIStream={intelligentUIStream}
+            onIntelligentDraft={onIntelligentDraft}
+            onSkillFollowUp={handleSkillFollowUp}
           />
+          <ChatBottomOverlay>
+            {usage && (
+              <div className="px-4 py-1.5 md:hidden">
+                <TokenUsageBar
+                  used={usage.totalTokens}
+                  cacheHit={usage.cacheHitTokens}
+                />
+              </div>
+            )}
+            {composer}
+          </ChatBottomOverlay>
         </div>
-      )}
-
-      {messages.length > 0 && (
-        <>
-          {composer}
-        </>
       )}
     </div>
   );

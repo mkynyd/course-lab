@@ -340,6 +340,23 @@ describe("ChatInput 附件部分接受（F-2）", () => {
     expect(notice).toHaveTextContent("two.txt");
     expect(notice).toHaveTextContent("单次最多上传 50 个文件");
   });
+
+  it("opens the tools popover from a focused editor without morphing the dock", async () => {
+    const user = userEvent.setup();
+    render(<ChatInput onSend={vi.fn()} />);
+    const input = screen.getByRole("textbox");
+    await user.click(input);
+    expect(input).toHaveFocus();
+
+    // 几何恒定契约：聚焦/开面板都不允许给坞加 morph 标记，
+    // 加号与发送钮位置在 iOS tap 的 pointerdown→click 之间不得移动。
+    const dock = input.closest(".chat-composer") as HTMLElement;
+    expect(dock).not.toHaveAttribute("data-expanded");
+
+    await user.click(screen.getByRole("button", { name: "更多输入选项" }));
+    expect(await screen.findByText("拍照")).toBeInTheDocument();
+    expect(dock).not.toHaveAttribute("data-expanded");
+  });
 });
 
 describe("ChatInput 发送幂等（F-3）", () => {

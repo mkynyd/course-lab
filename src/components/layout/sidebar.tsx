@@ -196,9 +196,10 @@ const WORKSPACE_NAV_PILL_SPRING = {
 const WORKSPACE_NAV_BUTTON_CLASS = cn(
   "relative [&[data-active=true]]:bg-transparent",
   "text-[var(--color-text-secondary)]",
-  "[&[data-active=true]]:text-[var(--color-accent-contrast)] [&[data-active=true]_svg]:text-[var(--color-accent-contrast)] [&[data-active=true]_svg]:opacity-100",
-  "[&[data-active=false]]:hover:bg-[var(--color-accent-soft)] [&[data-active=false]]:hover:text-[var(--color-accent)]",
-  "[&[data-active=false]]:active:bg-[var(--color-accent-muted)]"
+  // 选中态＝浅灰填充（滑动 pill）+ 文字加深 + 图标强调色，不用实心品牌蓝底。
+  "[&[data-active=true]]:text-[var(--color-text-primary)] [&[data-active=true]_svg]:text-[var(--color-accent)] [&[data-active=true]_svg]:opacity-100",
+  "[&[data-active=false]]:hover:bg-[var(--color-surface-hover)] [&[data-active=false]]:hover:text-[var(--color-text-primary)]",
+  "[&[data-active=false]]:active:bg-[var(--color-surface-active)]"
 );
 
 export function Sidebar({
@@ -479,9 +480,11 @@ export function Sidebar({
 
       <aside
         className={cn(
-          "fixed inset-y-0 left-0 z-50 flex w-[min(20rem,85vw)] flex-col overflow-hidden",
+          "sidebar-drawer fixed inset-y-0 left-0 z-50 flex w-[min(20rem,85vw)] flex-col overflow-hidden",
           "border-r border-[var(--color-border-light)] bg-[var(--sidebar)]",
-          "transition-[transform,width,opacity,visibility] duration-300 ease-[cubic-bezier(0.25,1,0.5,1)] motion-reduce:transition-none",
+          // Tailwind v4 的 translate-* 走独立 translate 属性，过渡列表必须包含它，
+          // 否则抽屉瞬移而内容/模糊条慢半拍。
+          "transition-[transform,translate,width,opacity,visibility] duration-300 ease-[cubic-bezier(0.25,1,0.5,1)] motion-reduce:transition-none",
           mobileOpen
             ? "visible translate-x-0"
             : "invisible -translate-x-full",
@@ -587,7 +590,7 @@ export function Sidebar({
               transition={
                 reduceMotion ? { duration: 0 } : WORKSPACE_NAV_PILL_SPRING
               }
-              className="pointer-events-none absolute left-0 top-0 rounded-md bg-[var(--color-accent)]"
+              className="pointer-events-none absolute left-0 top-0 rounded-md bg-[var(--color-interaction-active)]"
               aria-hidden
             />
           )}

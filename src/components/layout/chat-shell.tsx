@@ -78,15 +78,11 @@ export function ChatShell({
               />
               <div
                 className={cn(
-                  "flex min-w-0 flex-1 flex-col overflow-hidden",
-                  "transition-transform duration-300 ease-[cubic-bezier(0.25,1,0.5,1)] motion-reduce:transition-none",
-                  // 移动端抽屉展开时，内容区整体右移（ChatGPT 式视差推动）
-                  mobileSidebarOpen && "max-lg:translate-x-[min(20rem,85vw)]"
+                  "flex min-w-0 flex-1 flex-col overflow-hidden"
                 )}
               >
                 {!isInsideProject && (
                   <MobileFloatingNav
-                    learningNavigationVisible={learningNavigationVisible}
                     mobileSidebarOpen={mobileSidebarOpen}
                     onMenuToggle={toggleSidebar}
                   />

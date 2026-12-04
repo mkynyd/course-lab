@@ -1,6 +1,5 @@
 "use client";
 
-import { ProgressiveBlur } from "@/components/ui/progressive-blur";
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ArrowDown } from "lucide-react";
 import { MessageBubble } from "@/components/chat/message-bubble";
@@ -186,7 +185,7 @@ export function VirtualMessageList({
 
   return (
     <div className="relative flex min-h-0 flex-1 flex-col">
-      <div ref={parentRef} className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain bg-[var(--color-bg)] pb-12 sm:pb-14">
+      <div ref={parentRef} className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain bg-[var(--color-bg)] pb-36 sm:pb-32">
         {messages.length === 0 ? (
           <div className="flex h-full flex-col items-center justify-center gap-3 px-6 text-center">
             <p className="text-sm font-medium text-[var(--color-text-primary)]">
@@ -224,7 +223,6 @@ export function VirtualMessageList({
           </button>
         )}
       </div>
-      <ProgressiveBlur direction="bottom" className="absolute inset-x-0 bottom-0 z-[5] h-10 sm:h-12" />
     </div>
   );
 }

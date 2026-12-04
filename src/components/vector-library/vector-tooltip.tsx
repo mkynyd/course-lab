@@ -28,7 +28,7 @@ export function VectorTooltip({ state }: { state: VectorTooltipState }) {
       role="tooltip"
       className={cn(
         "fixed z-[100] max-w-xs rounded-[var(--radius-sm)]",
-        "bg-[var(--color-control-menu)] px-3 py-2 shadow-[var(--shadow-float)]",
+        "bg-[var(--color-control-menu)] px-3 py-2 shadow-[var(--shadow-pill)]",
         "pointer-events-none select-none text-left"
       )}
       style={{

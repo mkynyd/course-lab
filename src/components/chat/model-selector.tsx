@@ -287,7 +287,7 @@ export function ModelSelector({
         </Button>
       </DialogTrigger>}
       <DialogContent
-        className="chat-composer-sheet top-auto bottom-0 left-0 max-h-[85dvh] max-w-none -translate-x-0 -translate-y-0 gap-2 overflow-y-auto rounded-t-[24px] rounded-b-none border-0 p-0 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-[var(--shadow-input)] sm:max-w-none"
+        className="chat-composer-sheet top-auto bottom-0 left-0 max-h-[85dvh] max-w-none -translate-x-0 -translate-y-0 gap-2 overflow-y-auto rounded-t-[24px] rounded-b-none border-0 p-0 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-none sm:max-w-none"
         aria-describedby={undefined}
       >
         <div aria-hidden className="mx-auto mt-2 h-1 w-9 rounded-full bg-[var(--color-border-light)]" />

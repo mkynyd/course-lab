@@ -147,7 +147,7 @@ export function ProjectSidebar({
 
   return (
     <SidebarProvider defaultOpen className="h-full min-h-0 w-full overflow-hidden">
-    <div className={cn("flex h-full w-full min-w-0 flex-col overflow-hidden bg-sidebar text-sidebar-foreground backdrop-blur-[var(--glass-blur)]", className)}>
+    <div className={cn("flex h-full w-full min-w-0 flex-col overflow-hidden bg-sidebar text-sidebar-foreground", className)}>
       <SidebarHeader className="shrink-0 px-3 pb-2 pt-3">
         <div className="flex min-w-0 items-center gap-1.5">
           <Button

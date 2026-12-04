@@ -102,7 +102,7 @@ export function ArtifactLibrary({
       }}
     >
       <div
-	        className={`flex h-full w-full max-w-4xl flex-col bg-[var(--color-panel)] shadow-[var(--shadow-float)] backdrop-blur-[var(--glass-blur)] transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none ${
+	        className={`flex h-full w-full max-w-4xl flex-col bg-[var(--color-panel)] transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none ${
           visible ? "translate-x-0" : "translate-x-full"
         }`}
       >
