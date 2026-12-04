@@ -1,6 +1,7 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { useId, useSyncExternalStore } from "react";
+import { motion } from "motion/react";
 import { useTheme } from "@/components/ui/theme-provider";
 import { Sun, Moon, Monitor } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -24,6 +25,7 @@ export function ThemeToggle({ className, compact = false }: { className?: string
   );
 
   const selectedTheme = mounted ? theme : "system";
+  const pillId = useId();
 
   if (compact) {
     const ActiveIcon = options.find(({ key }) => key === selectedTheme)?.Icon ?? Monitor;
@@ -65,12 +67,19 @@ export function ThemeToggle({ className, compact = false }: { className?: string
             aria-label={label}
             onClick={() => setTheme(key)}
             className={cn(
-              "flex h-9 w-9 items-center justify-center rounded-full transition-[background-color,color,transform] duration-150 active:scale-[0.96] sm:h-8 sm:w-8",
+              "relative isolate flex h-9 w-9 items-center justify-center rounded-full transition-[color,transform] duration-150 active:scale-[0.96] sm:h-8 sm:w-8",
               active
-                ? "bg-[var(--color-panel)] text-[var(--color-text-primary)] shadow-[0_0_0_0.5px_rgb(15_23_42/0.03),0_1px_2px_rgb(15_23_42/0.05),0_2px_6px_rgb(15_23_42/0.06),0_6px_14px_rgb(15_23_42/0.07)] dark:shadow-[0_0_0_0.5px_rgb(255_255_255/0.05),0_1px_2px_rgb(0_0_0/0.26),0_2px_6px_rgb(0_0_0/0.24),0_6px_14px_rgb(0_0_0/0.22),inset_0_1px_0_rgb(255_255_255/0.06)]"
+                ? "text-[var(--color-text-primary)]"
                 : "text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]"
             )}
           >
+            {active && (
+              <motion.span
+                layoutId={pillId}
+                transition={{ type: "spring", stiffness: 520, damping: 40 }}
+                className="absolute inset-0 -z-10 rounded-full bg-[var(--color-panel)] shadow-[0_0_0_0.5px_rgb(15_23_42/0.03),0_1px_2px_rgb(15_23_42/0.05),0_2px_6px_rgb(15_23_42/0.06),0_6px_14px_rgb(15_23_42/0.07)] dark:shadow-[0_0_0_0.5px_rgb(255_255_255/0.05),0_1px_2px_rgb(0_0_0/0.26),0_2px_6px_rgb(0_0_0/0.24),0_6px_14px_rgb(0_0_0/0.22),inset_0_1px_0_rgb(255_255_255/0.06)]"
+              />
+            )}
             <Icon size={14} strokeWidth={2} />
           </button>
         );

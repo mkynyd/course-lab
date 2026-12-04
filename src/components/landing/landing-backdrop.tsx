@@ -42,8 +42,8 @@ export function LandingBackdrop() {
         <StippleGradient
           colors={colors}
           backgroundColor="#ffffff"
-          levels={12}
-          pixelSize={0.5}
+          levels={7}
+          pixelSize={2}
           warp={2.5}
           scale={2}
           layers={6}
