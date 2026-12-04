@@ -1,7 +1,7 @@
 "use client";
 
 import { createElement, useEffect, useRef, useState } from "react";
-import { ArrowUp, Camera, Globe, Image as ImageIcon, Paperclip, Plus, Sparkles, StopCircle, X } from "lucide-react";
+import { ArrowUp, Camera, Gauge, Globe, Image as ImageIcon, Paperclip, Plus, Sparkles, StopCircle, X } from "lucide-react";
 import type { FileAttachment } from "@/lib/chat/router";
 import {
   ACCEPT_ATTRIBUTE,
@@ -40,6 +40,7 @@ interface ChatInputProps {
   placeholder?: string;
   submitLabel?: string;
   toolsSide?: "top" | "bottom";
+  modelInMobileTools?: boolean;
   blockedReason?: string;
   model?: string;
   onModelChange?: (model: string) => void;
@@ -144,6 +145,7 @@ export function ChatInput({
   placeholder = "问点什么",
   submitLabel = "发送消息",
   toolsSide = "top",
+  modelInMobileTools = false,
   blockedReason,
   model,
   onModelChange,
@@ -186,6 +188,8 @@ export function ChatInput({
   const latestDraft = useRef({ value: "", attachments });
   const [internalValue, setInternalValue] = useState("");
   const [toolsOpen, setToolsOpen] = useState(false);
+  const [mobileModelOpen, setMobileModelOpen] = useState(false);
+  const showMobileModelTool = Boolean(modelInMobileTools && model && onModelChange);
   // 附件校验的非阻断提示：自动消隐，不阻塞输入与发送。
   const [attachmentNotice, setAttachmentNotice] = useState<string[]>([]);
   useEffect(() => {
@@ -537,6 +541,22 @@ export function ChatInput({
                   文件
                 </Button>
               </div>
+              {showMobileModelTool && (
+                <div className="mt-1.5 border-t border-[var(--color-border-light)] pt-1 md:hidden">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    disabled={disabled || isStreaming}
+                    onClick={() => {
+                      setToolsOpen(false);
+                      setMobileModelOpen(true);
+                    }}
+                    className="h-10 w-full justify-start gap-3 rounded-[10px] px-2 text-[13px] font-normal"
+                  >
+                    <Gauge size={18} strokeWidth={1.8} /> 模型与思考
+                  </Button>
+                </div>
+              )}
               {((onWebSearchToggle && webSearchSupported) || onSkillChange) && (
                 <div className="my-2 h-px bg-[var(--color-border-light)]" />
               )}
@@ -616,7 +636,10 @@ export function ChatInput({
                 onReasoningEffortChange={onReasoningEffortChange}
                 availableModels={availableModels}
                 disabled={isStreaming || disabled}
-                compact
+                compact={toolsSide === "top"}
+                hideMobileTrigger={showMobileModelTool}
+                mobileDialogOpen={showMobileModelTool ? mobileModelOpen : undefined}
+                onMobileDialogOpenChange={showMobileModelTool ? setMobileModelOpen : undefined}
               />
             )}
             {isStreaming ? (
@@ -644,7 +667,7 @@ export function ChatInput({
           </div>
         </div>
       </div>
-      {toolsSide === "bottom" && toolsOpen && <div className="h-20 shrink-0" />}
+      {toolsSide === "bottom" && toolsOpen && <div className={cn("h-20 shrink-0", showMobileModelTool && "max-md:h-32")} />}
     </form>
   );
 }
