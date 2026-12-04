@@ -15,6 +15,7 @@ import { attachmentIconFor } from "@/lib/files/attachment-icon";
 import { formatFileSize } from "@/lib/files/format-file-size";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
+import { ProgressiveBlur } from "@/components/ui/progressive-blur";
 import { Textarea } from "@/components/ui/textarea";
 import { ModelSelector } from "@/components/chat/model-selector";
 import { SkillSelector, type SkillSelectorValue } from "@/components/chat/skill-selector";
@@ -40,7 +41,6 @@ interface ChatInputProps {
   placeholder?: string;
   submitLabel?: string;
   toolsSide?: "top" | "bottom";
-  modelInMobileTools?: boolean;
   blockedReason?: string;
   model?: string;
   onModelChange?: (model: string) => void;
@@ -145,7 +145,6 @@ export function ChatInput({
   placeholder = "问点什么",
   submitLabel = "发送消息",
   toolsSide = "top",
-  modelInMobileTools = false,
   blockedReason,
   model,
   onModelChange,
@@ -189,7 +188,7 @@ export function ChatInput({
   const [internalValue, setInternalValue] = useState("");
   const [toolsOpen, setToolsOpen] = useState(false);
   const [mobileModelOpen, setMobileModelOpen] = useState(false);
-  const showMobileModelTool = Boolean(modelInMobileTools && model && onModelChange);
+  const showMobileModelTool = Boolean(model && onModelChange);
   // 附件校验的非阻断提示：自动消隐，不阻塞输入与发送。
   const [attachmentNotice, setAttachmentNotice] = useState<string[]>([]);
   useEffect(() => {
@@ -254,6 +253,7 @@ export function ChatInput({
 
   function handleKeyDown(e: React.KeyboardEvent<HTMLTextAreaElement>) {
     if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+      if (window.matchMedia?.("(width < 48rem) and (pointer: coarse)").matches) return;
       e.preventDefault();
       handleSubmit(e);
     }
@@ -391,8 +391,9 @@ export function ChatInput({
     <form
       onSubmit={handleSubmit}
       autoComplete="off"
-      className="mx-auto flex w-full max-w-[48rem] shrink-0 flex-col gap-2 bg-transparent px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2 sm:px-4 sm:pb-4"
+      className="relative mx-auto flex w-full max-w-[48rem] shrink-0 flex-col gap-2 bg-transparent px-3 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-1 md:px-4 md:pb-4 md:pt-2"
     >
+      <ProgressiveBlur direction="bottom" className="absolute inset-x-3 bottom-full h-4 sm:inset-x-4 sm:h-5" />
       {blockedReason && (
         <div className="flex min-h-7 flex-wrap items-center justify-between gap-2 rounded-[var(--radius-md)] bg-[var(--color-warning-muted)] px-2 py-1 text-[var(--color-warning)]">
           <span className="min-w-0 truncate text-xs">{blockedReason}</span>
@@ -427,6 +428,7 @@ export function ChatInput({
         </p>
       )}
       <div
+        data-expanded={hasSendableContent || mobileModelOpen || undefined}
         className="workbench-input-dock chat-composer relative bg-[var(--color-control)]"
         onDragEnter={handleDragEnter}
         onDragOver={handleDragOver}
@@ -479,14 +481,14 @@ export function ChatInput({
           onChange={(event) => addFiles(event.target.files)}
         />
 
-        <div className="flex min-h-14 items-center gap-2 px-1.5 py-1.5 md:min-h-[3.75rem] md:gap-2.5 md:px-3 md:py-3">
+        <div className="chat-composer-layout flex items-center gap-2.5 px-3 py-3 md:min-h-[3.75rem]">
           <Popover open={toolsOpen} onOpenChange={setToolsOpen}>
             <PopoverTrigger asChild>
               <Button
                 type="button"
                 variant="ghost"
                 disabled={disabled || isStreaming}
-                className="size-10 shrink-0 rounded-full bg-[var(--color-panel-muted)] text-[var(--color-text-secondary)] md:size-9"
+                className="chat-composer-add size-10 shrink-0 rounded-full text-[var(--color-text-secondary)] md:size-9 md:bg-[var(--color-panel-muted)]"
                 aria-label="更多输入选项"
               >
                 <Plus />
@@ -602,13 +604,14 @@ export function ChatInput({
             </PopoverContent>
           </Popover>
 
-          <div className="flex min-h-9 flex-1 items-center">
+          <div className="chat-composer-writing flex min-h-9 min-w-0 flex-1 items-center">
             <Textarea
               ref={textareaRef}
               aria-label="消息内容"
               value={currentValue}
               onChange={(e) => updateValue(e.target.value)}
               onKeyDown={handleKeyDown}
+              enterKeyHint="enter"
               onPaste={handlePaste}
               placeholder={placeholder}
               rows={1}
@@ -623,31 +626,38 @@ export function ChatInput({
             />
           </div>
 
-          <div className="flex shrink-0 items-center gap-1.5">
+          <div className="chat-composer-actions flex shrink-0 items-center gap-1.5">
             {model && onModelChange && (
-              <ModelSelector
-                model={model}
-                onChange={onModelChange}
-                selectionMode={selectionMode}
-                onSelectionModeChange={onSelectionModeChange}
-                executionProfile={executionProfile}
-                onExecutionProfileChange={onExecutionProfileChange}
-                reasoningEffort={reasoningEffort}
-                onReasoningEffortChange={onReasoningEffortChange}
-                availableModels={availableModels}
-                disabled={isStreaming || disabled}
-                compact={toolsSide === "top"}
-                hideMobileTrigger={showMobileModelTool}
-                mobileDialogOpen={showMobileModelTool ? mobileModelOpen : undefined}
-                onMobileDialogOpenChange={showMobileModelTool ? setMobileModelOpen : undefined}
-              />
+              <div
+                className="chat-composer-model"
+                onPointerDown={(event) => {
+                  // Keep an empty mobile editor expanded until the model trigger receives its click.
+                  if (event.pointerType === "touch" && document.activeElement === textareaRef.current) event.preventDefault();
+                }}
+              >
+                <ModelSelector
+                  model={model}
+                  onChange={onModelChange}
+                  selectionMode={selectionMode}
+                  onSelectionModeChange={onSelectionModeChange}
+                  executionProfile={executionProfile}
+                  onExecutionProfileChange={onExecutionProfileChange}
+                  reasoningEffort={reasoningEffort}
+                  onReasoningEffortChange={onReasoningEffortChange}
+                  availableModels={availableModels}
+                  disabled={isStreaming || disabled}
+                  compact={toolsSide === "top"}
+                  mobileDialogOpen={mobileModelOpen}
+                  onMobileDialogOpenChange={setMobileModelOpen}
+                />
+              </div>
             )}
             {isStreaming ? (
               <Button
                 type="button"
                 onClick={onStop}
                 variant="destructive"
-                className="size-10 shrink-0 rounded-full md:size-9"
+                className="chat-composer-submit size-10 shrink-0 rounded-full md:size-9"
                 aria-label="停止生成"
               >
                 <StopCircle />
@@ -657,7 +667,7 @@ export function ChatInput({
                 type="submit"
                 disabled={!hasSendableContent || disabled || isSubmitting || Boolean(blockedReason)}
                 variant="primary"
-                className="size-10 shrink-0 rounded-full md:size-9"
+                className="chat-composer-submit size-10 shrink-0 rounded-full md:size-9"
                 aria-label={submitLabel}
                 title={submitLabel}
               >

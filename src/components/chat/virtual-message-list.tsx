@@ -1,5 +1,6 @@
 "use client";
 
+import { ProgressiveBlur } from "@/components/ui/progressive-blur";
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ArrowDown } from "lucide-react";
 import { MessageBubble } from "@/components/chat/message-bubble";
@@ -184,43 +185,46 @@ export function VirtualMessageList({
   }, []);
 
   return (
-    <div ref={parentRef} className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain bg-[var(--color-bg)] pb-4">
-      {messages.length === 0 ? (
-        <div className="flex h-full flex-col items-center justify-center gap-3 px-6 text-center">
-          <p className="text-sm font-medium text-[var(--color-text-primary)]">
-            开始一段对话
-          </p>
-          <p className="max-w-sm text-xs leading-5 text-[var(--color-text-tertiary)]">
-            在下方输入你的问题或任务，AI 会结合当前项目资料给出回答。附件、快捷任务和上下文都从这里发起。
-          </p>
+    <div className="relative flex min-h-0 flex-1 flex-col">
+      <div ref={parentRef} className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain bg-[var(--color-bg)] pb-12 sm:pb-14">
+        {messages.length === 0 ? (
+          <div className="flex h-full flex-col items-center justify-center gap-3 px-6 text-center">
+            <p className="text-sm font-medium text-[var(--color-text-primary)]">
+              开始一段对话
+            </p>
+            <p className="max-w-sm text-xs leading-5 text-[var(--color-text-tertiary)]">
+              在下方输入你的问题或任务，AI 会结合当前项目资料给出回答。附件、快捷任务和上下文都从这里发起。
+            </p>
+          </div>
+        ) : null}
+        <div ref={contentRef} className="w-full">
+          {messages.map((message) => (
+            <Bubble
+              key={message.id}
+              message={message}
+              onSaveArtifact={onSaveArtifact}
+              onSkillFollowUp={onSkillFollowUp}
+              intelligentUIStream={intelligentUIStream}
+              onIntelligentDraft={onIntelligentDraft}
+            />
+          ))}
         </div>
-      ) : null}
-      <div ref={contentRef} className="w-full">
-        {messages.map((message) => (
-          <Bubble
-            key={message.id}
-            message={message}
-            onSaveArtifact={onSaveArtifact}
-            onSkillFollowUp={onSkillFollowUp}
-            intelligentUIStream={intelligentUIStream}
-            onIntelligentDraft={onIntelligentDraft}
-          />
-        ))}
+        {pinned && (
+          <button
+            onClick={() => {
+              scrollToBottom(true);
+              pinnedRef.current = false;
+              setPinned(false);
+              userAtBottomRef.current = true;
+            }}
+            className="fixed bottom-28 right-5 z-20 flex size-10 items-center justify-center rounded-full border border-[var(--color-border-light)] bg-[var(--color-control)] text-[var(--color-text-secondary)] transition-[background-color,color,transform] duration-150 hover:bg-[var(--color-interaction-hover)] hover:text-[var(--color-text-primary)] active:scale-[0.97] sm:right-8"
+            aria-label="滚动到底部"
+          >
+            <ArrowDown size={16} strokeWidth={2} aria-hidden="true" />
+          </button>
+        )}
       </div>
-      {pinned && (
-        <button
-          onClick={() => {
-            scrollToBottom(true);
-            pinnedRef.current = false;
-            setPinned(false);
-            userAtBottomRef.current = true;
-          }}
-          className="fixed bottom-28 right-5 z-20 flex size-10 items-center justify-center rounded-full border border-[var(--color-border-light)] bg-[var(--color-control)] text-[var(--color-text-secondary)] transition-[background-color,color,transform] duration-150 hover:bg-[var(--color-interaction-hover)] hover:text-[var(--color-text-primary)] active:scale-[0.97] sm:right-8"
-          aria-label="滚动到底部"
-        >
-          <ArrowDown size={16} strokeWidth={2} aria-hidden="true" />
-        </button>
-      )}
+      <ProgressiveBlur direction="bottom" className="absolute inset-x-0 bottom-0 z-[5] h-10 sm:h-12" />
     </div>
   );
 }

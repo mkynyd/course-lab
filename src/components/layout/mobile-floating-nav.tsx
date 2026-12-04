@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useLayoutEffect, useRef, useState } from "react";
 import { PanelLeftOpen } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
+import { ProgressiveBlur } from "@/components/ui/progressive-blur";
 import { cn } from "@/lib/utils";
 
 interface MobileFloatingNavProps {
@@ -103,11 +104,12 @@ export function MobileFloatingNav({
       transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
       className="pointer-events-none fixed inset-x-0 top-3 z-40 grid grid-cols-[2.75rem_minmax(0,1fr)_2.75rem] items-center gap-1 px-3 lg:hidden"
     >
+      <ProgressiveBlur direction="top" className="absolute inset-x-0 -top-3 h-[5.5rem]" />
       <button
         type="button"
         onClick={onMenuToggle}
         className={cn(
-          "pointer-events-auto inline-flex size-11 items-center justify-center rounded-full",
+          "pointer-events-auto relative inline-flex size-11 items-center justify-center rounded-full",
           "bg-[var(--color-panel)] text-[var(--color-text-secondary)] shadow-[var(--shadow-pill)]",
           "transition-[background-color,color,transform] duration-200 ease-[cubic-bezier(0.26,1.24,0.42,1)] hover:text-[var(--color-text-primary)] active:scale-[0.96] focus-visible:bg-[var(--color-interaction-hover)] focus-visible:outline-none motion-reduce:transition-none"
         )}

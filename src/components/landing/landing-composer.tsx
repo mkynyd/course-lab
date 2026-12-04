@@ -22,7 +22,6 @@ export function LandingComposer({ signedIn }: { signedIn: boolean }) {
     <div className="relative z-10 mx-auto w-full max-w-[48rem] text-left" data-landing-composer>
       <ChatInput
         toolsSide="bottom"
-        modelInMobileTools
         submitLabel={signedIn ? "在工作台继续" : "登录后继续"}
         onSend={async (content, attachments) => {
           setError("");

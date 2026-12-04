@@ -108,7 +108,7 @@ describe("ChatInput", () => {
       />
     );
 
-    // 模型在输入坞右侧常驻，不再藏进加号面板。
+    // 输入时可直接选模型，窄屏收起时也能从加号打开。
     expect(screen.getAllByRole("button", { name: "选择模型" }).length).toBeGreaterThan(0);
     await user.click(screen.getByRole("button", { name: "更多输入选项" }));
 
@@ -118,7 +118,8 @@ describe("ChatInput", () => {
     expect(within(sources).getByRole("button", { name: "文件" })).toBeInTheDocument();
     expect(within(sources).getByRole("button", { name: "关闭联网搜索" })).toHaveTextContent("默认开启");
     expect(within(sources).getByText("智能方式")).toBeInTheDocument();
-    expect(within(sources).queryByText("模型与思考")).not.toBeInTheDocument();
+    await user.click(within(sources).getByRole("button", { name: "模型与思考" }));
+    expect(await screen.findByRole("dialog", { name: "模型与思考" })).toBeInTheDocument();
   });
 
   it("appends pasted image files as attachments with a local preview", () => {

@@ -1,0 +1,58 @@
+.root {
+  --blur-flow: to bottom;
+  --blur-tint: var(--color-bg);
+  pointer-events: none;
+}
+
+.root[data-direction='top'] { --blur-flow: to top; }
+.root[data-direction='left'] { --blur-flow: to left; }
+.root[data-tint='overlay'] {
+  --blur-tint: var(--color-overlay);
+  transition: left 300ms cubic-bezier(0.25, 1, 0.5, 1);
+}
+
+.root[data-tint='overlay']:not([data-inactive]) {
+  left: calc(min(20rem, 85vw) - 1rem);
+}
+
+.root > span {
+  position: absolute;
+  inset: 0;
+  backdrop-filter: blur(var(--blur-radius));
+  transition: backdrop-filter 300ms ease-out;
+}
+
+.root > span:nth-child(1) {
+  --blur-radius: 1px;
+  mask-image: linear-gradient(var(--blur-flow), transparent 4%, #000 25%, transparent 48%);
+}
+
+.root > span:nth-child(2) {
+  --blur-radius: 3px;
+  mask-image: linear-gradient(var(--blur-flow), transparent 21%, #000 46%, transparent 68%);
+}
+
+.root > span:nth-child(3) {
+  --blur-radius: 6px;
+  mask-image: linear-gradient(var(--blur-flow), transparent 43%, #000 68%, transparent 90%);
+}
+
+.root > span:nth-child(4) {
+  --blur-radius: 10px;
+  mask-image: linear-gradient(var(--blur-flow), transparent 63%, #000 93%);
+}
+
+.root::after {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(var(--blur-flow), transparent 25%, color-mix(in srgb, var(--blur-tint) 23%, transparent));
+  transition: opacity 300ms ease-out;
+  content: "";
+}
+
+.root[data-inactive] > span { --blur-radius: 0px; }
+.root[data-inactive]::after { opacity: 0; }
+
+@media (prefers-reduced-motion: reduce) {
+  .root[data-tint='overlay'], .root > span, .root::after { transition: none; }
+}

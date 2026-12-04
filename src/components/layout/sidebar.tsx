@@ -1,5 +1,6 @@
 "use client";
 
+import { ProgressiveBlur } from "@/components/ui/progressive-blur";
 import { useCallback, useEffect, useLayoutEffect, useState, useRef } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import { signOut, useSession } from "next-auth/react";
@@ -457,16 +458,16 @@ export function Sidebar({
       <button
         type="button"
         className={cn(
-          "fixed inset-0 z-40 bg-[var(--color-overlay)] transition-opacity duration-300 ease-out lg:hidden motion-reduce:transition-none",
-          mobileOpen
-            ? "pointer-events-auto opacity-100"
-            : "pointer-events-none opacity-0"
+          "fixed inset-0 z-40 bg-transparent lg:hidden",
+          mobileOpen ? "pointer-events-auto" : "pointer-events-none"
         )}
         onClick={onClose}
         aria-label="关闭侧边栏遮罩"
         aria-hidden={!mobileOpen}
         tabIndex={mobileOpen ? 0 : -1}
-      />
+      >
+        <ProgressiveBlur direction="left" active={mobileOpen} tone="overlay" className="absolute inset-0" />
+      </button>
 
       <aside
         className={cn(
