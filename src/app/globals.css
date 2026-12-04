@@ -139,6 +139,8 @@
   --shadow-card: none;
   --shadow-panel: none;
   --shadow-pill: 0 1px 2px oklch(0.145 0 0 / 0.05), 0 4px 12px oklch(0.145 0 0 / 0.04);
+  /* 玻璃浮面抬升：0.5px 描边影 + 四层递进细浅阴影，与落地页卡面同一资产。 */
+  --shadow-lift: 0 0 0 0.5px rgb(15 23 42 / 0.03), 0 1px 2px rgb(15 23 42 / 0.04), 0 3px 8px rgb(15 23 42 / 0.05), 0 10px 24px rgb(15 23 42 / 0.06), 0 24px 48px rgb(15 23 42 / 0.05);
   /* 工作台唯一玻璃材质：半透明填充 + 背景模糊，供输入坞与移动抽屉共用。 */
   --material-blur: 20px;
   --material-saturate: 1.2;
@@ -278,6 +280,7 @@
   --shadow-card: none;
   --shadow-panel: none;
   --shadow-pill: 0 1px 2px oklch(0 0 0 / 0.22), 0 4px 12px oklch(0 0 0 / 0.16);
+  --shadow-lift: 0 0 0 0.5px rgb(255 255 255 / 0.04), 0 1px 2px rgb(0 0 0 / 0.24), 0 3px 8px rgb(0 0 0 / 0.22), 0 10px 24px rgb(0 0 0 / 0.2), 0 24px 48px rgb(0 0 0 / 0.18), inset 0 1px 0 rgb(255 255 255 / 0.06);
   --material-blur: 20px;
   --material-saturate: 1.2;
   --material-fill: 78%;
@@ -1269,19 +1272,19 @@ pre code {
   opacity: 1;
 }
 
-/* 移动抽屉：半透明材质覆盖内容（不推内容），边缘交给渐进式模糊条分隔。 */
+/* 移动抽屉：纯背景模糊材质覆盖内容（不推内容），低填充+强模糊，边缘交给渐进式模糊条分隔。 */
 @media (width < 64rem) {
   .sidebar-drawer {
     border-right: 0;
-    background: color-mix(in srgb, var(--sidebar) 86%, transparent);
-    -webkit-backdrop-filter: blur(var(--material-blur)) saturate(var(--material-saturate));
-    backdrop-filter: blur(var(--material-blur)) saturate(var(--material-saturate));
+    background: color-mix(in srgb, var(--sidebar) 62%, transparent);
+    -webkit-backdrop-filter: blur(calc(var(--material-blur) * 2)) saturate(var(--material-saturate));
+    backdrop-filter: blur(calc(var(--material-blur) * 2)) saturate(var(--material-saturate));
   }
 }
 
 /* Keep dock actions transparent at rest. The desktop composer restores pointer feedback below. */
 .workbench-input-dock {
-  box-shadow: none;
+  box-shadow: var(--shadow-lift);
 }
 
 .workbench-input-dock button[data-variant="ghost"]:not([aria-pressed="true"]):not([aria-expanded="true"]):not(:disabled) {
@@ -1302,10 +1305,11 @@ pre code {
 
 .chat-composer {
   border-radius: 30px;
-  /* 半透明材质：背后消息文本经底部渐进式模糊后再透过坞面，无描边无投影。 */
+  /* 半透明材质：背后消息文本经底部渐进式模糊后再透过坞面；无描边，多层细浅阴影抬升。 */
   background: color-mix(in srgb, var(--color-control) var(--material-fill), transparent);
   -webkit-backdrop-filter: blur(var(--material-blur)) saturate(var(--material-saturate));
   backdrop-filter: blur(var(--material-blur)) saturate(var(--material-saturate));
+  box-shadow: var(--shadow-lift);
   transition: border-radius 260ms var(--composer-ease);
 }
 
@@ -1402,7 +1406,7 @@ pre code {
 }
 
 .chat-composer-popover {
-  box-shadow: none;
+  box-shadow: var(--shadow-lift);
   transform-origin: var(--radix-popper-transform-origin, center);
 }
 

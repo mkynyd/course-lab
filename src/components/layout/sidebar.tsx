@@ -473,7 +473,9 @@ export function Sidebar({
           tone="overlay"
           className={cn(
             "absolute inset-y-0 right-0",
-            mobileOpen ? "left-[min(20rem,85vw)]" : "left-full"
+            // 关闭态 left-0（visibility 隐藏）：left 与面板 translate 同曲线同duration，
+            // 模糊条全程恰好覆盖暴露区 [面板右缘, 视口右缘]，刚性跟随无拼接感。
+            mobileOpen ? "left-[min(20rem,85vw)]" : "left-0"
           )}
         />
       </button>

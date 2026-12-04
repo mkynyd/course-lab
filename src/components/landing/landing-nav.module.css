@@ -2,7 +2,9 @@
   position: relative;
   isolation: isolate;
   border: 1px solid color-mix(in srgb, var(--color-border-light) 52%, var(--color-accent) 8%);
-  background: color-mix(in srgb, var(--color-panel) 78%, transparent);
+  background: color-mix(in srgb, var(--color-panel) 48%, transparent);
+  -webkit-backdrop-filter: blur(8px) saturate(1.16);
+  backdrop-filter: blur(8px) saturate(1.16);
   box-shadow: 0 7px 22px rgb(18 44 78 / 0.08), inset 0 1px 0 rgb(255 255 255 / 0.3);
 }
 
@@ -20,7 +22,7 @@
 }
 
 :global(.dark) .glass {
-  background: color-mix(in srgb, var(--color-panel) 74%, transparent);
+  background: color-mix(in srgb, var(--color-panel) 44%, transparent);
   box-shadow: 0 7px 22px rgb(0 0 0 / 0.18), inset 0 1px 0 rgb(213 230 255 / 0.15);
 }
 

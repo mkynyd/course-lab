@@ -4,8 +4,8 @@
 
 应用内部动效遵循克制动效原则：只用于解释状态变化，尊重 `prefers-reduced-motion`。
 
-- 移动抽屉为半透明材质覆盖（`--sidebar` 86% 混透 + 材质模糊），不推移内容；暴露条由 ProgressiveBlur（direction left）分隔，抽屉无右边框。面板位移走 Tailwind v4 独立 `translate` 属性，过渡属性列表必须包含 `translate`（300ms `cubic-bezier(0.25,1,0.5,1)`），与模糊条 `left` 过渡同曲线同步。
-- 移动端主导航唯一入口为抽屉：顶部悬浮层只保留菜单按钮（含顶部渐进式模糊），不再渲染模式胶囊；桌面端由侧边栏承担模式切换。
+- 移动抽屉为纯背景模糊材质覆盖（`--sidebar` 62% 混透 + `blur(calc(var(--material-blur)*2))`），不推移内容；暴露条由 ProgressiveBlur（direction left）分隔，抽屉无右边框。面板位移走 Tailwind v4 独立 `translate` 属性，过渡属性列表必须包含 `translate`（300ms `cubic-bezier(0.25,1,0.5,1)`）；模糊条关闭态 `left-0`（visibility 隐藏），`left` 与面板同曲线，全程只覆盖暴露区 [面板右缘, 视口右缘]，无独立拼接动画。
+- 移动端主导航唯一入口为抽屉：顶部悬浮层只保留菜单按钮（不做顶部渐进式模糊），不再渲染模式胶囊；桌面端由侧边栏承担模式切换。
 - 工作台导航选中态统一为浅灰填充（`interaction-active` 滑动 pill）+ 文字加深 + 图标强调色；实心品牌蓝只留给主操作按钮。
 
 ## Composer and Settings
@@ -13,7 +13,7 @@
 聊天输入区与设置以 ChatGPT 的桌面/Mobbin iOS 结构为参照，但只沿用 LumenLab 现有框架与颜色 token，不改变整体设计语言。
 
 - 桌面与移动端输入坞都保持单行且几何恒定：桌面 60px 高、移动端 56px 高；圆角分别为 30px / 28px，等于高度一半，静止态为完整胶囊；左侧加号、中间输入框、右侧圆形发送按钮。聚焦只改变文本对齐（居中→左对齐），不移动任何控件——iOS 上 tap 的 pointerdown 与 click 之间目标位移或消失会导致点击丢失。移动端模型入口收进加号 Popover（「模型与思考」行），不在坞内占位。输入行垂直居中，placeholder 与各控件共享同一视觉中线；placeholder 额外右移 2px 拉开与光标的距离，输入行 16px 字号 / 24px 行高，textarea 横向溢出裁剪避免触发滚动条；桌面端坞内加号保留 hover 浅底反馈。
-- 输入坞材质为半透明玻璃：`color-mix(control, --material-fill)` 填充 + `blur(--material-blur) saturate(--material-saturate)` 背景模糊，无描边、无投影。对话态输入坞与用量条置于贴底 overlay（`ChatBottomOverlay`），消息滚动区全高铺到视口底并预留底部 padding；单一 ProgressiveBlur 从坞顶向上 5rem 渐隐分隔组件与文本区，禁止在列表容器内另加短模糊带或硬分隔线。
+- 输入坞材质为半透明玻璃：`color-mix(control, --material-fill)` 填充 + `blur(--material-blur) saturate(--material-saturate)` 背景模糊，无描边、`--shadow-lift` 多层细浅阴影抬升（加号 Popover 与模型 sheet 同资产）。对话态输入坞与用量条置于贴底 overlay（`ChatBottomOverlay`），消息滚动区全高铺到视口底并预留底部 padding；单一 ProgressiveBlur 从坞顶向上 5rem 渐隐分隔组件与文本区，禁止在列表容器内另加短模糊带或硬分隔线。
 - 移动端加号打开紧凑 Popover：3 个附件 tile（拍照/照片/文件）+「模型与思考」+「联网搜索（默认开启）」+「智能方式（Skill 自动）」，高度约 240px，不再占用半屏底部 sheet。
 - 联网检索默认可用，由模型根据问题决定是否调用；Skill 由服务端路由/模型自动选择，用户不需要在提问前指定。
 - 对话创建时先用首条消息生成确定性标题，首轮回答后再后台精修；模型拒答或输出空泛标题时保留确定性标题，不写入数据库。会话支持右键手动重命名。

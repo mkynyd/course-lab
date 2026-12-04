@@ -2,7 +2,6 @@
 
 import { PanelLeftOpen } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
-import { ProgressiveBlur } from "@/components/ui/progressive-blur";
 import { cn } from "@/lib/utils";
 
 interface MobileFloatingNavProps {
@@ -15,7 +14,7 @@ interface MobileFloatingNavProps {
  *  - 只渲染在移动端（lg:hidden）；桌面端由侧边栏承担模式切换
  *  - 不占据文档流高度，悬浮在内容上方，纵向空间全部留给正文
  *  - 项目内部页面（/projects/[id]）有自己的顶栏，由布局层决定不渲染本组件
- *  - 顶部渐进式模糊让胶囊按钮与滚过的正文分离，不用硬分隔线
+ *  - 菜单按钮以 shadow-pill 与滚过的正文分离，顶部不做渐进式模糊
  */
 export function MobileFloatingNav({
   onMenuToggle,
@@ -30,7 +29,6 @@ export function MobileFloatingNav({
       transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
       className="pointer-events-none fixed inset-x-0 top-3 z-40 flex items-center px-3 lg:hidden"
     >
-      <ProgressiveBlur direction="top" className="absolute inset-x-0 -top-3 h-[5.5rem]" />
       <button
         type="button"
         onClick={onMenuToggle}
