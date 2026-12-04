@@ -1,12 +1,12 @@
 .glass {
   position: relative;
   isolation: isolate;
-  border: 1px solid color-mix(in srgb, var(--color-border-light) 76%, var(--color-accent) 8%);
+  border: 1px solid color-mix(in srgb, var(--color-border-light) 52%, var(--color-accent) 8%);
   background: linear-gradient(142deg,
-    color-mix(in srgb, var(--color-panel) 73%, transparent),
-    color-mix(in srgb, color-mix(in srgb, var(--color-panel) 80%, var(--color-accent-soft)) 70%, transparent));
+    color-mix(in srgb, var(--color-panel) 48%, transparent),
+    color-mix(in srgb, color-mix(in srgb, var(--color-panel) 80%, var(--color-accent-soft)) 44%, transparent));
   backdrop-filter: blur(8px) saturate(1.16);
-  box-shadow: 0 7px 22px rgb(18 44 78 / 0.08), inset 0 1px 0 rgb(255 255 255 / 0.38);
+  box-shadow: 0 7px 22px rgb(18 44 78 / 0.08), inset 0 1px 0 rgb(255 255 255 / 0.3);
 }
 
 .glass::after {
