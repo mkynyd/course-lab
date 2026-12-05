@@ -2,9 +2,9 @@
 
 import { useEffect } from "react";
 
-function waitForImages() {
+function waitForImages(surface: Element) {
   return Promise.all(
-    Array.from(document.images).map((image) => {
+    Array.from(surface.querySelectorAll("img")).map((image) => {
       if (image.complete) return Promise.resolve();
       return new Promise<void>((resolve) => {
         image.addEventListener("load", () => resolve(), { once: true });
@@ -14,10 +14,10 @@ function waitForImages() {
   );
 }
 
-function waitForMermaid() {
+function waitForMermaid(surface: Element) {
   return new Promise<void>((resolve) => {
     const check = () => {
-      if (!document.querySelector('[data-render-state="pending"]')) {
+      if (!surface.querySelector('[data-render-state="pending"]')) {
         resolve();
         return;
       }
@@ -29,12 +29,14 @@ function waitForMermaid() {
 
 export function ExportReadyMarker() {
   useEffect(() => {
+    const surface = document.querySelector("[data-export-print]");
+    if (!surface) return;
     let cancelled = false;
     delete document.documentElement.dataset.exportReady;
     void (async () => {
       await document.fonts?.ready;
-      await waitForImages();
-      await waitForMermaid();
+      await waitForImages(surface);
+      await waitForMermaid(surface);
       if (!cancelled) {
         document.documentElement.dataset.exportReady = "true";
       }

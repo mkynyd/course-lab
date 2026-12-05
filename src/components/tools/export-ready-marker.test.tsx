@@ -13,7 +13,7 @@ describe("ExportReadyMarker", () => {
       value: { ready: Promise.resolve() },
     });
 
-    render(<ExportReadyMarker />);
+    render(<><aside><span data-render-state="pending" /></aside><main data-export-print><ExportReadyMarker /></main></>);
 
     await waitFor(() => {
       expect(document.documentElement.dataset.exportReady).toBe("true");

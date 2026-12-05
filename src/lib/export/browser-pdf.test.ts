@@ -73,7 +73,7 @@ describe("renderMarkdownPdf", () => {
     expect(mocks.route).toHaveBeenCalledWith("**/*", expect.any(Function));
     expect(mocks.goto).toHaveBeenCalledWith(
       "http://localhost:3000/tools/conversion-1?print=1",
-      { waitUntil: "networkidle", timeout: 60_000 }
+      { waitUntil: "domcontentloaded", timeout: 60_000 }
     );
     expect(mocks.waitForFunction).toHaveBeenCalledWith(
       expect.any(Function),
@@ -122,7 +122,7 @@ describe("renderMarkdownPdf", () => {
 
     expect(mocks.goto).toHaveBeenCalledWith(
       "http://localhost:3000/tools/conversion-1?print=1",
-      { waitUntil: "networkidle", timeout: 60_000 }
+      { waitUntil: "domcontentloaded", timeout: 60_000 }
     );
     expect(mocks.abort).toHaveBeenCalledWith("blockedbyclient");
     expect(mocks.continue).not.toHaveBeenCalled();

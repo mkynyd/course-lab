@@ -65,7 +65,7 @@ export async function renderAuthenticatedPrintPdf(input: AuthenticatedPrintPdfIn
     const page = await context.newPage();
     const printUrl = new URL(input.printPath, trustedOrigin);
     await page.goto(printUrl.toString(), {
-      waitUntil: "networkidle",
+      waitUntil: "domcontentloaded",
       timeout: 60_000,
     });
     try {
