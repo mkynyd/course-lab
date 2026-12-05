@@ -120,6 +120,8 @@ describe("SettingsPanel token usage", () => {
     render(<SettingsPanel />);
 
     // Sidebar tabs should be visible
+    expect(screen.getByText("Theme toggle")).toBeInTheDocument();
+    expect(screen.queryByRole("tab", { name: "外观" })).not.toBeInTheDocument();
     expect(screen.getByText("服务访问")).toBeInTheDocument();
     expect(screen.getByText("用量统计")).toBeInTheDocument();
     expect(screen.getByText("个性化")).toBeInTheDocument();
@@ -396,7 +398,7 @@ describe("PersonalizationSection persistence", () => {
 
     const nameInput = await screen.findByDisplayValue("殷同学");
     fireEvent.change(nameInput, { target: { value: "切页前的名字" } });
-    fireEvent.click(screen.getByRole("tab", { name: "外观" }));
+    fireEvent.click(screen.getByRole("tab", { name: "账号安全" }));
 
     await waitFor(() => {
       expect(mocks.fetch).toHaveBeenCalledWith(

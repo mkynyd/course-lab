@@ -14,7 +14,6 @@ import {
   Database,
   KeyRound,
   LogOut,
-  Palette,
   Shield,
   ShieldCheck,
   SlidersHorizontal,
@@ -36,8 +35,7 @@ export type SettingsTabId =
   | "alpha"
   | "tokens"
   | "personalization"
-  | "security"
-  | "appearance";
+  | "security";
 type TabId = SettingsTabId;
 const TOKEN_CHART_COLORS = {
   hit: "color-mix(in oklch, var(--color-accent) 24%, var(--color-surface))",
@@ -113,10 +111,9 @@ export function SettingsPanel({
     { id: "alpha", label: "服务访问", icon: KeyRound },
     { id: "tokens", label: "用量统计", icon: Database },
     { id: "personalization", label: "个性化", icon: SlidersHorizontal },
-    { id: "security", label: "账号安全", icon: Shield },
-    { id: "appearance", label: "外观", icon: Palette }
+    { id: "security", label: "账号安全", icon: Shield }
   ];
-  // 分组参照 ChatGPT 设置页：账户 / 服务 / 应用
+  // 主题在目录直接切换，只有多项设置进入详情。
   const tabGroups = [
     {
       id: "account",
@@ -129,11 +126,6 @@ export function SettingsPanel({
       id: "service",
       label: "服务",
       items: tabs.filter((item) => item.id === "alpha" || item.id === "tokens")
-    },
-    {
-      id: "app",
-      label: "应用",
-      items: tabs.filter((item) => item.id === "appearance")
     }
   ];
   const activeTab = tabs.find((item) => item.id === tab) ?? tabs[0];
@@ -238,6 +230,7 @@ export function SettingsPanel({
               </div>
             </section>
           ))}
+          <ThemeToggle settingsRow />
         </div>
 
         <section className="px-3 pb-4 pt-2">
@@ -312,7 +305,6 @@ export function SettingsPanel({
           {tab === "tokens" && <TokensSection />}
           {tab === "personalization" && <PersonalizationSection />}
           {tab === "security" && <SecuritySection />}
-          {tab === "appearance" && <AppearanceSection />}
         </div>
       </div>
     </div>
@@ -1133,22 +1125,6 @@ function TokensSection() {
       ) : (
         <p className="text-sm text-[var(--color-error)]">加载失败</p>
       )}
-    </SectionShell>
-  );
-}
-
-function AppearanceSection() {
-  return (
-    <SectionShell id="settings-panel-appearance" title="外观">
-      <div className="flex items-center justify-between gap-4 py-4">
-        <div>
-          <p className="text-sm font-medium text-[var(--color-text-primary)]">
-            主题
-          </p>
-
-        </div>
-        <ThemeToggle showLabels />
-      </div>
     </SectionShell>
   );
 }

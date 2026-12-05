@@ -3,7 +3,7 @@
 import { useId, useSyncExternalStore } from "react";
 import { motion } from "motion/react";
 import { useTheme } from "@/components/ui/theme-provider";
-import { Sun, Moon, Monitor } from "lucide-react";
+import { Sun, Moon, Monitor, ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -16,7 +16,7 @@ const options = [
 
 const subscribeToHydration = () => () => undefined;
 
-export function ThemeToggle({ className, compact = false, showLabels = false }: { showLabels?: boolean; className?: string; compact?: boolean }) {
+export function ThemeToggle({ className, compact = false, settingsRow = false }: { settingsRow?: boolean; className?: string; compact?: boolean }) {
   const { theme = "system", setTheme } = useTheme();
   const mounted = useSyncExternalStore(
     subscribeToHydration,
@@ -27,19 +27,25 @@ export function ThemeToggle({ className, compact = false, showLabels = false }: 
   const selectedTheme = mounted ? theme : "system";
   const pillId = useId();
 
-  if (compact) {
-    const ActiveIcon = options.find(({ key }) => key === selectedTheme)?.Icon ?? Monitor;
+  if (compact || settingsRow) {
+    const active = options.find(({ key }) => key === selectedTheme) ?? options[1];
+    const ActiveIcon = active.Icon;
     return (
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button variant="ghost" size="icon-sm" aria-label="主题" className={cn("rounded-full", className)}>
+          <Button variant="ghost" size={settingsRow ? "sm" : "icon-sm"} aria-label={settingsRow ? `主题，当前${active.label}` : "主题"} className={cn(settingsRow ? "h-12 w-full justify-start gap-3 px-4 text-sm font-normal sm:h-9 sm:px-2.5" : "rounded-full", className)}>
             <ActiveIcon size={16} />
+            {settingsRow && <>
+              <span className="flex-1 text-left">主题</span>
+              <span className="text-[var(--color-text-secondary)]">{active.label}</span>
+              <ChevronDown size={14} />
+            </>}
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
           <DropdownMenuRadioGroup value={selectedTheme} onValueChange={setTheme}>
             {options.map(({ key, Icon, label }) => (
-              <DropdownMenuRadioItem key={key} value={key}><Icon size={14} />{label}</DropdownMenuRadioItem>
+              <DropdownMenuRadioItem key={key} value={key} className="min-h-11 sm:min-h-8"><Icon size={14} />{label}</DropdownMenuRadioItem>
             ))}
           </DropdownMenuRadioGroup>
         </DropdownMenuContent>
@@ -68,7 +74,6 @@ export function ThemeToggle({ className, compact = false, showLabels = false }: 
             onClick={() => setTheme(key)}
             className={cn(
               "relative isolate flex h-9 w-9 items-center justify-center rounded-full transition-[color,transform] duration-150 active:scale-[0.96] sm:h-8 sm:w-8",
-              showLabels && "min-h-11 w-auto gap-1 px-2 sm:w-auto",
               active
                 ? "text-[var(--color-text-primary)]"
                 : "text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]"
@@ -82,7 +87,6 @@ export function ThemeToggle({ className, compact = false, showLabels = false }: 
               />
             )}
             <Icon size={14} strokeWidth={2} />
-            {showLabels && <span className="text-sm">{label}</span>}
           </button>
         );
       })}
