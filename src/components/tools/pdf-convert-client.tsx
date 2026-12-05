@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Check, Download, Folder, PageEdit, Refresh } from "iconoir-react";
@@ -58,7 +59,7 @@ function parseEvent(line: string): Record<string, unknown> | null {
 }
 
 export function PdfConvertClient({ conversions }: PdfConvertClientProps) {
-  useConversions(conversions);
+  const { data: history = conversions } = useConversions(conversions);
   const queryClient = useQueryClient();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [stage, setStage] = useState<Stage>("idle");
@@ -543,6 +544,23 @@ export function PdfConvertClient({ conversions }: PdfConvertClientProps) {
               {pageCount > 0 ? `${pageCount} 页，` : ""}
               {formatBytes(fileSize)}
             </p>
+          </section>
+        )}
+        {!result && !selectedFile && !isConverting && history.length > 0 && (
+          <section aria-labelledby="conversion-history" className="mt-6 lg:hidden">
+            <h2 id="conversion-history" className="mb-2 text-sm font-medium">转换记录</h2>
+            <ul>
+              {history.map((item) => (
+                <li key={item.id}>
+                  <Link href={`/tools/${item.id}`} className="flex min-h-11 items-center justify-between gap-3 rounded-lg py-2 text-sm hover:bg-[var(--color-surface-hover)]">
+                    <span className="min-w-0 break-words">{item.title || item.originalName}</span>
+                    <time dateTime={item.createdAt} className="shrink-0 text-xs text-[var(--color-text-secondary)]">
+                      {new Date(item.createdAt).toLocaleDateString("zh-CN")}
+                    </time>
+                  </Link>
+                </li>
+              ))}
+            </ul>
           </section>
         )}
       </div>
