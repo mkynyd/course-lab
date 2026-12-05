@@ -31,14 +31,16 @@ export function ThemeToggle({ className, compact = false, settingsRow = false }:
     const active = options.find(({ key }) => key === selectedTheme) ?? options[1];
     const ActiveIcon = active.Icon;
     return (
-      <DropdownMenu>
+      <DropdownMenu modal={!settingsRow}>
         <DropdownMenuTrigger asChild>
           <Button variant="ghost" size={settingsRow ? "sm" : "icon-sm"} aria-label={settingsRow ? `主题，当前${active.label}` : "主题"} className={cn(settingsRow ? "h-12 w-full justify-start gap-3 px-4 text-sm font-normal sm:h-9 sm:px-2.5" : "rounded-full", className)}>
             <ActiveIcon size={16} />
             {settingsRow && <>
               <span className="flex-1 text-left">主题</span>
-              <span className="text-[var(--color-text-secondary)]">{active.label}</span>
-              <ChevronDown size={14} />
+              <span className="inline-flex items-center gap-1 rounded-full border border-[var(--color-border-light)] bg-[var(--color-interaction-hover)] px-2.5 py-1 text-[var(--color-text-primary)]">
+                {active.label}
+                <ChevronDown size={14} aria-hidden />
+              </span>
             </>}
           </Button>
         </DropdownMenuTrigger>

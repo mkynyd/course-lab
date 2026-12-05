@@ -15,6 +15,8 @@ const buttonVariants = cva(
           "bg-background hover:bg-[var(--color-interaction-hover)] hover:text-foreground aria-expanded:bg-[var(--color-interaction-active)] aria-expanded:text-foreground dark:bg-[var(--color-interaction-hover)] dark:hover:bg-[var(--color-interaction-active)]",
         secondary:
           "bg-secondary text-secondary-foreground hover:bg-[color-mix(in_oklch,var(--secondary),var(--foreground)_5%)] aria-expanded:bg-secondary aria-expanded:text-secondary-foreground",
+        subtle:
+          "rounded-full bg-[var(--color-interaction-active)] text-foreground hover:bg-[var(--color-panel-muted)] focus-visible:ring-2 focus-visible:ring-ring",
         ghost:
           "hover:bg-[var(--color-interaction-hover)] hover:text-foreground aria-expanded:bg-[var(--color-interaction-active)] aria-expanded:text-foreground dark:hover:bg-[var(--color-interaction-hover)]",
         destructive:

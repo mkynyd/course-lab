@@ -39,6 +39,8 @@ const TOKEN_CHART_COLORS = {
   miss: "color-mix(in oklch, var(--color-accent) 42%, var(--color-surface))",
   output: "var(--color-accent)"
 };
+const DISCLOSURE_CLASS =
+  "w-fit cursor-pointer list-inside rounded-full bg-[var(--color-interaction-active)] px-3 py-2 text-sm font-medium focus-visible:outline-2 focus-visible:outline-[var(--color-accent)] max-sm:min-h-11 max-sm:content-center";
 const FIELD_CLASS =
   "rounded-[10px] border border-transparent bg-[var(--color-panel-muted)] transition-colors duration-150 focus:border-[var(--color-accent)] focus:bg-[var(--color-surface)] motion-reduce:transition-none";
 
@@ -215,7 +217,7 @@ export function SettingsPanel({
                       <ChevronRight
                         size={15}
                         strokeWidth={1.8}
-                        className="text-[var(--color-text-tertiary)] sm:hidden"
+                        className="text-[var(--color-text-tertiary)]"
                       />
                     </button>
                   ))}
@@ -380,7 +382,7 @@ function RegistrationCodeSetting() {
 
   return (
     <details>
-      <summary className="cursor-pointer py-3 text-sm font-medium">更换注册码</summary>
+      <summary className={DISCLOSURE_CLASS}>更换注册码</summary>
       <div className="space-y-4">
         <div>
           <p className="mt-1 text-sm text-[var(--color-text-secondary)]">
@@ -645,7 +647,7 @@ function AccountUsageSection() {
       )}
 
       <details>
-        <summary className="cursor-pointer py-3 text-sm font-medium">用量明细与近期统计</summary>
+        <summary className={DISCLOSURE_CLASS}>用量明细与近期统计</summary>
         <dl className="grid grid-cols-2 gap-x-6 sm:grid-cols-5">
           {[
             ["周期 Credits", data.usage.currentCycleCredits, "Credits"],
@@ -711,7 +713,7 @@ function AccountUsageSection() {
           {nextCursor && (
             <div className="mt-3 flex justify-center">
               <Button
-                variant="ghost"
+                variant="subtle"
                 size="sm"
                 onClick={() => void loadMoreRecords()}
                 disabled={loadingMore}
@@ -1357,11 +1359,11 @@ function PersonalizationSection() {
             </p>
           </div>
           <Button
-            variant="ghost"
+            variant="subtle"
             size="sm"
             onClick={handleGeneratePrompt}
             disabled={generating || loading || saveStatus === "saving"}
-            className="shrink-0 rounded-lg px-2.5"
+            className="shrink-0 px-3"
           >
             {generating
               ? "生成中..."
@@ -1383,7 +1385,7 @@ function PersonalizationSection() {
           className={cn("h-32 resize-none", FIELD_CLASS)}
         />
         ) : <p className="whitespace-pre-wrap break-words text-sm leading-relaxed">{profilePrompt || "尚未填写个人描述"}</p>}
-        <Button variant="ghost" size="sm" disabled={loading || loadFailed} onClick={() => { if (editingPrompt) flushSave(); setEditingPrompt(!editingPrompt); }}>{editingPrompt ? "结束编辑" : "编辑个人描述"}</Button>
+        <Button variant="subtle" size="sm" disabled={loading || loadFailed} onClick={() => { if (editingPrompt) flushSave(); setEditingPrompt(!editingPrompt); }}>{editingPrompt ? "结束编辑" : "编辑个人描述"}</Button>
         <div className="mt-1 flex items-center justify-between gap-3 text-[11px] text-[var(--color-text-tertiary)]">
           <span aria-live="polite">
             {generating
@@ -1397,7 +1399,7 @@ function PersonalizationSection() {
       </section>
 
       <details>
-        <summary className="cursor-pointer py-3 text-sm font-medium">关于你</summary>
+        <summary className={DISCLOSURE_CLASS}>关于你</summary>
 
         {loading ? (
           <div className="space-y-3 py-4">
@@ -1563,7 +1565,7 @@ function SecuritySection() {
     <SectionShell id="settings-panel-security" title="账号安全">
       <IdentitySettings />
       <details>
-        <summary className="cursor-pointer py-3 text-sm font-medium">修改密码</summary>
+        <summary className={DISCLOSURE_CLASS}>修改密码</summary>
         <div>
           <p className="mt-1 text-sm text-[var(--color-text-secondary)]">
             修改成功后其他设备的登录状态将失效
