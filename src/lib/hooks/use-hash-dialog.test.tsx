@@ -3,10 +3,10 @@ import { useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useHashDialog } from "@/lib/hooks/use-hash-dialog";
 
-function setup(hash: `#${string}`) {
+function setup(hash: `#${string}`, alias?: `#${string}`) {
   return renderHook(() => {
     const [open, setOpen] = useState(false);
-    const { closeDialog } = useHashDialog(hash, open, setOpen);
+    const { closeDialog } = useHashDialog(hash, open, setOpen, alias);
     return { open, setOpen, closeDialog };
   });
 }
@@ -35,6 +35,16 @@ describe("useHashDialog", () => {
     act(() => result.current.setOpen(true));
     act(() => result.current.closeDialog());
     expect(backSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it("opens the usage alias in the current document without rewriting the URL", () => {
+    const { result } = setup("#settings", "#settings-usage");
+    act(() => {
+      window.history.pushState(null, "", "/chat#settings-usage");
+      window.dispatchEvent(new HashChangeEvent("hashchange"));
+    });
+    expect(result.current.open).toBe(true);
+    expect(window.location.hash).toBe("#settings-usage");
   });
 
   it("closes when popstate reports the hash is gone", () => {

@@ -274,21 +274,6 @@ export function Sidebar({
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsInitialTab, setSettingsInitialTab] =
     useState<SettingsTabId | undefined>(undefined);
-  // 旧 /usage 页已并入设置的「服务与用量」：#settings-usage 深链打开设置并定位到该标签。
-  // 挂载期深链通过 ref 调用 setter，与 useHashDialog 的深链写法保持一致。
-  // useState 的 setter 引用稳定，ref 初始化一次即可。
-  const settingsDeepLinkRef = useRef({ setSettingsInitialTab, setSettingsOpen });
-  useEffect(() => {
-    function openUsageLink() {
-      if (window.location.hash !== "#settings-usage") return;
-      settingsDeepLinkRef.current.setSettingsInitialTab("tokens");
-      window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search + "#settings");
-      settingsDeepLinkRef.current.setSettingsOpen(true);
-    }
-    openUsageLink();
-    window.addEventListener("hashchange", openUsageLink);
-    return () => window.removeEventListener("hashchange", openUsageLink);
-  }, []);
   const [profileOpen, setProfileOpenState] = useState(false);
   const [globalSearchOpen, setGlobalSearchOpenState] = useState(false);
   // Keep dialog portals mounted after first use so their close transitions stay intact.
@@ -314,7 +299,11 @@ export function Sidebar({
   const { closeDialog: closeSettingsDialog } = useHashDialog(
     "#settings",
     settingsOpen,
-    setSettingsOpen
+    (open) => {
+      if (open) setSettingsInitialTab(window.location.hash === "#settings-usage" ? "tokens" : undefined);
+      setSettingsOpen(open);
+    },
+    "#settings-usage"
   );
   const { closeDialog: closeProfileDialog } = useHashDialog(
     "#profile",
@@ -428,6 +417,7 @@ export function Sidebar({
       return;
     }
     setProfileOpen(false);
+    setSettingsInitialTab(undefined);
     setSettingsOpen(true);
   }
 
@@ -1264,6 +1254,7 @@ export function Sidebar({
           <DialogContent className="inset-0 h-dvh max-w-none translate-x-0 translate-y-0 gap-0 overflow-hidden rounded-none p-0 pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)] shadow-none [&>[data-slot=dialog-close]]:z-20 [&>[data-slot=dialog-close]]:right-[max(0.5rem,env(safe-area-inset-right))] [&>[data-slot=dialog-close]]:top-[max(0.5rem,env(safe-area-inset-top))] sm:bottom-auto sm:left-1/2 sm:right-auto sm:top-1/2 sm:h-auto sm:max-w-[860px] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-[16px] sm:pb-0 sm:pt-0 sm:[&>[data-slot=dialog-close]]:right-2 sm:[&>[data-slot=dialog-close]]:top-2">
             <DialogTitle className="sr-only">设置</DialogTitle>
             <SettingsPanel
+              key={settingsInitialTab ?? "default"}
               initialTab={settingsInitialTab}
               onOpenProfile={() => openAccountSurface("profile")}
             />

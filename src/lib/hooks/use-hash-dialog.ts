@@ -14,8 +14,10 @@ import { useCallback, useEffect, useRef } from "react";
 export function useHashDialog(
   hash: `#${string}`,
   open: boolean,
-  setOpen: (open: boolean) => void
+  setOpen: (open: boolean) => void,
+  alias?: `#${string}`
 ) {
+  const matchesLocation = useCallback(() => window.location.hash === hash || window.location.hash === alias, [hash, alias]);
   const pushedRef = useRef(false);
   const prevOpenRef = useRef(open);
   const setOpenRef = useRef(setOpen);
@@ -28,7 +30,7 @@ export function useHashDialog(
 
   // Deep link: open on mount when the URL already has our hash.
   useEffect(() => {
-    if (window.location.hash === hash) {
+    if (matchesLocation()) {
       setOpenRef.current(true);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -39,7 +41,7 @@ export function useHashDialog(
     const wasOpen = prevOpenRef.current;
     prevOpenRef.current = open;
     if (open) {
-      if (window.location.hash !== hash) {
+      if (!matchesLocation()) {
         window.history.pushState(
           null,
           "",
@@ -47,7 +49,7 @@ export function useHashDialog(
         );
         pushedRef.current = true;
       }
-    } else if (wasOpen && !pushedRef.current && window.location.hash === hash) {
+    } else if (wasOpen && !pushedRef.current && matchesLocation()) {
       // Closed externally (e.g. mutual exclusion) — clear a stale hash in place.
       // Gated on a real true->false transition so the mount pass (initial
       // open=false) does not strip a deep-link hash before the deep-link
@@ -57,7 +59,7 @@ export function useHashDialog(
         "",
         window.location.pathname + window.location.search
       );
-    } else if (wasOpen && pushedRef.current && window.location.hash === hash) {
+    } else if (wasOpen && pushedRef.current && matchesLocation()) {
       // Consumer bypassed closeDialog() and called setOpen(false) directly
       // while this hook's pushed entry is still current: clear the hash in
       // place and reset pushed so a later closeDialog() cannot fire a stale
@@ -70,12 +72,12 @@ export function useHashDialog(
       );
       pushedRef.current = false;
     }
-  }, [open, hash]);
+  }, [open, hash, matchesLocation]);
 
   // popstate -> open
   useEffect(() => {
     function handlePopState() {
-      if (window.location.hash === hash) {
+      if (matchesLocation()) {
         pushedRef.current = true;
         setOpenRef.current(true);
       } else {
@@ -84,11 +86,15 @@ export function useHashDialog(
       }
     }
     window.addEventListener("popstate", handlePopState);
-    return () => window.removeEventListener("popstate", handlePopState);
-  }, [hash]);
+    window.addEventListener("hashchange", handlePopState);
+    return () => {
+      window.removeEventListener("popstate", handlePopState);
+      window.removeEventListener("hashchange", handlePopState);
+    };
+  }, [matchesLocation]);
 
   const closeDialog = useCallback(() => {
-    if (pushedRef.current && window.location.hash === hash) {
+    if (pushedRef.current && matchesLocation()) {
       pushedRef.current = false;
       // The popstate listener performs the actual close.
       window.history.back();
@@ -98,7 +104,7 @@ export function useHashDialog(
     // drop the stale claim so a later close cannot trigger a bogus back().
     pushedRef.current = false;
     setOpen(false);
-  }, [hash, setOpen]);
+  }, [matchesLocation, setOpen]);
 
   return { closeDialog };
 }
