@@ -470,7 +470,8 @@ export function Sidebar({
       <aside
         className={cn(
           "sidebar-drawer fixed inset-y-0 left-0 z-50 flex w-[min(20rem,85vw)] flex-col overflow-hidden",
-          "border-r border-[var(--color-border-light)] bg-[var(--sidebar)]",
+          // 收边禁止边框：只用 --shadow-lift 多层细浅阴影与正文分离。
+          "bg-[var(--sidebar)] shadow-[var(--shadow-lift)]",
           // Tailwind v4 的 translate-* 走独立 translate 属性，过渡列表必须包含它，
           // 否则抽屉瞬移而内容慢半拍。
           "transition-[transform,translate,width,opacity,visibility] duration-300 ease-[cubic-bezier(0.25,1,0.5,1)] motion-reduce:transition-none",
@@ -479,7 +480,7 @@ export function Sidebar({
             : "invisible -translate-x-full",
           "lg:static lg:translate-x-0",
           hiddenOnDesktop
-            ? "lg:invisible lg:pointer-events-none lg:w-0 lg:border-r-0 lg:opacity-0"
+            ? "lg:invisible lg:pointer-events-none lg:w-0 lg:opacity-0"
             : collapsed
               ? "lg:visible lg:w-16"
               : "lg:visible lg:w-64"

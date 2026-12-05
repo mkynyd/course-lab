@@ -4,7 +4,7 @@
 
 应用内部动效遵循克制动效原则：只用于解释状态变化，尊重 `prefers-reduced-motion`。
 
-- 移动抽屉为纯背景模糊材质覆盖（`--sidebar` 62% 混透 + `blur(calc(var(--material-blur)*2))`），不推移内容；发丝右边框与正文分隔，暴露区不做渐进式模糊。面板位移走 Tailwind v4 独立 `translate` 属性，过渡属性列表必须包含 `translate`（300ms `cubic-bezier(0.25,1,0.5,1)`）。
+- 移动抽屉为纯背景模糊材质覆盖（`--sidebar` 62% 混透 + `blur(calc(var(--material-blur)*2))`），不推移内容；收边禁止边框（含 1px 发丝边），只用 `--shadow-lift` 多层细浅阴影与正文分离，暴露区不做渐进式模糊。面板位移走 Tailwind v4 独立 `translate` 属性，过渡属性列表必须包含 `translate`（300ms `cubic-bezier(0.25,1,0.5,1)`）。
 - 移动端主导航唯一入口为抽屉：顶部悬浮层只保留菜单按钮（不做顶部渐进式模糊），不再渲染模式胶囊；桌面端由侧边栏承担模式切换。
 - 工作台导航选中态统一为浅灰填充（`interaction-active` 滑动 pill）+ 文字加深 + 图标强调色；实心品牌蓝只留给主操作按钮。
 
