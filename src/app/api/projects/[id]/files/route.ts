@@ -240,7 +240,7 @@ export async function POST(
     }
 
     const succeeded = results.filter((r) => r.success);
-    const failed = results.filter((r) => !r.success);
+    const failed = results.flatMap((result, index) => result.success ? [] : [{ index, name: result.originalName, error: result.error }]);
     const queuedFileIds = succeeded
       .map((r) => r.file?.id)
       .filter((id): id is string => typeof id === "string");
@@ -254,7 +254,7 @@ export async function POST(
     return NextResponse.json(
       {
         files: succeeded.map((r) => r.file),
-        errors: failed.map((r) => ({ name: r.originalName, error: r.error })),
+        errors: failed,
         summary: {
           total: results.length,
           succeeded: succeeded.length,

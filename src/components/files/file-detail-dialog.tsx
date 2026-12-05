@@ -5,7 +5,8 @@ import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { fetchJson } from "@/lib/api/client";
 import { queryKeys } from "@/lib/query-keys";
-import { Download, Refresh, Trash, Xmark } from "iconoir-react";
+import { Download, Xmark } from "iconoir-react";
+import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { Button } from "@/components/ui/button";
 import {
   AlertDialog,
@@ -380,16 +381,13 @@ export function FileDetailDialog({
               下载原件
             </a>
           </Button>
-          <Button
-            variant="ghost"
-            size="sm"
-            disabled={busy}
-            className="h-7 rounded-full text-xs text-[var(--color-text-secondary)]"
-            onClick={() => void reparse()}
-          >
-            <Refresh width={14} height={14} strokeWidth={1.8} />
-            重新解析
-          </Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild><Button variant="ghost" size="sm">管理资料</Button></DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem disabled={busy} onSelect={() => void reparse()}>重新解析</DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => setDeleteOpen(true)}>删除</DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
 
         <div className="flex-1 overflow-auto px-4 py-3">
@@ -421,6 +419,7 @@ export function FileDetailDialog({
                 {detail.status === "failed"
                   ? "解析失败，没有可展示的解析内容。可以在「原始文件」里查看原件，或尝试重新解析。"
                   : "这份文件还没有解析内容。"}
+                {detail.status === "failed" && <Button variant="ghost" size="sm" disabled={busy} onClick={() => void reparse()}>重试解析</Button>}
               </p>
             )
           ) : (
@@ -460,15 +459,7 @@ export function FileDetailDialog({
                   保存修订
                 </Button>
               )}
-              <Button
-                variant="ghost"
-                size="sm"
-                className="h-7 rounded-full text-xs text-[var(--color-error)]"
-                onClick={() => setDeleteOpen(true)}
-              >
-                <Trash width={14} height={14} strokeWidth={1.8} />
-                删除
-              </Button>
+
             </div>
           </div>
 

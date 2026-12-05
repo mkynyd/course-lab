@@ -120,7 +120,7 @@ export function ScheduleWorkspace({
   const open = (id: typeof tool) => {
     setTool(id);
     setError("");
-    setDeadline("");
+    setDeadline(selectedDate ? format(selectedDate, "yyyy-MM-dd") + "T18:00" : "");
   };
   return (
     <section
@@ -130,6 +130,7 @@ export function ScheduleWorkspace({
       <div className="flex min-w-0 flex-col gap-6">
         <section className="rounded-2xl bg-[var(--color-surface-hover)] p-4 sm:p-5">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+            <Button onClick={() => open("task")}><Plus />添加任务</Button>
             <StudyTip content="高亮：截止日期；下划线：已有日程；彩色：2026法定放假；斜体：调休工作日。">
               <Button
                 variant="secondary"
@@ -289,19 +290,14 @@ export function ScheduleWorkspace({
               </StudyContext>
             );
           })}
-          {!visibleTasks.length && (
-            <Button variant="secondary" onClick={() => open("task")}>
-              <Plus />
-              添加任务
-            </Button>
-          )}
+
         </section>
       </div>
       <aside className="flex flex-col gap-4">
-        {TOOLS.map(({ id, label, description, icon: Icon }) => (
+        {TOOLS.filter((item) => item.id !== "task").map(({ id, label, description, icon: Icon }) => (
           <StudyTip key={id} content={description}>
             <Button
-              variant={id === "task" ? "default" : "secondary"}
+              variant="secondary"
               className="h-12 w-full justify-start gap-3 px-4"
               onClick={() => open(id)}
             >

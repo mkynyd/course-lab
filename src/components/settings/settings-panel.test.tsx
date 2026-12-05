@@ -305,7 +305,7 @@ describe("PersonalizationSection persistence", () => {
     ).toBeInTheDocument();
     expect(screen.getByDisplayValue("正在学习操作系统")).toBeInTheDocument();
     // 已生成的个人描述以只读文本区展示，按钮变为重新生成
-    expect(screen.getByDisplayValue("已有的个人描述")).toBeInTheDocument();
+    expect(screen.getByText("已有的个人描述")).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: "重新生成" })
     ).toBeInTheDocument();
@@ -367,9 +367,11 @@ describe("PersonalizationSection persistence", () => {
     render(<SettingsPanel />);
     fireEvent.click(screen.getByRole("tab", { name: "个性化" }));
 
+    await screen.findByText("已有的个人描述");
+    fireEvent.click(screen.getByRole("button", { name: "编辑个人描述" }));
     const promptBox = await screen.findByRole("textbox", { name: "个人描述" });
     fireEvent.change(promptBox, { target: { value: "我自己写的描述" } });
-    fireEvent.click(screen.getByRole("button", { name: "保存更改" }));
+    fireEvent.click(screen.getByRole("button", { name: "立即保存" }));
 
     await waitFor(() => {
       expect(mocks.fetch).toHaveBeenCalledWith(
@@ -430,7 +432,7 @@ describe("PersonalizationSection persistence", () => {
     });
 
     expect(
-      await screen.findByDisplayValue("新生成的个人描述")
+      await screen.findByText("新生成的个人描述")
     ).toBeInTheDocument();
   });
 });

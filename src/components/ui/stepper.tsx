@@ -39,7 +39,7 @@ interface StepperProps {
   nextLabel?: string;
   completeLabel?: string;
   /** "dots" 时指示条只渲染圆点序号/对勾，当前步骤标题移到内容区上方展示 */
-  variant?: "default" | "dots";
+  variant?: "default" | "dots" | "compact";
   className?: string;
 }
 
@@ -163,7 +163,7 @@ export function Stepper({
   return (
     <div className={cn("flex flex-col", className)}>
       {/* Step indicators */}
-      <nav aria-label="Progress" className="mb-8">
+      {variant !== "compact" && <nav aria-label="Progress" className="mb-8">
         <ol className="flex items-center">
           {steps.map((step, index) => {
             const isComplete = index < currentStep;
@@ -223,20 +223,20 @@ export function Stepper({
             );
           })}
         </ol>
-      </nav>
+      </nav>}
 
       {/* dots 变体：步骤标题展示在内容区上方，同时充当内容区的 aria-labelledby 目标 */}
-      {variant === "dots" && (
+      {variant !== "default" && (
         <h2
           id={stepTitleId(currentStep)}
           className="mb-5 px-0.5 text-lg font-semibold text-[var(--color-text-primary)]"
         >
-          {steps[currentStep]?.title}
+          {variant === "compact" && `第 ${currentStep + 1} 步，共 ${steps.length} 步 · `}{steps[currentStep]?.title}
         </h2>
       )}
 
       {/* Transitioning from the insertion state keeps successive steps responsive. */}
-      <div className="relative min-h-[200px] px-0.5">
+      <div className={cn("relative px-0.5", variant !== "compact" && "min-h-[200px]")}>
         <div
           key={currentStep}
           ref={contentRef}
@@ -255,7 +255,7 @@ export function Stepper({
       </div>
 
       {/* Actions */}
-      <div className="flex items-center justify-between mt-8 pt-4 border-t border-[var(--color-panel-muted)]">
+      <div className={cn("flex items-center justify-between", variant === "compact" ? "mt-4" : "mt-8 pt-4 border-t border-[var(--color-panel-muted)]")}>
         <div>
           {!isFirst && onSkip && (
             <button
@@ -269,7 +269,7 @@ export function Stepper({
           )}
         </div>
 
-        <div className={cn("flex items-center gap-2", variant === "dots" && "flex-1")}>
+        <div className={cn("flex items-center gap-2", variant !== "default" && "flex-1")}>
           {!isFirst && (
             <button
               type="button"
@@ -277,7 +277,7 @@ export function Stepper({
               disabled={busy}
               className={cn(
                 "inline-flex items-center gap-1.5 rounded-[var(--radius-md)] px-3 text-sm font-medium text-[var(--color-text-secondary)] transition-colors duration-150 hover:bg-[var(--color-interaction-hover)] hover:text-[var(--color-text-primary)] disabled:opacity-50",
-                variant === "dots" ? "h-11" : "h-8"
+                variant !== "default" ? "h-11" : "h-8"
               )}
             >
               <ChevronLeft size={16} strokeWidth={1.5} />
@@ -290,7 +290,7 @@ export function Stepper({
             disabled={busy || (steps[currentStep]?.isValid === false)}
             className={cn(
               "inline-flex items-center justify-center gap-1.5 rounded-[var(--radius-md)] bg-[var(--color-accent)] px-4 text-sm font-medium text-[var(--color-accent-contrast)] transition-[background-color,transform] duration-150 hover:bg-[var(--color-accent-hover)] active:translate-y-px disabled:opacity-50",
-              variant === "dots" ? "h-11 flex-1" : "h-8"
+              variant !== "default" ? "h-11 flex-1" : "h-8"
             )}
           >
             {isPending ? (

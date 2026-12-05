@@ -1356,7 +1356,7 @@ pre code {
 
 @media (width < 48rem) {
   .chat-composer {
-    --composer-control-size: 36px;
+    --composer-control-size: 44px;
     --composer-edge-gap: 5px;
     --composer-control-radius: calc(var(--composer-control-size) / 2);
     border-radius: calc(var(--composer-edge-gap) + var(--composer-control-radius));

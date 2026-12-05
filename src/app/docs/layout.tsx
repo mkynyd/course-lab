@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Menu } from "lucide-react";
 import { DocsSidebar } from "@/components/docs/docs-sidebar";
 import { Button } from "@/components/ui/button";
@@ -13,12 +13,18 @@ export default function DocsLayout({
 }) {
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
 
+  const directoryButton = useRef<HTMLButtonElement>(null);
+  function closeDirectory() {
+    setMobileSidebarOpen(false);
+    directoryButton.current?.focus();
+  }
+
   return (
-    <div className="flex h-screen flex-col overflow-hidden bg-[var(--color-bg)]">
+    <div onKeyDown={(event) => { if (mobileSidebarOpen && event.key === "Escape") closeDirectory(); }} className="flex h-screen flex-col overflow-hidden bg-[var(--color-bg)]">
       <div className="relative flex flex-1 overflow-hidden">
         <DocsSidebar
           mobileOpen={mobileSidebarOpen}
-          onClose={() => setMobileSidebarOpen(false)}
+          onClose={closeDirectory}
         />
         <main className="min-w-0 flex-1 overflow-y-auto px-6 py-6 md:px-10 lg:py-3 lg:pl-64">
           <div className="mb-4 lg:hidden">
@@ -26,6 +32,9 @@ export default function DocsLayout({
               type="button"
               variant="ghost"
               size="sm"
+              ref={directoryButton}
+              aria-expanded={mobileSidebarOpen}
+              aria-controls="docs-navigation"
               onClick={() => setMobileSidebarOpen(true)}
               className="h-9 gap-2 px-3 text-[13px]"
             >
@@ -42,7 +51,7 @@ export default function DocsLayout({
               ? "pointer-events-auto opacity-100"
               : "pointer-events-none opacity-0"
           )}
-          onClick={() => setMobileSidebarOpen(false)}
+          onClick={closeDirectory}
           aria-hidden={!mobileSidebarOpen}
         />
       </div>

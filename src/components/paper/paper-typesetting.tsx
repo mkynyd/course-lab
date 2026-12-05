@@ -21,10 +21,10 @@ const METADATA_FIELDS: Array<{ key: string; label: string; placeholder: string; 
 
 const SOURCE_ACCEPT = ".docx,.md,.markdown";
 
-export function PaperTypesetting() {
-  const [query, setQuery] = useState("");
-  const [queryInput, setQueryInput] = useState("");
-  const [variantId, setVariantId] = useState("");
+export function PaperTypesetting({ initialVariant = "", initialSchool = "" }: { initialVariant?: string; initialSchool?: string }) {
+  const [query, setQuery] = useState(initialSchool);
+  const [queryInput, setQueryInput] = useState(initialSchool);
+  const [variantId, setVariantId] = useState(initialVariant);
   const [showAll, setShowAll] = useState(false);
   const [file, setFile] = useState<File | null>(null);
   const [values, setValues] = useState<Record<string, string>>({});
@@ -77,7 +77,6 @@ export function PaperTypesetting() {
         <form onSubmit={start} className="mt-8 space-y-4">
           <section className="bg-[var(--color-panel)] px-5 py-6 sm:px-6">
             <h2 className="text-sm font-semibold text-[var(--color-text-primary)]">1 · 选择学校与模板</h2>
-            <p className="mt-1 text-xs leading-5 text-[var(--color-text-secondary)]">只有通过当前快照隔离编译验证的模板可以提交，选好后即可上传原稿排版。暂不可用的模板会显示原因，方便你确认学校格式是否受支持。</p>
             {templatesQuery.isError ? (
               <div className="mt-4 bg-[var(--color-panel-muted)] px-4 py-6 text-center">
                 <p className="text-xs text-[var(--color-danger)]">学校模板列表加载失败，请检查网络后重试。</p>
@@ -94,7 +93,7 @@ export function PaperTypesetting() {
               <div className="mt-4 bg-[var(--color-panel-muted)] px-5 py-6">
                 <p className="text-sm font-medium text-[var(--color-text-primary)]">模板库正在验证，暂未开放提交</p>
                 <p className="mt-2 max-w-2xl text-xs leading-5 text-[var(--color-text-secondary)]">
-                  每个学校模板都要通过「固定可执行快照、隔离编译、真实样例排版」三级验证后才能提交。当前模板库中没有已通过全部验证的模板，验证通过后本页会自动开放，无需重新上传或额外申请。
+                  可以查看学校模板的验证进度，或在聊天中上传格式要求。
                 </p>
                 <div className="mt-4 flex flex-wrap items-center gap-2">
                   <Link href="/chat" className="inline-flex min-h-9 items-center gap-2 rounded-[var(--radius-md)] bg-[var(--color-accent)] px-4 text-sm font-medium text-white transition-opacity hover:opacity-90">去聊天，让 AI 按学校要求帮你排版</Link>

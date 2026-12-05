@@ -1,5 +1,6 @@
 "use client";
 
+import { researchDeliveryLabel } from "@/lib/research/delivery";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
@@ -352,7 +353,7 @@ export function ResearchWorkspaceView({ workspaceId }: { workspaceId: string }) 
     );
   }
 
-  const stageLabel = run?.stage?.label ?? researchRunStatusLabel(run?.status);
+  const stageLabel = run?.status === "completed" ? researchDeliveryLabel(run.reportSnapshot?.verificationSummary, run.reportSnapshot?.reportDocument) : run?.stage?.label ?? researchRunStatusLabel(run?.status);
   const hasReport = Boolean(run?.reportSnapshot);
   const isTerminal = run ? TERMINAL_STATUSES.includes(run.status) : false;
   const isWorking = run ? !isTerminal && !["planning", "awaiting_confirmation", "awaiting_scope_confirmation"].includes(run.status) : false;
@@ -415,10 +416,10 @@ export function ResearchWorkspaceView({ workspaceId }: { workspaceId: string }) 
 
         <div className="mx-auto mt-8 w-full max-w-4xl">
           {run ? (
-            <div className="ml-auto max-w-3xl rounded-[var(--radius-lg)] bg-[var(--color-accent-muted)] px-5 py-4 sm:px-6">
-              <p className="text-[11px] font-medium text-[var(--color-accent)]">深度研究</p>
+            <details className="text-sm">
+              <summary className="cursor-pointer py-2">原始问题</summary>
               <p className="mt-1 text-sm leading-6 text-[var(--color-text-primary)] [overflow-wrap:anywhere]">{run.question}</p>
-            </div>
+            </details>
           ) : null}
 
           <section className="mt-7 min-w-0">
@@ -445,7 +446,7 @@ export function ResearchWorkspaceView({ workspaceId }: { workspaceId: string }) 
                     key={run.id}
                     className="research-generation-progress"
                     title="深度研究"
-                    doneTitle={run.reportSnapshot?.reportDocument.qualityState === "degraded" ? "已保存研究结果，部分结论待核实" : "研究报告已完成"}
+                    doneTitle={stageLabel}
                     status={run.status === "completed" ? "done" : run.status === "failed" ? "failed" : run.status === "cancelled" ? "canceled" : queued ? "queued" : "generating"}
                     stages={RESEARCH_PROGRESS_STAGES}
                     stage={phase}

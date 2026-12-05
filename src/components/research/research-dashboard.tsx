@@ -82,7 +82,7 @@ export function ResearchDashboard() {
           {launch.notice ? <p role="status" className="mt-3 px-2 text-xs text-[var(--color-text-tertiary)]">{launch.notice}</p> : null}
         </div>
 
-        <section aria-label="研究历史" className="mt-16">
+        <section id="history" aria-label="研究历史" className="mt-16">
           <h2 className="px-1 text-xs font-medium text-[var(--color-text-tertiary)]">研究历史</h2>
           {workspacesQuery.isPending ? (
             <p className="mt-4 px-1 text-sm text-[var(--color-text-tertiary)]">正在加载研究工作区…</p>
@@ -97,7 +97,7 @@ export function ResearchDashboard() {
                   <h3 className="truncate text-sm font-semibold text-[var(--color-text-primary)]">{workspace.name}</h3>
                   <div className="mt-3 flex items-center gap-3 text-xs text-[var(--color-text-tertiary)]">
                     <span>{workspace._count.runs} 次运行</span>
-                    <span>{researchRunStatusLabel(workspace.runs[0]?.status)}</span>
+                    <span>{workspace.runs[0]?.deliveryLabel ?? researchRunStatusLabel(workspace.runs[0]?.status)}</span>
                     <span className="ml-auto">{formatWorkspaceUpdatedAt(workspace.updatedAt)}</span>
                   </div>
                 </Link>

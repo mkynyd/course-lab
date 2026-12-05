@@ -100,10 +100,11 @@ export function FileUploadDialog({
         category: category as FileCategory,
       });
       setResult({
-        succeeded: response.summary.succeeded,
+        succeeded: (result?.succeeded ?? 0) + response.summary.succeeded,
         failed: response.summary.failed,
       });
-      setFiles([]);
+      setFiles(response.errors.map((failure) => files[failure.index]));
+      if (response.errors.length) setError(response.errors.map((failure) => `${failure.name}：${failure.error}`).join("；"));
       if (inputRef.current) inputRef.current.value = "";
       queryClient.invalidateQueries({ queryKey: ["files"] });
     } catch (uploadError) {
@@ -217,7 +218,7 @@ export function FileUploadDialog({
               onClick={() => void submit()}
             >
               <CloudUpload width={15} height={15} strokeWidth={1.8} />
-              {uploadMutation.isPending ? "上传中…" : "上传"}
+              {uploadMutation.isPending ? "上传中…" : result?.failed ? "重试失败文件" : "上传"}
             </Button>
           </div>
         </div>

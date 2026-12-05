@@ -24,7 +24,7 @@ import {
 
 /** 硬编码 fallback（API 不可用时使用） */
 export const BUILTIN_SKILL_OPTIONS = [
-  { value: "auto", label: "自动 Skill" },
+  { value: "auto", label: "自动" },
   { value: "paper-reader", label: "论文阅读" },
   { value: "paper-writer", label: "论文写作" },
   { value: "exam-extract", label: "考点分析" },
@@ -108,7 +108,7 @@ export function SkillSelector({
   // 合并动态选项 + 固定选项（auto / off）
   const allOptions = useMemo(() => {
     const merged: SkillOption[] = [
-      { value: "auto", label: "自动 Skill" },
+      { value: "auto", label: "自动" },
     ];
     // 优先使用 API 返回的动态选项
     if (dynamicOptions.length > 0) {

@@ -122,7 +122,7 @@ export interface ResearchWorkspaceSummary {
   budgetProfile: "quick" | "deep" | "comprehensive";
   status: string;
   project?: { id: string; name: string } | null;
-  runs: Array<{ id: string; question: string; status: string; createdAt: string; updatedAt: string }>;
+  runs: Array<{ id: string; question: string; status: string; deliveryLabel?: string; createdAt: string; updatedAt: string }>;
   _count: { runs: number; sources: number; evidence: number };
   createdAt: string;
   updatedAt: string;

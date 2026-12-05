@@ -1,16 +1,10 @@
 # LumenLab 文档
 
-> 本文档面向 LumenLab 普通用户。LumenLab 是一个面向学习、研究与课程项目的 AI 工作台，集成 AI 对话、项目资料管理、文档解析、受控 Agent 和成果导出。
->
-> 在线版本随应用发布在站点的 `/docs` 路径 · 更新日期：2026-11-29
+## 开始使用
 
-## 文档导航
-
-### 产品与上手
-
-- [产品概览](./overview.md) — 产品定位、目标用户、核心特性
-- [快速开始](./getting-started.md) — 注册登录、第一次对话、项目资料、成果导出
-- [部署](./deployment.md) — 当前生产发布流程与自托管方式
+- [开始第一次对话](./getting-started.md#开始第一次对话)
+- [创建项目并上传资料](./getting-started.md#创建项目并上传资料)
+- [保存与导出成果](./getting-started.md#保存与导出成果)
 
 ### 使用指南
 
@@ -45,3 +39,7 @@
 - [数据模型](./architecture/data-model.md)
 - [API 参考](./reference/api.md)
 - [配置与环境变量](./reference/configuration.md)
+
+## 开发与部署
+
+- [部署](./deployment.md)

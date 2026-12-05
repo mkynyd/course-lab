@@ -193,7 +193,7 @@ export function FileLibraryView() {
   }
 
   const hasActiveFilters = Boolean(
-    urlQuery || projectId || category || mimeGroup || status
+    urlQuery || projectId || category || mimeGroup || status || explicitSort
   );
 
   function clearFilters() {
@@ -250,6 +250,7 @@ export function FileLibraryView() {
     setSelection({ key: filterKey, ids: new Set<string>() });
   }
 
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const activeFilterCount = [projectId, category, mimeGroup, status].filter(
     Boolean
   ).length;
@@ -258,9 +259,8 @@ export function FileLibraryView() {
    * 筛选控件在桌面横向排列、在移动端收进底部抽屉，两处共用同一份 JSX，
    * 只把宽度策略交给调用方，避免出现两套筛选逻辑。
    */
-  function renderFilterSelects(triggerClassName: string) {
+  function projectFilter(triggerClassName: string) {
     return (
-      <>
         <Select
           value={projectId ?? ALL}
           onValueChange={(value) =>
@@ -283,6 +283,11 @@ export function FileLibraryView() {
             ))}
           </SelectContent>
         </Select>
+    );
+  }
+  function renderFilterSelects(triggerClassName: string, inlineSort = false) {
+    return (
+      <>
 
         <Select
           value={category ?? ALL}
@@ -353,7 +358,14 @@ export function FileLibraryView() {
           </SelectContent>
         </Select>
 
-        <Select
+        {inlineSort ? <fieldset>
+          <legend className="mb-1 text-sm">排序方式</legend>
+          <div className="flex flex-wrap gap-1">
+            {Object.entries({ relevance: "相关度", recent: "最近更新", name: "文件名" }).map(([value, label]) =>
+              <button key={value} disabled={value === "relevance" && !urlQuery.trim()} aria-pressed={effectiveSort === value} onClick={() => updateParams({ sort: value })} className="min-h-11 rounded-lg px-3 text-sm aria-pressed:bg-[var(--color-interaction-selected)] disabled:opacity-50">{label}</button>
+            )}
+          </div>
+        </fieldset> : <Select
           value={effectiveSort}
           onValueChange={(value) => updateParams({ sort: value })}
         >
@@ -371,7 +383,7 @@ export function FileLibraryView() {
             <SelectItem value="recent">最近更新</SelectItem>
             <SelectItem value="name">文件名</SelectItem>
           </SelectContent>
-        </Select>
+        </Select>}
       </>
     );
   }
@@ -437,9 +449,13 @@ export function FileLibraryView() {
           )}
         </div>
 
+        {(category || mimeGroup || status || explicitSort) && <p className="mb-2 text-sm text-[var(--color-text-secondary)]">{[category, mimeGroup && MIME_GROUP_LABELS[mimeGroup], status && STATUS_LABELS[status], explicitSort && { recent: "最近更新", relevance: "相关度", name: "文件名" }[explicitSort]].filter(Boolean).join(" · ")}</p>}
+
         {/* 桌面：筛选横向排列 */}
         <div className="mb-4 hidden flex-wrap items-center gap-2 sm:flex">
-          {renderFilterSelects(filterSelectClass)}
+          {projectFilter(filterSelectClass)}
+          <Button variant="ghost" size="sm" aria-expanded={filtersOpen} onClick={() => setFiltersOpen(!filtersOpen)}>筛选与排序</Button>
+          {filtersOpen && renderFilterSelects(filterSelectClass)}
           {hasActiveFilters && (
             <Button
               variant="ghost"
@@ -478,6 +494,7 @@ export function FileLibraryView() {
 
         {/* 移动端：筛选收进底部抽屉，列表只保留必要信息 */}
         <div className="mb-4 flex items-center gap-2 sm:hidden">
+          {projectFilter("h-11 max-w-[45%]")}
           <Sheet>
             <SheetTrigger asChild>
               <Button
@@ -495,7 +512,7 @@ export function FileLibraryView() {
               </SheetHeader>
               <div className="flex flex-col gap-3 px-4 pb-6 pt-2">
                 {renderFilterSelects(
-                  "h-10 w-full rounded-[var(--radius-md)] bg-[var(--color-project-control)] text-sm"
+                  "h-10 w-full rounded-[var(--radius-md)] bg-[var(--color-project-control)] text-sm", true
                 )}
               </div>
             </SheetContent>

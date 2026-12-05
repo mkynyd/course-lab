@@ -23,6 +23,8 @@ import { summarizeTemplateVariant, type TemplateRuntimeStatus } from "@/lib/pape
 interface TemplateVariantRecord {
   id: string;
   variantKey: string;
+  canSubmit?: boolean;
+  reason?: string | null;
   status?: string | null;
   adapterId?: string | null;
   validation?: unknown;
@@ -64,8 +66,6 @@ const RUNTIME_STATUS_LABELS: Record<TemplateRuntimeStatus, string> = {
   Deprecated: "已停用",
 };
 
-// 可排版 = 至少一个变体已有真实运行依据（已验证 / 兼容可用），与排版向导的可提交口径一致。
-const USABLE_STATUSES: ReadonlySet<TemplateRuntimeStatus> = new Set(["Verified", "Compatible"]);
 
 const MAINTENANCE_LABELS: Record<string, string> = {
   active: "维护中",
@@ -99,11 +99,11 @@ function statusClass(status: TemplateRuntimeStatus) {
 function chooseVariant(variants: TemplateVariantRecord[]) {
   return variants
     .map((variant) => ({ variant, summary: summarizeTemplateVariant(variant) }))
-    .sort((left, right) => runtimeStatusOrder.indexOf(left.summary.runtimeStatus) - runtimeStatusOrder.indexOf(right.summary.runtimeStatus))[0] ?? null;
+    .sort((left, right) => Number(Boolean(right.variant.canSubmit)) - Number(Boolean(left.variant.canSubmit)) || runtimeStatusOrder.indexOf(left.summary.runtimeStatus) - runtimeStatusOrder.indexOf(right.summary.runtimeStatus))[0] ?? null;
 }
 
 function isUsableTemplate(template: TemplateRecord) {
-  return (template.variants ?? []).some((variant) => USABLE_STATUSES.has(summarizeTemplateVariant(variant).runtimeStatus));
+  return (template.variants ?? []).some((variant) => variant.canSubmit);
 }
 
 function timestampOf(value: string | null) {
@@ -120,11 +120,12 @@ function SourceLink({ href, label }: { href: string | null | undefined; label: s
 export default function PaperTemplatesPage() {
   const [queryInput, setQueryInput] = useState("");
   const [query, setQuery] = useState("");
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [format, setFormat] = useState("");
   const [status, setStatus] = useState("");
   const [recommendationLevel, setRecommendationLevel] = useState("");
   const [sort, setSort] = useState<SortKey>("recommendation");
-  const [usableOnly, setUsableOnly] = useState(true);
+  const [usableOnly, setUsableOnly] = useState(false);
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
 
   useEffect(() => {
@@ -163,19 +164,21 @@ export default function PaperTemplatesPage() {
         <div className="mt-6 flex items-start justify-between gap-4">
           <div>
             <h1 className="text-2xl font-semibold text-[var(--color-text-primary)]">模板库</h1>
-            <p className="mt-2 max-w-3xl text-sm leading-6 text-[var(--color-text-secondary)]">这里收录国内高校论文模板的最新验证状态。「已验证」「兼容可用」的模板格式可信，可作排版参考；模板在「论文排版」中开放提交以完成全部三级验证为准，验证通过后无需额外申请。其余模板正在验证或已停更，仅供查看格式要求。</p>
+
           </div>
           <BookStack className="text-[var(--color-accent)]" width={28} height={28} strokeWidth={1.5} />
         </div>
 
-        <div className="mt-7 grid gap-3 lg:grid-cols-[minmax(0,1fr)_9rem_9rem_8rem_8rem]">
+        <div className="mt-7 grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
           <label className="relative block">
             <span className="sr-only">搜索学校或学位层级</span>
             <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--color-text-tertiary)]" width={16} height={16} />
             <input value={queryInput} onChange={(event) => setQueryInput(event.target.value)} placeholder="搜索学校或学位层级" aria-label="搜索学校或学位层级" className="min-h-10 w-full rounded-[var(--radius-md)] bg-[var(--color-panel)] pl-9 pr-3 text-sm text-[var(--color-text-primary)] outline-none ring-1 ring-transparent placeholder:text-[var(--color-text-tertiary)] focus:ring-[var(--color-accent)]" />
           </label>
+          <button type="button" aria-expanded={filtersOpen} onClick={() => setFiltersOpen(!filtersOpen)} className="min-h-11 justify-self-start px-2 text-sm sm:min-h-8">筛选与排序</button>
+          {filtersOpen && <div className="grid gap-2 sm:col-span-2 sm:grid-cols-4">
           <Select value={format || ALL_FILTERS} onValueChange={(value) => setFormat(value === ALL_FILTERS ? "" : value)}>
-            <SelectTrigger aria-label="按格式筛选" className="min-h-10 w-full bg-[var(--color-panel)] text-sm text-[var(--color-text-secondary)]">
+            <SelectTrigger aria-label="按格式筛选" className="min-h-11 sm:h-8 sm:min-h-8 w-full bg-[var(--color-panel)] text-sm text-[var(--color-text-secondary)]">
               <SelectValue placeholder="全部格式" />
             </SelectTrigger>
             <SelectContent position="popper" align="start">
@@ -191,7 +194,7 @@ export default function PaperTemplatesPage() {
             </SelectContent>
           </Select>
           <Select value={status || ALL_FILTERS} onValueChange={(value) => setStatus(value === ALL_FILTERS ? "" : value)}>
-            <SelectTrigger aria-label="按维护状态筛选" className="min-h-10 w-full bg-[var(--color-panel)] text-sm text-[var(--color-text-secondary)]">
+            <SelectTrigger aria-label="按维护状态筛选" className="min-h-11 sm:h-8 sm:min-h-8 w-full bg-[var(--color-panel)] text-sm text-[var(--color-text-secondary)]">
               <SelectValue placeholder="全部维护状态" />
             </SelectTrigger>
             <SelectContent position="popper" align="start">
@@ -206,7 +209,7 @@ export default function PaperTemplatesPage() {
             </SelectContent>
           </Select>
           <Select value={recommendationLevel || ALL_FILTERS} onValueChange={(value) => setRecommendationLevel(value === ALL_FILTERS ? "" : value)}>
-            <SelectTrigger aria-label="按推荐等级筛选" className="min-h-10 w-full bg-[var(--color-panel)] text-sm text-[var(--color-text-secondary)]">
+            <SelectTrigger aria-label="按推荐等级筛选" className="min-h-11 sm:h-8 sm:min-h-8 w-full bg-[var(--color-panel)] text-sm text-[var(--color-text-secondary)]">
               <SelectValue placeholder="A-D 全部" />
             </SelectTrigger>
             <SelectContent position="popper" align="start">
@@ -221,7 +224,7 @@ export default function PaperTemplatesPage() {
             </SelectContent>
           </Select>
           <Select value={sort} onValueChange={(value) => setSort(value as SortKey)}>
-            <SelectTrigger aria-label="排序方式" className="min-h-10 w-full bg-[var(--color-panel)] text-sm text-[var(--color-text-secondary)]">
+            <SelectTrigger aria-label="排序方式" className="min-h-11 sm:h-8 sm:min-h-8 w-full bg-[var(--color-panel)] text-sm text-[var(--color-text-secondary)]">
               <SelectValue placeholder="排序方式" />
             </SelectTrigger>
             <SelectContent position="popper" align="start">
@@ -231,6 +234,7 @@ export default function PaperTemplatesPage() {
               </SelectGroup>
             </SelectContent>
           </Select>
+          </div>}
         </div>
 
         <div className="mt-4 flex flex-wrap items-center gap-2">
@@ -242,16 +246,15 @@ export default function PaperTemplatesPage() {
           >
             只看可排版模板
           </button>
-          <p className="min-w-0 flex-1 text-[11px] leading-5 text-[var(--color-text-tertiary)]">
-            状态说明：已验证 = 真实样例编译通过，可直接用于排版 · 兼容可用 = 维护中的 LaTeX 模板，格式可参考 · 待复核 / 未验证 = 正在验证，暂不能提交 · 已停用 = 不再维护
-          </p>
+          {[[format, setFormat], [status, setStatus], [recommendationLevel, setRecommendationLevel]].map(([value, setter], i) => typeof value === "string" && value && typeof setter === "function" ? <button key={i} className="min-h-11 px-2 text-sm" onClick={() => setter("")}>{value} ×</button> : null)}
+          {sort !== "recommendation" && <button className="min-h-11 px-2 text-sm" onClick={() => setSort("recommendation")}>{SORT_OPTIONS.find((option) => option.value === sort)?.label} ×</button>}
         </div>
 
         <div className="mt-4 flex items-center justify-between gap-3 text-xs text-[var(--color-text-tertiary)]">
           <span aria-live="polite">
             {templatesQuery.isPending ? "正在读取模板库…" : templatesQuery.isError ? "模板库暂时不可用" : usableOnly ? `可排版 ${filtered.length} 条 · 库内共 ${templates.length} 条` : `当前显示 ${filtered.length} 条`}
           </span>
-          <span>运行状态不等同于推荐等级</span>
+
         </div>
 
         {templatesQuery.isError ? (
@@ -284,10 +287,20 @@ export default function PaperTemplatesPage() {
                       <p className="mt-1 text-xs text-[var(--color-text-secondary)]">{template.degreeType ?? "未标明学位"} · {template.year ?? "年份未知"} · {template.sourceType ?? "来源类型未知"}</p>
                     </div>
                     <div className="flex shrink-0 items-center gap-2">
+                      {selected?.variant.canSubmit ? <Link className="inline-flex min-h-11 items-center text-sm text-[var(--color-accent)]" href={`/papers/typesetting?variant=${encodeURIComponent(selected.variant.id)}&school=${encodeURIComponent(template.university)}`}>使用此模板排版</Link> : <span className="text-sm">暂不可提交</span>}
                       <span className={`rounded-full px-2 py-1 text-[11px] ${statusClass(summary?.runtimeStatus ?? "Unverified")}`}>{RUNTIME_STATUS_LABELS[summary?.runtimeStatus ?? "Unverified"]}</span>
-                      <span className="rounded-full bg-[var(--color-surface-hover)] px-2 py-1 text-[11px] text-[var(--color-text-tertiary)]">{MAINTENANCE_LABELS[(template.status ?? "").toLowerCase()] ?? "状态未知"}</span>
                     </div>
                   </div>
+
+                  <Collapsible className="mt-3 border-t border-[var(--color-separator)] pt-3 text-xs text-[var(--color-text-secondary)]">
+                    <CollapsibleTrigger asChild>
+                      <button type="button" className="cursor-pointer text-left text-[var(--color-text-tertiary)] hover:text-[var(--color-text-primary)]">
+                        模板详情{(template.variants?.length ?? 0) > 1 ? ` · ${template.variants?.length} 个 Variant` : ""}
+                      </button>
+                    </CollapsibleTrigger>
+                    <CollapsibleContent>
+                      {selected?.variant.reason && <p>{selected.variant.reason}</p>}
+                      <span className="rounded-full bg-[var(--color-surface-hover)] px-2 py-1 text-[11px] text-[var(--color-text-tertiary)]">{MAINTENANCE_LABELS[(template.status ?? "").toLowerCase()] ?? "状态未知"}</span>
 
                   <div className="mt-4 grid gap-3 border-t border-[var(--color-separator)] pt-3 text-xs sm:grid-cols-2 lg:grid-cols-4">
                     <div><p className="text-[var(--color-text-tertiary)]">来源</p><div className="mt-1"><SourceLink href={sourceHref} label={template.repositoryUrl ? "模板仓库" : "学校规范"} /></div></div>
@@ -296,13 +309,7 @@ export default function PaperTemplatesPage() {
                     <div><p className="text-[var(--color-text-tertiary)]">状态说明</p><p className="mt-1 truncate text-[var(--color-text-secondary)]" title={summary?.errorCode ?? undefined}>{summary?.errorCode ?? (summary?.runtimeStatus === "Verified" ? "PDF 产物已校验" : "等待验证")}</p></div>
                   </div>
 
-                  <Collapsible className="mt-3 border-t border-[var(--color-separator)] pt-3 text-xs text-[var(--color-text-secondary)]">
-                    <CollapsibleTrigger asChild>
-                      <button type="button" className="cursor-pointer text-left text-[var(--color-text-tertiary)] hover:text-[var(--color-text-primary)]">
-                        高级信息{(template.variants?.length ?? 0) > 1 ? ` · ${template.variants?.length} 个 Variant` : ""}
-                      </button>
-                    </CollapsibleTrigger>
-                    <CollapsibleContent>
+
                       <div className="mt-3 grid gap-x-5 gap-y-2 sm:grid-cols-2 lg:grid-cols-4">
                       <p>Engine：{template.engine ?? "-"}</p>
                       <p>Bibliography：{template.bibliography ?? "-"}</p>

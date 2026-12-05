@@ -10,7 +10,7 @@ describe("ThemeToggle", () => {
   it("renders a stable system selection before the client theme mounts", () => {
     const html = renderToString(<ThemeToggle />);
 
-    expect(html).toMatch(/aria-checked="true" aria-label="自动"/);
+    expect(html).toMatch(/aria-checked="true" aria-label="跟随系统"/);
     expect(html).toMatch(/aria-checked="false" aria-label="深色"/);
   });
 });

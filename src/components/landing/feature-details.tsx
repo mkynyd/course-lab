@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { ArrowDown, ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import ModalCards, { ModalCardOverlay, CapsuleTrigger, type CardData } from "@/components/react-bits/modal-cards";
+import ModalCards, { ModalCardOverlay, type CardData } from "@/components/react-bits/modal-cards";
 import { cn } from "@/lib/utils";
 
 import { featureDetails, type FeatureKey } from "./feature-data";
@@ -97,7 +97,7 @@ export function FeatureModalTrigger({ feature, signedIn = false, label, classNam
   const detail = featureDetails[feature];
   return (
     <>
-      <CapsuleTrigger label={label} onClick={() => setOpen(true)} className={cn(className)} />
+      <button type="button" aria-haspopup="dialog" onClick={() => setOpen(true)} className={cn("inline-flex min-h-11 items-center gap-1 px-2 text-sm text-[var(--color-text-secondary)]", className)}>{label}<ArrowRight size={14} /></button>
       <ModalCardOverlay
         card={open ? {
           id: feature,

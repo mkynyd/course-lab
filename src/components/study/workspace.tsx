@@ -342,10 +342,10 @@ export function StudyWorkspace() {
             </Button>
           ))}
         </nav>
-        <Button className="ml-auto h-10 gap-3 ps-4 btn-optical-end" onClick={() => setCreating(true)}>
+        {tab === "collections" && (loading || collections.length > 0) && !creating && <Button className="ml-auto h-10 gap-3 ps-4 btn-optical-end" onClick={() => setCreating(true)}>
           <Plus />
           新建题集
-        </Button>
+        </Button>}
         <StudyAssistant
           key={notebook?.id ?? tab}
           notebookId={tab === "collections" ? notebook?.id : undefined}

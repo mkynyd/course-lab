@@ -1,12 +1,10 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { ChatInput } from "@/components/chat/chat-input";
 import { DEFAULT_CHAT_MODEL, DEFAULT_CHAT_MODELS } from "@/lib/chat/model-catalog";
 import { storeLandingDraft, type LandingDraft } from "@/lib/chat/landing-draft";
-import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { FeatureModalTrigger } from "./feature-details";
 
@@ -19,6 +17,7 @@ const defaults: Omit<LandingDraft, "content" | "attachments"> = {
 
 export function LandingComposer({ signedIn }: { signedIn: boolean }) {
   const router = useRouter();
+  const [draft, setDraft] = useState("");
   const [preferences, setPreferences] = useState(defaults);
   const [error, setError] = useState("");
   const [toolsOpen, setToolsOpen] = useState(false);
@@ -27,9 +26,11 @@ export function LandingComposer({ signedIn }: { signedIn: boolean }) {
     <div className="relative z-10 mx-auto w-full max-w-[48rem] text-left" data-landing-composer>
       <div className="min-h-[94px] md:min-h-0">
         <ChatInput
+          value={draft}
+          onValueChange={setDraft}
           toolsSide="bottom"
           onToolsOpenChange={setToolsOpen}
-          submitLabel={signedIn ? "在工作台继续" : "登录后继续"}
+          submitLabel={signedIn ? "在工作台继续" : "登录后发送"}
           onSend={async (content, attachments) => {
             setError("");
             try {
@@ -50,7 +51,7 @@ export function LandingComposer({ signedIn }: { signedIn: boolean }) {
         />
       </div>
       <div className={cn("flex min-h-11 items-center justify-center gap-2 px-3 md:justify-end md:px-4", toolsOpen && "max-md:invisible")}>
-        {!signedIn && <Button asChild variant="ghost" className="h-9 rounded-full px-3"><Link href="/login">登录</Link></Button>}
+        {!signedIn && draft.trim() && <span className="text-sm text-[var(--color-text-secondary)]">登录后发送</span>}
         <FeatureModalTrigger feature="chat" label="聊天详情" signedIn={signedIn} className="h-9" />
       </div>
       {error && <p role="status" className="px-4 text-sm text-[var(--color-error)]">{error}</p>}

@@ -140,7 +140,7 @@ export function SettingsPanel({
 
   return (
     <div className="relative flex h-full min-h-0 min-w-0 max-w-full flex-col overflow-hidden bg-[var(--color-surface)] sm:h-[min(600px,calc(100vh-3rem))] sm:flex-row">
-      <aside className="flex w-full flex-1 shrink-0 flex-col overflow-y-auto bg-[var(--color-panel)] sm:w-[13.75rem] sm:flex-none sm:overflow-visible sm:border-r sm:border-[var(--color-border-light)]">
+      <aside className="flex w-full flex-1 shrink-0 flex-col overflow-y-auto bg-[var(--color-surface-solid)] sm:w-[13.75rem] sm:flex-none sm:overflow-visible sm:border-r sm:border-[var(--color-border-light)]">
         {/* 移动端：设置标题 */}
         <div className="flex h-11 shrink-0 items-center justify-center sm:hidden">
           <p className="text-sm font-semibold text-[var(--color-text-primary)]">设置</p>
@@ -165,7 +165,7 @@ export function SettingsPanel({
               >
                 {group.label}
               </p>
-              <div className="overflow-hidden rounded-[var(--radius-lg)] bg-[var(--color-surface)] sm:overflow-visible sm:rounded-none sm:bg-transparent">
+              <div className="space-y-1">
                 {group.id === "account" && (
                   <button
                     type="button"
@@ -200,13 +200,9 @@ export function SettingsPanel({
                 <div
                   role="tablist"
                   aria-label={`设置标签页 · ${group.label}`}
-                  className={cn(
-                    "flex flex-col sm:gap-1",
-                    group.id === "account" &&
-                      "border-t border-[var(--color-border-light)] sm:border-t-0"
-                  )}
+                  className="flex flex-col sm:gap-1"
                 >
-                  {group.items.map((item, index) => (
+                  {group.items.map((item) => (
                     <button
                       key={item.id}
                       id={`settings-tab-${item.id}`}
@@ -219,9 +215,6 @@ export function SettingsPanel({
                       }}
                       className={cn(
                         "flex h-12 w-full shrink-0 items-center gap-3 px-4 text-left text-[13px] outline-none sm:h-9 sm:gap-2.5 sm:rounded-lg sm:px-2.5",
-                        group.id === "account" || index > 0
-                          ? "border-t border-[var(--color-border-light)] sm:border-t-0"
-                          : "border-t-0",
                         "transition-colors duration-150 focus-visible:bg-[var(--color-interaction-active)] active:bg-[var(--color-interaction-active)] active:duration-75 motion-reduce:transition-none",
                         tab === item.id
                           ? "font-medium text-[var(--color-text-primary)] sm:bg-[var(--color-interaction-active)]"
@@ -247,11 +240,11 @@ export function SettingsPanel({
           ))}
         </div>
 
-        <section className="mt-auto px-3 pb-4 pt-5">
+        <section className="px-3 pb-4 pt-2">
           <p className="px-2 pb-1.5 text-xs font-medium text-[var(--color-text-tertiary)]">
             更多
           </p>
-          <div className="overflow-hidden rounded-[var(--radius-lg)] bg-[var(--color-surface)] sm:overflow-visible sm:rounded-none sm:bg-transparent">
+          <div className="space-y-1">
             <Link
               href="/home"
               className={cn(
@@ -272,10 +265,10 @@ export function SettingsPanel({
                 className="text-[var(--color-text-tertiary)]"
               />
             </Link>
-            <FeedbackWidget className="border-t border-[var(--color-border-light)] sm:border-t-0" />
+            <FeedbackWidget />
           </div>
 
-          <div className="mt-3 overflow-hidden rounded-[var(--radius-lg)] bg-[var(--color-surface)] sm:hidden">
+          <div className="mt-3 sm:hidden">
             <button
               type="button"
               onClick={() => void signOut({ callbackUrl: "/login" })}
@@ -293,7 +286,7 @@ export function SettingsPanel({
           "min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden bg-[var(--color-surface-solid)]",
           "max-sm:absolute max-sm:inset-0 max-sm:z-10",
           "max-sm:transition-transform max-sm:duration-300 max-sm:ease-[cubic-bezier(0.25,1,0.5,1)] max-sm:motion-reduce:transition-none",
-          mobileDetail ? "max-sm:translate-x-0" : "max-sm:translate-x-full"
+          mobileDetail ? "max-sm:translate-x-0" : "max-sm:hidden"
         )}
       >
         <div className="sticky top-0 z-10 grid grid-cols-[4.5rem_minmax(0,1fr)_4.5rem] items-center bg-[var(--color-surface-solid)] px-2 py-2 sm:hidden">
@@ -344,7 +337,7 @@ function SectionShell({
   return (
     <div
       id={id}
-      className="space-y-5"
+      className="space-y-5 max-sm:space-y-2"
       role="tabpanel"
       aria-labelledby={id.replace("panel", "tab")}
     >
@@ -353,7 +346,7 @@ function SectionShell({
           {title}
         </h2>
         {description && (
-          <p className="mt-1 text-[11.5px] leading-relaxed text-[var(--color-text-tertiary)]">
+          <p className="mt-1 text-sm leading-relaxed text-[var(--color-text-tertiary)]">
             {description}
           </p>
         )}
@@ -402,7 +395,7 @@ function AlphaSection() {
   }
 
   return (
-    <SectionShell id="settings-panel-alpha" title="Alpha 服务访问" description="查看当前访问方式，或更换注册码。">
+    <SectionShell id="settings-panel-alpha" title="Alpha 服务访问">
       <section aria-labelledby="alpha-access-status">
         <h3
           id="alpha-access-status"
@@ -410,31 +403,22 @@ function AlphaSection() {
         >
           当前访问方式
         </h3>
-        <div className="flex items-start gap-3 border-y border-[var(--color-border-light)] py-4">
+        <div className="flex items-start gap-3 py-4">
           <ShieldCheck
             size={17}
             className="mt-0.5 shrink-0 text-[var(--color-success)]"
           />
           <div className="text-sm leading-relaxed text-[var(--color-text-secondary)]">
-            API Key 由管理员统一配置。账户通过注册码绑定 Alpha
-            测试密钥组，无需自行填写。
+            通过注册码访问 Alpha 服务，模型密钥由管理员配置。
           </div>
         </div>
       </section>
 
-      <section aria-labelledby="switch-registration-code">
-        <h3
-          id="switch-registration-code"
-          className="mb-2 text-xs font-medium text-[var(--color-text-tertiary)]"
-        >
-          注册码
-        </h3>
-        <div className="space-y-4 border-y border-[var(--color-border-light)] py-4">
+      <details>
+        <summary className="cursor-pointer py-3 text-sm font-medium">更换注册码</summary>
+        <div className="space-y-4">
           <div>
-            <p className="text-sm font-medium text-[var(--color-text-primary)]">
-              更换注册码
-            </p>
-            <p className="mt-1 text-xs text-[var(--color-text-tertiary)]">
+            <p className="mt-1 text-sm text-[var(--color-text-secondary)]">
               更换后立即生效，原注册码自动失效
             </p>
           </div>
@@ -471,7 +455,7 @@ function AlphaSection() {
             </p>
           )}
         </div>
-      </section>
+      </details>
     </SectionShell>
   );
 }
@@ -590,7 +574,7 @@ function AccountUsageSection() {
 
   if (failed || !data) {
     return (
-      <div className="flex items-center gap-3 border-y border-[var(--color-border-light)] py-4">
+      <div className="flex items-center gap-3 py-4">
         <p className="text-sm text-[var(--color-error)]" role="alert">
           额度用量加载失败
         </p>
@@ -620,20 +604,8 @@ function AccountUsageSection() {
     <div className="space-y-8">
       <section
         aria-label="账户用量概览"
-        className="grid border-y border-[var(--color-border-light)] sm:grid-cols-3 sm:divide-x sm:divide-[var(--color-border-light)]"
+        className="grid sm:grid-cols-3"
       >
-        <div className="border-b border-[var(--color-border-light)] py-3.5 sm:border-b-0 sm:px-4 sm:first:pl-0">
-          <p className="text-xs text-[var(--color-text-tertiary)]">当前等级</p>
-          <p className="mt-1 text-base font-medium text-[var(--color-text-primary)]">
-            {tierLabel}
-          </p>
-        </div>
-        <div className="border-b border-[var(--color-border-light)] py-3.5 sm:border-b-0 sm:px-4">
-          <p className="text-xs text-[var(--color-text-tertiary)]">统计周期</p>
-          <p className="mt-1 text-sm font-medium tabular-nums text-[var(--color-text-primary)]">
-            {formatUsageDate(data.cycle.start)} – {formatUsageDate(data.cycle.end)}
-          </p>
-        </div>
         <div className="py-3.5 sm:px-4 sm:last:pr-0">
           <p className="text-xs text-[var(--color-text-tertiary)]">
             {data.quota.enforced ? "剩余额度" : "已用额度 · A 测不限额"}
@@ -656,36 +628,19 @@ function AccountUsageSection() {
             />
           )}
         </div>
-      </section>
+        <div className="py-3.5 sm:border-b-0 sm:px-4 sm:first:pl-0">
+          <p className="text-xs text-[var(--color-text-tertiary)]">当前等级</p>
+          <p className="mt-1 text-base font-medium text-[var(--color-text-primary)]">
+            {tierLabel}
+          </p>
+        </div>
+        <div className="py-3.5 sm:border-b-0 sm:px-4">
+          <p className="text-xs text-[var(--color-text-tertiary)]">统计周期</p>
+          <p className="mt-1 text-sm font-medium tabular-nums text-[var(--color-text-primary)]">
+            {formatUsageDate(data.cycle.start)} – {formatUsageDate(data.cycle.end)}
+          </p>
+        </div>
 
-      <section aria-labelledby="settings-cycle-usage">
-        <h3
-          id="settings-cycle-usage"
-          className="mb-2 text-xs font-medium text-[var(--color-text-tertiary)]"
-        >
-          本期用量
-        </h3>
-        <dl className="grid grid-cols-2 gap-x-6 border-y border-[var(--color-border-light)] sm:grid-cols-5">
-          {[
-            ["周期 Credits", data.usage.currentCycleCredits, "Credits"],
-            ["周期 tokens", data.usage.currentCycleTokens, "tokens"],
-            ["最近 5 小时", data.usage.last5hCredits, "Credits"],
-            ["最近 24 小时", data.usage.last24hCredits, "Credits"],
-            ["最近 7 天", data.usage.last7dCredits, "Credits"]
-          ].map(([label, value, unit]) => (
-            <div key={String(label)} className="py-3">
-              <dt className="text-xs text-[var(--color-text-tertiary)]">
-                {label}
-              </dt>
-              <dd className="mt-1 text-base font-medium tabular-nums text-[var(--color-text-primary)]">
-                {Number(value).toLocaleString()}{" "}
-                <span className="text-xs font-normal text-[var(--color-text-tertiary)]">
-                  {unit}
-                </span>
-              </dd>
-            </div>
-          ))}
-        </dl>
       </section>
 
       {data.usage.modelDistribution.length > 0 && (
@@ -696,7 +651,7 @@ function AccountUsageSection() {
           >
             模型分布
           </h3>
-          <div className="divide-y divide-[var(--color-border-light)] border-y border-[var(--color-border-light)]">
+          <div>
             {data.usage.modelDistribution.map((item) => (
               <div
                 key={item.model}
@@ -725,6 +680,31 @@ function AccountUsageSection() {
         </section>
       )}
 
+      <details>
+        <summary className="cursor-pointer py-3 text-sm font-medium">用量明细与近期统计</summary>
+        <dl className="grid grid-cols-2 gap-x-6 sm:grid-cols-5">
+          {[
+            ["周期 Credits", data.usage.currentCycleCredits, "Credits"],
+            ["周期 tokens", data.usage.currentCycleTokens, "tokens"],
+            ["最近 5 小时", data.usage.last5hCredits, "Credits"],
+            ["最近 24 小时", data.usage.last24hCredits, "Credits"],
+            ["最近 7 天", data.usage.last7dCredits, "Credits"]
+          ].map(([label, value, unit]) => (
+            <div key={String(label)} className="py-3">
+              <dt className="text-xs text-[var(--color-text-tertiary)]">
+                {label}
+              </dt>
+              <dd className="mt-1 text-base font-medium tabular-nums text-[var(--color-text-primary)]">
+                {Number(value).toLocaleString()}{" "}
+                <span className="text-xs font-normal text-[var(--color-text-tertiary)]">
+                  {unit}
+                </span>
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </details>
+
       {recentRecords.length > 0 && (
         <section aria-labelledby="settings-recent-requests">
           <h3
@@ -733,7 +713,7 @@ function AccountUsageSection() {
           >
             最近请求
           </h3>
-          <div className="overflow-x-auto border-y border-[var(--color-border-light)]">
+          <div className="overflow-x-auto">
             <table className="w-full min-w-[32rem] text-left text-sm">
               <thead className="text-xs text-[var(--color-text-tertiary)]">
                 <tr>
@@ -829,10 +809,7 @@ function TokensSection() {
       : 50;
 
   return (
-    <SectionShell id="settings-panel-tokens" title="用量统计" description="按周期查看模型调用、缓存命中与费用。">
-      <p className="-mt-4 text-sm text-[var(--color-text-secondary)]">
-        本计费周期的额度、Token 与缓存命中情况
-      </p>
+    <SectionShell id="settings-panel-tokens" title="用量统计">
 
       <AccountUsageSection />
 
@@ -841,20 +818,20 @@ function TokensSection() {
       ) : cacheMetrics.data ? (
         <div className="space-y-8">
           <div
-            className="grid min-w-0 border-y border-[var(--color-border-light)] sm:grid-cols-2 sm:divide-x sm:divide-[var(--color-border-light)]"
+            className="grid min-w-0 sm:grid-cols-2"
             style={{
               gridTemplateColumns:
                 "repeat(auto-fit, minmax(min(14rem, 100%), 1fr))"
             }}
           >
-            <div className="min-w-0 border-b border-[var(--color-border-light)] py-4 sm:border-b-0 sm:px-4 sm:first:pl-0">
+            <div className="min-w-0 py-4 sm:border-b-0 sm:px-4 sm:first:pl-0">
               <p className="text-xs text-[var(--color-text-tertiary)]">
                 本期总量
               </p>
               <p className="mt-1 break-words text-2xl font-semibold tabular-nums tracking-tight text-[var(--color-text-primary)]">
                 {formatTokenCount(cacheMetrics.data.tokenUsage.totalTokens)}
               </p>
-              <p className="mt-1 text-xs text-[var(--color-text-tertiary)]">
+              <p className="mt-1 text-sm text-[var(--color-text-secondary)]">
                 今日{" "}
                 {formatTokenCount(cacheMetrics.data.tokenUsage.todayTokens)}
               </p>
@@ -882,7 +859,7 @@ function TokensSection() {
             >
               服务拆分
             </p>
-            <div className="divide-y divide-[var(--color-border-light)] border-y border-[var(--color-border-light)]">
+            <div>
               {(["deepseek", "minimax", "bailian"] as const)
                 .filter((provider) => provider !== "minimax" || (cacheMetrics.data?.tokenUsage.providers.minimax.requestCount ?? 0) > 0)
                 .map((provider) => (
@@ -928,7 +905,7 @@ function TokensSection() {
             >
               每日 Token 构成
             </p>
-            <div className="min-w-0 overflow-hidden border-y border-[var(--color-border-light)] py-5">
+            <div className="min-w-0 overflow-hidden py-5">
               {monthDays.length > 0 ? (
                 <div className="min-w-0">
                   <div className="flex items-baseline gap-4">
@@ -1121,7 +1098,7 @@ function TokensSection() {
             >
               RAG 缓存命中率
             </p>
-            <div className="divide-y divide-[var(--color-border-light)] border-y border-[var(--color-border-light)]">
+            <div>
               {[
                 ["search", "检索结果缓存"] as const,
                 ["file-select", "文件选择缓存"] as const,
@@ -1162,17 +1139,15 @@ function TokensSection() {
 
 function AppearanceSection() {
   return (
-    <SectionShell id="settings-panel-appearance" title="外观" description="选择浅色、深色或跟随系统。">
-      <div className="flex items-center justify-between gap-4 border-y border-[var(--color-border-light)] py-4">
+    <SectionShell id="settings-panel-appearance" title="外观">
+      <div className="flex items-center justify-between gap-4 py-4">
         <div>
           <p className="text-sm font-medium text-[var(--color-text-primary)]">
             主题
           </p>
-          <p className="mt-1 text-xs text-[var(--color-text-tertiary)]">
-            选择浅色、深色或跟随系统
-          </p>
+
         </div>
-        <ThemeToggle />
+        <ThemeToggle showLabels />
       </div>
     </SectionShell>
   );
@@ -1200,6 +1175,7 @@ function samePersona(a: PersonaFields, b: PersonaFields) {
 
 function PersonalizationSection() {
   const [persona, setPersona] = useState<PersonaFields>(EMPTY_PERSONA);
+  const [editingPrompt, setEditingPrompt] = useState(false);
   const [profilePrompt, setProfilePrompt] = useState("");
   const [loading, setLoading] = useState(true);
   const [loadFailed, setLoadFailed] = useState(false);
@@ -1418,35 +1394,78 @@ function PersonalizationSection() {
       id="settings-panel-personalization"
       title="个性化"
     >
-      <section aria-labelledby="ai-profile-heading">
-        <div className="mb-3">
-          <h3
-            id="ai-profile-heading"
-            className="text-[13px] font-medium text-[var(--color-text-primary)]"
+      <section aria-labelledby="profile-prompt-heading">
+        <div className="mb-3 flex items-start justify-between gap-3">
+          <div>
+            <h3
+              id="profile-prompt-heading"
+              className="text-sm font-medium text-[var(--color-text-primary)]"
+            >
+              个人描述
+            </h3>
+            <p className="mt-1 text-sm text-[var(--color-text-secondary)]">
+              用于之后的对话，修改后自动保存。
+            </p>
+          </div>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={handleGeneratePrompt}
+            disabled={generating || loading || saveStatus === "saving"}
+            className="shrink-0 rounded-lg px-2.5"
           >
-            关于你
-          </h3>
-          <p className="mt-1 text-xs text-[var(--color-text-tertiary)]">
-            只影响 AI 的表达方式。
-          </p>
+            {generating
+              ? "生成中..."
+              : profilePrompt
+                ? "重新生成"
+                : "生成"}
+          </Button>
         </div>
 
+        {editingPrompt ? (
+        <Textarea
+          id="personalization-prompt"
+          value={profilePrompt}
+          onChange={(e) => updatePrompt(e.target.value)}
+          onBlur={flushSave}
+          placeholder="点击上方「生成」根据资料自动生成，也可以直接填写。"
+          maxLength={2000}
+          aria-label="个人描述"
+          className={cn("h-32 resize-none", FIELD_CLASS)}
+        />
+        ) : <p className="whitespace-pre-wrap break-words text-sm leading-relaxed">{profilePrompt || "尚未填写个人描述"}</p>}
+        <Button variant="ghost" size="sm" disabled={loading || loadFailed} onClick={() => { if (editingPrompt) flushSave(); setEditingPrompt(!editingPrompt); }}>{editingPrompt ? "结束编辑" : "编辑个人描述"}</Button>
+        <div className="mt-1 flex items-center justify-between gap-3 text-[11px] text-[var(--color-text-tertiary)]">
+          <span aria-live="polite">
+            {generating
+              ? "正在根据资料生成..."
+              : generateError
+                ? generateError
+                : ""}
+          </span>
+          <span>{profilePrompt.length}/2000</span>
+        </div>
+      </section>
+
+      <details>
+        <summary className="cursor-pointer py-3 text-sm font-medium">关于你</summary>
+
         {loading ? (
-          <div className="space-y-3 border-y border-[var(--color-border-light)] py-4">
+          <div className="space-y-3 py-4">
             <Skeleton className="h-9 rounded-lg" />
             <Skeleton className="h-9 rounded-lg" />
             <Skeleton className="h-24 rounded-lg" />
           </div>
         ) : loadFailed ? (
           <p
-            className="border-y border-[var(--color-border-light)] py-4 text-sm text-[var(--color-error)]"
+            className="py-4 text-sm text-[var(--color-error)]"
             role="alert"
           >
             加载失败，请重新打开设置
           </p>
         ) : (
-          <div className="overflow-hidden rounded-[var(--radius-lg)] border border-[var(--color-border-light)] bg-[var(--color-surface)]">
-            <div className="grid gap-1.5 px-4 py-3.5 sm:grid-cols-[7rem_minmax(0,1fr)] sm:items-center sm:gap-5">
+          <div className="space-y-1">
+            <div className="grid gap-1.5 py-2 sm:grid-cols-[7rem_minmax(0,1fr)] sm:items-center sm:gap-5">
               <label
                 htmlFor="personalization-name"
                 className="text-sm font-medium text-[var(--color-text-primary)]"
@@ -1463,7 +1482,7 @@ function PersonalizationSection() {
                 className={cn("h-9", FIELD_CLASS)}
               />
             </div>
-            <div className="grid gap-1.5 border-t border-[var(--color-border-light)] px-4 py-3.5 sm:grid-cols-[7rem_minmax(0,1fr)] sm:items-center sm:gap-5">
+            <div className="grid gap-1.5 py-2 sm:grid-cols-[7rem_minmax(0,1fr)] sm:items-center sm:gap-5">
               <label
                 htmlFor="personalization-profession"
                 className="text-sm font-medium text-[var(--color-text-primary)]"
@@ -1482,7 +1501,7 @@ function PersonalizationSection() {
                 className={cn("h-9", FIELD_CLASS)}
               />
             </div>
-            <div className="grid gap-1.5 border-t border-[var(--color-border-light)] px-4 py-3.5 sm:grid-cols-[7rem_minmax(0,1fr)] sm:items-start sm:gap-5">
+            <div className="grid gap-1.5 py-2 sm:grid-cols-[7rem_minmax(0,1fr)] sm:items-start sm:gap-5">
               <label
                 htmlFor="personalization-details"
                 className="pt-2 text-sm font-medium text-[var(--color-text-primary)]"
@@ -1508,57 +1527,7 @@ function PersonalizationSection() {
             </div>
           </div>
         )}
-      </section>
-
-      <section aria-labelledby="profile-prompt-heading">
-        <div className="mb-3 flex items-start justify-between gap-3">
-          <div>
-            <h3
-              id="profile-prompt-heading"
-              className="text-sm font-medium text-[var(--color-text-primary)]"
-            >
-              个人描述
-            </h3>
-            <p className="mt-1 text-xs text-[var(--color-text-tertiary)]">
-              会写入每次对话的系统提示，可以直接编辑。
-            </p>
-          </div>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={handleGeneratePrompt}
-            disabled={generating || loading || saveStatus === "saving"}
-            className="shrink-0 rounded-lg px-2.5"
-          >
-            {generating
-              ? "生成中..."
-              : profilePrompt
-                ? "重新生成"
-                : "生成"}
-          </Button>
-        </div>
-
-        <Textarea
-          id="personalization-prompt"
-          value={profilePrompt}
-          onChange={(e) => updatePrompt(e.target.value)}
-          onBlur={flushSave}
-          placeholder="点击上方「生成」根据资料自动生成，也可以直接填写。"
-          maxLength={2000}
-          aria-label="个人描述"
-          className={cn("h-32 resize-none", FIELD_CLASS)}
-        />
-        <div className="mt-1 flex items-center justify-between gap-3 text-[11px] text-[var(--color-text-tertiary)]">
-          <span aria-live="polite">
-            {generating
-              ? "正在根据资料生成..."
-              : generateError
-                ? generateError
-                : "支持手动修改"}
-          </span>
-          <span>{profilePrompt.length}/2000</span>
-        </div>
-      </section>
+      </details>
 
       <div className="flex flex-col gap-3 border-t border-[var(--color-border-light)] pt-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex min-h-5 flex-wrap items-center gap-2 text-xs">
@@ -1590,7 +1559,7 @@ function PersonalizationSection() {
           disabled={loading || !dirty || saveStatus === "saving"}
           className="w-full rounded-lg px-4 sm:w-auto"
         >
-          保存更改
+          立即保存
         </Button>
       </div>
     </SectionShell>
@@ -1642,22 +1611,17 @@ function SecuritySection() {
   }
 
   return (
-    <SectionShell id="settings-panel-security" title="账号安全" description="管理个人资料、登录方式与密码。">
+    <SectionShell id="settings-panel-security" title="账号安全">
       <IdentitySettings />
-      <section aria-labelledby="change-password-heading">
-        <div className="mb-3">
-          <h3
-            id="change-password-heading"
-            className="text-sm font-medium text-[var(--color-text-primary)]"
-          >
-            修改密码
-          </h3>
-          <p className="mt-1 text-xs text-[var(--color-text-tertiary)]">
+      <details>
+        <summary className="cursor-pointer py-3 text-sm font-medium">修改密码</summary>
+        <div>
+          <p className="mt-1 text-sm text-[var(--color-text-secondary)]">
             修改成功后其他设备的登录状态将失效
           </p>
         </div>
 
-        <div className="divide-y divide-[var(--color-border-light)] border-y border-[var(--color-border-light)]">
+        <div>
           <div className="grid gap-2 py-4 sm:grid-cols-[8rem_minmax(0,1fr)] sm:items-center sm:gap-5">
             <label
               htmlFor="security-current-password"
@@ -1740,7 +1704,7 @@ function SecuritySection() {
             {pending ? "提交中..." : "修改密码"}
           </Button>
         </div>
-      </section>
+      </details>
     </SectionShell>
   );
 }

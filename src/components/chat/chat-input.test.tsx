@@ -116,8 +116,8 @@ describe("ChatInput", () => {
     expect(within(sources).getByRole("button", { name: "拍照" })).toBeInTheDocument();
     expect(within(sources).getByRole("button", { name: "照片" })).toBeInTheDocument();
     expect(within(sources).getByRole("button", { name: "文件" })).toBeInTheDocument();
-    expect(within(sources).getByRole("button", { name: "关闭联网搜索" })).toHaveTextContent("默认开启");
-    expect(within(sources).getByText("智能方式")).toBeInTheDocument();
+    expect(within(sources).getByRole("button", { name: "关闭联网搜索" })).toHaveTextContent("已开启");
+    expect(within(sources).getByText("回答方式")).toBeInTheDocument();
     await user.click(within(sources).getByRole("button", { name: "模型与思考" }));
     expect(await screen.findByRole("dialog", { name: "模型与思考" })).toBeInTheDocument();
   });

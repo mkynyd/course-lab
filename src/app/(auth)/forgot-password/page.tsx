@@ -51,8 +51,8 @@ export default function ForgotPasswordPage() {
 
   return (
     <AuthShell
-      title="LumenLab"
-      subtitle="重置密码"
+      title="重置密码"
+      subtitle="使用已绑定的邮箱找回账号"
       footer={
         <>
           想起来了？{" "}
@@ -96,7 +96,7 @@ export default function ForgotPasswordPage() {
               aria-describedby={error ? errorId : undefined}
             />
             <p className="text-xs text-[var(--color-text-tertiary)]">
-              输入注册时使用的邮箱，我们将发送密码重设邮件
+              输入账号已绑定的邮箱。仅绑定手机号的账号目前无法自助重置；如有设备仍在线，可先在「设置 → 账号安全」绑定邮箱。
             </p>
           </div>
 

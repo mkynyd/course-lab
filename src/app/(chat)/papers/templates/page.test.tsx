@@ -11,7 +11,7 @@ vi.mock("@/lib/hooks/use-papers", () => ({
 import PaperTemplatesPage from "./page";
 
 function variant(id: string, validationStatus: string) {
-  return { id, variantKey: `${id}-key`, status: "active", validation: { status: validationStatus, sampleCompileAt: "2026-09-01T00:00:00Z" }, sample: null };
+  return { id, variantKey: `${id}-key`, canSubmit: validationStatus === "Verified", status: "active", validation: { status: validationStatus, sampleCompileAt: "2026-09-01T00:00:00Z" }, sample: null };
 }
 
 function record(id: string, university: string, variants: ReturnType<typeof variant>[], recommendationLevel = "A") {
@@ -27,7 +27,7 @@ describe("PaperTemplatesPage", () => {
     vi.clearAllMocks();
   });
 
-  it("默认只显示可排版模板，状态 pill 中文化且只有一处状态说明", () => {
+  it("只显示可提交模板，并把所选学校和变体传给提交页", async () => {
     mocks.templates.mockReturnValue(queryState({
       data: [
         record("t1", "重庆大学", [variant("v1", "Verified")]),
@@ -36,15 +36,16 @@ describe("PaperTemplatesPage", () => {
     }));
     render(<PaperTemplatesPage />);
 
+    await userEvent.click(screen.getByRole("button", { name: "只看可排版模板" }));
     expect(screen.getByText("重庆大学")).toBeInTheDocument();
     expect(screen.queryByText("四川大学")).not.toBeInTheDocument();
     expect(screen.getByText("已验证")).toBeInTheDocument();
-    expect(screen.getByText(/状态说明：已验证 = 真实样例编译通过/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "使用此模板排版" })).toHaveAttribute("href", "/papers/typesetting?variant=v1&school=" + encodeURIComponent("重庆大学"));
     expect(screen.queryByText("Verified")).not.toBeInTheDocument();
     expect(screen.queryByText("Registry")).not.toBeInTheDocument();
   });
 
-  it("关闭「只看可排版模板」后显示全部记录并展示中文状态", async () => {
+  it("初始显示全部记录并展示中文状态", async () => {
     mocks.templates.mockReturnValue(queryState({
       data: [
         record("t1", "重庆大学", [variant("v1", "Verified")]),
@@ -54,10 +55,11 @@ describe("PaperTemplatesPage", () => {
     const user = userEvent.setup();
     render(<PaperTemplatesPage />);
 
-    await user.click(screen.getByRole("button", { name: "只看可排版模板" }));
+
     expect(screen.getByText("四川大学")).toBeInTheDocument();
     expect(screen.getByText("待复核")).toBeInTheDocument();
-    expect(screen.getAllByText("维护中").length).toBeGreaterThan(0);
+    await user.click(screen.getAllByRole("button", { name: "模板详情" })[0]);
+    expect(screen.getByText("维护中")).toBeInTheDocument();
   });
 
   it("没有可排版模板时显示面向学生的原因说明与出口", async () => {
@@ -66,6 +68,7 @@ describe("PaperTemplatesPage", () => {
     }));
     render(<PaperTemplatesPage />);
 
+    await userEvent.click(screen.getByRole("button", { name: "只看可排版模板" }));
     expect(screen.getByText("暂时没有可直接排版的模板")).toBeInTheDocument();
     expect(screen.getByText(/固定快照、隔离编译、真实样例排版/)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "去聊天让 AI 帮忙排版" })).toHaveAttribute("href", "/chat");

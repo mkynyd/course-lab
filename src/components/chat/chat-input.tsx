@@ -563,7 +563,7 @@ export function ChatInput({
                 )}
               </div>
               {showMobileModelTool && !compactTools && (
-                <div className="mt-1.5 border-t border-[var(--color-border-light)] pt-1 md:hidden">
+                <div className="mt-2 pt-1 md:hidden">
                   <Button
                     type="button"
                     variant="ghost"
@@ -576,7 +576,7 @@ export function ChatInput({
                 </div>
               )}
               {((onWebSearchToggle && webSearchSupported) || onSkillChange) && (
-                <div className="my-2 h-px bg-[var(--color-border-light)]" />
+                <div className="h-2" />
               )}
               <div className="flex flex-col gap-0.5">
                 {onWebSearchToggle && webSearchSupported && (
@@ -598,7 +598,7 @@ export function ChatInput({
                       联网搜索
                     </span>
                     <span className="text-[11px] text-[var(--color-text-tertiary)]">
-                      {webSearchActive ? "默认开启" : "已关闭"}
+                      {webSearchActive ? "已开启" : "已关闭"}
                     </span>
                   </Button>
                 )}
@@ -606,7 +606,7 @@ export function ChatInput({
                   <div className="flex h-10 items-center gap-2 rounded-[10px] px-2">
                     <Sparkles size={18} strokeWidth={1.8} className="text-[var(--color-text-secondary)]" />
                     <span className="flex-1 text-[13px] text-[var(--color-text-primary)]">
-                      智能方式
+                      回答方式
                     </span>
                     <SkillSelector
                       value={skillValue}

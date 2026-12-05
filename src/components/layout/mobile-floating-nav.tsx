@@ -33,7 +33,7 @@ export function MobileFloatingNav({
         type="button"
         onClick={onMenuToggle}
         className={cn(
-          "pointer-events-auto relative inline-flex size-9 items-center max-md:min-h-0! max-md:min-w-0! md:size-11 justify-center rounded-full",
+          "pointer-events-auto relative inline-flex size-11 items-center justify-center rounded-full",
           "bg-[var(--color-panel)] text-[var(--color-text-secondary)] shadow-[var(--shadow-pill)]",
           "transition-[background-color,color,transform] duration-200 ease-[cubic-bezier(0.26,1.24,0.42,1)] hover:text-[var(--color-text-primary)] active:scale-[0.96] focus-visible:bg-[var(--color-interaction-hover)] focus-visible:outline-none motion-reduce:transition-none"
         )}

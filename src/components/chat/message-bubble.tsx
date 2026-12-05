@@ -304,8 +304,11 @@ function MessageBubbleComponent({
             <MessageUI id={id} saved={intelligentUI} stream={intelligentUIStream} anchorRoot={markdownRoot} inlineMarkup={content.includes("```lumenui")} onDraft={onIntelligentDraft} />
           )}
 
-          {isAssistant && !isStreaming && content && sources && sources.length > 0 && (
-            <SkillFollowUpButtons onSkillFollowUp={onSkillFollowUp} />
+          {isAssistant && !isStreaming && content && sources && sources.length > 0 && onSkillFollowUp && (
+            <details>
+              <summary className="cursor-pointer py-3 text-sm text-[var(--color-text-secondary)]">继续学习</summary>
+              <SkillFollowUpButtons onSkillFollowUp={onSkillFollowUp} />
+            </details>
           )}
 
           {isAssistant && downloads.size > 0 && <MessageDownloads files={[...downloads.values()]} />}

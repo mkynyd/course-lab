@@ -1,3 +1,4 @@
+import { researchDeliveryLabel } from "./delivery";
 import { prisma } from "@/lib/db";
 import { PrismaAgentExecutionStore } from "@/lib/agent/executions/prisma-agent-execution-store";
 import {
@@ -150,7 +151,7 @@ async function inheritFollowUpResearchAssets(input: { userId: string; workspaceI
 }
 
 export async function listResearchWorkspaces(userId: string) {
-  return prisma.researchWorkspace.findMany({
+  const workspaces = await prisma.researchWorkspace.findMany({
     where: { userId, status: "active" },
     orderBy: { updatedAt: "desc" },
     include: {
@@ -158,11 +159,18 @@ export async function listResearchWorkspaces(userId: string) {
       runs: {
         orderBy: { updatedAt: "desc" },
         take: 5,
-        select: { id: true, question: true, status: true, createdAt: true, updatedAt: true },
+        select: { id: true, question: true, status: true, createdAt: true, updatedAt: true, reportSnapshot: { select: { verificationSummary: true, reportDocument: true } } },
       },
       _count: { select: { runs: true, sources: true, evidence: true } },
     },
   });
+  return workspaces.map(({ runs, ...workspace }) => ({
+    ...workspace,
+    runs: runs.map(({ reportSnapshot, ...run }) => ({
+      ...run,
+      deliveryLabel: run.status === "completed" ? researchDeliveryLabel(reportSnapshot?.verificationSummary, reportSnapshot?.reportDocument as { body?: string; qualityState?: string }) : undefined,
+    })),
+  }));
 }
 
 export async function getResearchWorkspace(userId: string, workspaceId: string) {

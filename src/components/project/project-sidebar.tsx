@@ -45,8 +45,6 @@ import {
   CheckCircle,
   CheckCircleSolid,
   Download,
-  Folder,
-  NavArrowLeft,
   Plus,
   RefreshDouble,
   Search,
@@ -150,22 +148,8 @@ export function ProjectSidebar({
     <div className={cn("flex h-full w-full min-w-0 flex-col overflow-hidden bg-sidebar text-sidebar-foreground", className)}>
       <SidebarHeader className="shrink-0 px-3 pb-2 pt-3">
         <div className="flex min-w-0 items-center gap-1.5">
-          <Button
-            asChild
-            variant="ghost"
-            size="icon-sm"
-            className="shrink-0 text-[var(--color-text-tertiary)] hover:bg-[var(--color-interaction-hover)] hover:text-[var(--color-text-primary)] focus-visible:bg-[var(--color-interaction-hover)]"
-          >
-            <Link href="/projects" aria-label="返回项目空间">
-              <NavArrowLeft strokeWidth={2} />
-            </Link>
-          </Button>
-          <Folder
-            width={16}
-            height={16}
-            strokeWidth={1.8}
-            className="shrink-0 text-[var(--color-text-tertiary)]"
-          />
+          <Link href="/projects" aria-label="返回项目空间" className="shrink-0 py-2 text-sm text-[var(--color-text-secondary)] hover:underline">项目空间</Link>
+          <span aria-hidden className="text-[var(--color-text-tertiary)]">/</span>
           <h2 className="min-w-0 flex-1 truncate text-sm font-semibold text-[var(--color-text-primary)]">
             {project.name}
           </h2>

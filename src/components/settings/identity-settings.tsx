@@ -81,11 +81,11 @@ export function IdentitySettings() {
       const identity = identities?.find((value) => value.type === type);
       const label = type === "email" ? "邮箱" : "手机号";
       return <div key={type} className="flex min-w-0 items-center justify-between gap-3 py-2">
-        <div className="min-w-0 text-sm"><span>{label}</span><p className="mt-1 break-all text-xs text-[var(--color-text-secondary)]">{identity ? `${identity.maskedValue} · ${identity.verified ? "已验证" : "未验证"}` : identities ? "未绑定" : "读取中…"}</p></div>
+        <div className="min-w-0 text-sm"><span>{label}</span><p className="mt-1 break-all text-sm text-[var(--color-text-secondary)]">{identity ? `${identity.maskedValue} · ${identity.verified ? "已验证" : "未验证"}` : identities ? "未绑定" : "读取中…"}</p></div>
         {!identity && identities && <Button size="sm" variant="ghost" disabled={pending} onClick={() => { setBinding(type); setIdentifier(""); setCode(""); setSent(false); setMessage(""); }}>绑定{label}</Button>}
       </div>;
     })}
-    {binding && <div className="space-y-3 rounded-md bg-[var(--color-panel)] p-4">
+    {binding && <div className="space-y-3 py-2">
       <label className="block text-sm" htmlFor="bind-identifier">待绑定{binding === "email" ? "邮箱" : "手机号"}</label>
       <Input id="bind-identifier" type={binding === "email" ? "email" : "tel"} autoComplete={binding === "email" ? "email" : "tel"} value={identifier} disabled={pending || sent} onChange={(event) => setIdentifier(event.target.value)} />
       {sent && <><label className="block text-sm" htmlFor="bind-code">验证码</label><Input id="bind-code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 6))} /><p className="text-xs text-[var(--color-text-tertiary)]">{binding === "phone" ? "短信验证码 5 分钟内有效" : "邮箱验证码 15 分钟内有效"}</p></>}

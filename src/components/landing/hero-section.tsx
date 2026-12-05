@@ -25,7 +25,7 @@ export function HeroSection({ signedIn }: { signedIn: boolean }) {
     <section ref={section} className="relative isolate">
       <div className="mx-auto max-w-7xl px-4 pb-10 pt-11 sm:px-8 sm:pb-16 sm:pt-16 lg:pt-20">
         <div className="text-center">
-          <h1 className="whitespace-nowrap text-[clamp(2rem,8.8vw,6.6rem)] font-semibold leading-[1.05] tracking-[-0.055em] text-[var(--color-text-primary)]">
+          <h1 aria-label="开启你的聊天、学习与项目" className="whitespace-nowrap text-[clamp(2rem,8.8vw,6.6rem)] font-semibold leading-[1.05] tracking-[-0.055em] text-[var(--color-text-primary)]">
             开启你的<RotatingText texts={heroWords} interval={2400} rotatingWrapperClassName="align-bottom text-[var(--color-accent)]" />
           </h1>
           <p className="mx-auto mt-4 max-w-2xl text-balance text-sm leading-6 text-[var(--color-text-secondary)] sm:mt-5 sm:text-base sm:leading-7">
@@ -38,7 +38,7 @@ export function HeroSection({ signedIn }: { signedIn: boolean }) {
         <div id="features" className="mx-auto mt-7 max-w-[54rem] scroll-mt-20 [perspective:1100px] sm:mt-10">
           <motion.div
             style={reduceMotion ? undefined : { rotateX, y: stageYCombined, scale: stageScale, opacity: stageOpacity }}
-            className="origin-[50%_80%] rounded-[26px] bg-[var(--color-interaction-hover)] p-1.5 ring-1 ring-[var(--color-border-light)] sm:rounded-[34px] sm:p-2"
+            className="origin-[50%_80%]"
           >
             <ProjectSample />
           </motion.div>

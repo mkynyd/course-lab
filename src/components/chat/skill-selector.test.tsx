@@ -14,7 +14,7 @@ describe("SkillSelector", () => {
   it("stays icon-only in compact mode for the auto default", () => {
     render(<SkillSelector value="auto" onChange={vi.fn()} compact />);
 
-    const trigger = screen.getByRole("button", { name: "选择 Skill：自动 Skill" });
+    const trigger = screen.getByRole("button", { name: "选择 Skill：自动" });
     expect(trigger.textContent).toBe("");
   });
 

@@ -1,3 +1,4 @@
+import { formattingTemplateAvailability } from "./formatting-template";
 import { createHash } from "node:crypto";
 import { prisma } from "@/lib/db";
 import { uploadObjectBuffer } from "@/lib/storage/object-storage";
@@ -443,7 +444,7 @@ export async function transferResearchMaterials(input: {
 }
 
 export async function listTemplateRegistry(input: { query?: string; format?: string; status?: string; recommendationLevel?: string; limit?: number }) {
-  return prisma.templateRegistryEntry.findMany({
+  const entries = await prisma.templateRegistryEntry.findMany({
     where: {
       ...(input.format ? { format: input.format } : {}),
       ...(input.status ? { status: input.status } : {}),
@@ -452,8 +453,15 @@ export async function listTemplateRegistry(input: { query?: string; format?: str
     },
     orderBy: [{ recommendationLevel: "asc" }, { university: "asc" }],
     take: Math.min(input.limit ?? 1_000, 1_000),
-    include: { variants: { select: { id: true, variantKey: true, status: true, adapterId: true, pinnedUpstreamSnapshot: true, validation: true, sample: true } } },
+    include: { variants: { select: { id: true, variantKey: true, status: true, manifest: true, adapterId: true, pinnedUpstreamSnapshot: true, validation: true, sample: true } } },
   });
+  return entries.map(({ variants, ...entry }) => ({
+    ...entry,
+    variants: variants.map(({ manifest, ...variant }) => {
+      const { canSubmit, reason } = formattingTemplateAvailability({ ...variant, manifest });
+      return { ...variant, canSubmit, reason };
+    }),
+  }));
 }
 
 export async function bindTemplate(input: { userId: string; documentId: string; templateVariantId: string; lockedVersion: string }) {

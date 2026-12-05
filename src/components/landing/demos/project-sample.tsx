@@ -99,7 +99,7 @@ export function ProjectSample() {
         ))}
       </div>
 
-      <div className="m-4 overflow-hidden rounded-2xl bg-[var(--color-surface)] p-4 sm:m-6 sm:p-6">
+      <div className="overflow-hidden p-4 sm:p-6">
         <button
           type="button"
           onClick={() => selectStep("source")}

@@ -6,6 +6,7 @@ import { Download, Folder, NavArrowLeft } from "iconoir-react";
 import { MarkdownContent } from "@/components/markdown/markdown-content";
 import { ExportReadyMarker } from "@/components/tools/export-ready-marker";
 import { SaveToProjectDialog } from "@/components/tools/save-to-project-dialog";
+import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import type { ConversionDetail } from "@/lib/api/types";
@@ -33,6 +34,27 @@ export function ConversionViewer({
     message: string;
     tone: "error" | "success";
   } | null>(null);
+
+  const [downloading, setDownloading] = useState(false);
+  async function downloadPackage(regenerate = false) {
+    setDownloading(true);
+    setFeedback(null);
+    try {
+      const response = await fetch(`/api/tools/conversions/${conversion.id}/download${regenerate ? "?regenerate=1" : ""}`);
+      if (!response.ok || !response.headers.get("content-type")?.includes("application/zip")) throw new Error();
+      const url = URL.createObjectURL(await response.blob());
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = conversion.originalName.replace(/\.pdf$/i, "") + ".zip";
+      anchor.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setFeedback({ tone: "success", message: "完整包已开始下载" });
+    } catch {
+      setFeedback({ tone: "error", message: "完整包下载失败" });
+    } finally {
+      setDownloading(false);
+    }
+  }
 
   function downloadContent() {
     downloadTextFile(
@@ -112,34 +134,17 @@ export function ConversionViewer({
           </div>
 
           <div className="flex flex-wrap items-center gap-1 lg:ml-auto">
-            <Button asChild size="sm" className="min-h-10 sm:min-h-0">
-              <a href={`/api/tools/conversions/${conversion.id}/download`}>
-                <Download data-icon="inline-start" strokeWidth={1.8} />
-                下载完整包
-              </a>
-            </Button>
-            <Button
-              asChild
-              variant="ghost"
-              size="sm"
-              className="min-h-10 sm:min-h-0"
-            >
-              <a
-                href={`/api/tools/conversions/${conversion.id}/download?regenerate=1`}
-              >
-                重新生成完整包
-              </a>
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              className="min-h-10 sm:min-h-0"
-              onClick={downloadContent}
-            >
-              <Download data-icon="inline-start" strokeWidth={1.8} />
-              下载 .md
-            </Button>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild><Button size="sm" disabled={downloading}><Download />{downloading ? "正在准备…" : "下载"}</Button></DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem onSelect={() => void downloadPackage()}>下载完整包</DropdownMenuItem>
+                <DropdownMenuItem onSelect={downloadContent}>下载 Markdown 正文</DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild><Button variant="ghost" size="sm">更多操作</Button></DropdownMenuTrigger>
+              <DropdownMenuContent align="end"><DropdownMenuItem disabled={downloading} onSelect={() => void downloadPackage(true)}>重新生成完整包</DropdownMenuItem></DropdownMenuContent>
+            </DropdownMenu>
             <Button
               type="button"
               variant="ghost"
@@ -171,6 +176,7 @@ export function ConversionViewer({
               )}
             >
               {feedback.message}
+              {feedback.tone === "error" && <Button size="sm" variant="ghost" onClick={() => void downloadPackage(true)}>重新生成完整包</Button>}
             </span>
           )}
         </div>

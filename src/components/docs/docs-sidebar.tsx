@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -26,12 +27,18 @@ export function DocsSidebar({
 }: DocsSidebarProps) {
   const pathname = usePathname();
 
+  const closeButton = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (mobileOpen) closeButton.current?.focus();
+  }, [mobileOpen]);
+
   return (
     <aside
+      id="docs-navigation"
       className={cn(
         "fixed left-0 top-0 z-30 h-screen w-64 overflow-y-auto border-r border-[var(--color-border-light)] bg-[var(--color-panel)]",
         "transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none",
-        mobileOpen ? "translate-x-0" : "-translate-x-full",
+        mobileOpen ? "translate-x-0" : "max-lg:hidden",
         "lg:translate-x-0",
         className
       )}
@@ -55,6 +62,7 @@ export function DocsSidebar({
         </Link>
         <button
           type="button"
+          ref={closeButton}
           onClick={onClose}
           className="inline-flex h-9 w-9 items-center justify-center rounded-[var(--radius-md)] text-[var(--color-text-tertiary)] hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text-primary)] lg:hidden"
           aria-label="关闭文档导航"

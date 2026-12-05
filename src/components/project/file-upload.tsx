@@ -2,7 +2,7 @@
 
 import { useState, useRef, useCallback } from "react";
 import { cn } from "@/lib/utils";
-import { Check, CloudUpload, WarningTriangle } from "iconoir-react";
+import { CloudUpload, WarningTriangle } from "iconoir-react";
 import { FILE_CATEGORIES, type FileCategory } from "@/lib/file-categories";
 import { useUploadFiles } from "@/lib/hooks/use-project-files";
 import { LoadingIndicator } from "@/components/workbench/loading-indicator";
@@ -68,10 +68,14 @@ export function FileUpload({
   const [dragging, setDragging] = useState(false);
   const [step, setStep] = useState(0);
   const [category, setCategory] = useState<FileCategory | null>(null);
+  const [failedFiles, setFailedFiles] = useState<File[]>([]);
+  const [successCount, setSuccessCount] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
   const uploadMutation = useUploadFiles(projectId);
 
   const resetState = useCallback(() => {
+    setFailedFiles([]);
+    setSuccessCount(0);
     setStep(0);
     setCategory(null);
     setError(null);
@@ -79,12 +83,14 @@ export function FileUpload({
   }, []);
 
   function handleOpenChange(next: boolean) {
+    if (uploadMutation.isPending) return;
     setOpen(next);
     if (!next) resetState();
   }
 
   const uploadFiles = useCallback(
     async (files: File[]) => {
+      if (uploadMutation.isPending) return;
       if (!category) {
         setError("请先选择文件分类");
         setStep(0);
@@ -110,6 +116,8 @@ export function FileUpload({
 
       try {
         const result = await uploadMutation.mutateAsync({ files, category });
+        setFailedFiles(result.errors.map((item) => files[item.index]));
+        setSuccessCount((count) => count + result.files.length);
         if (result.errors.length > 0) {
           const errorMsgs = result.errors.map(
             (e) => `${e.name}: ${e.error}`
@@ -118,13 +126,16 @@ export function FileUpload({
         }
         if (result.files.length > 0) {
           onUploaded();
-          setOpen(false);
+          if (result.errors.length === 0) {
+            setOpen(false);
+            resetState();
+          }
         }
       } catch (err) {
         setError(err instanceof Error ? err.message : "上传失败，请重试");
       }
     },
-    [category, onUploaded, uploadMutation]
+    [category, onUploaded, uploadMutation, resetState]
   );
 
   function handleChange(e: React.ChangeEvent<HTMLInputElement>) {
@@ -244,15 +255,8 @@ export function FileUpload({
             </div>
           )}
 
-          {uploadMutation.data &&
-            uploadMutation.data.errors.length === 0 &&
-            uploadMutation.data.files.length > 0 &&
-            !uploading && (
-              <div className="flex items-center gap-1 text-xs text-[var(--color-success)]">
-                <Check width={12} height={12} strokeWidth={2} />
-                已上传 {uploadMutation.data.files.length} 个文件
-              </div>
-            )}
+          {successCount > 0 && <p role="status" className="text-sm">已上传 {successCount} 个文件</p>}
+          {failedFiles.length > 0 && <Button variant="secondary" disabled={uploading} onClick={() => void uploadFiles(failedFiles)}>重试失败的 {failedFiles.length} 个文件</Button>}
 
           <input
             ref={inputRef}

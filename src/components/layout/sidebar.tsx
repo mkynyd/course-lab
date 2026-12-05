@@ -855,19 +855,20 @@ export function Sidebar({
             ) : activeSection === "research" ? (
               researchWorkspaces.length > 0 ? (
                 <SidebarMenu className="gap-0.5">
-                  {researchWorkspaces.map((workspace) => (
+                  {researchWorkspaces.slice(0, 5).map((workspace) => (
                     <SidebarMenuItem key={workspace.id}>
                       <SidebarMenuButton asChild isActive={activeResearchWorkspaceId === workspace.id} className="min-h-10">
                         <Link href={`/research/${workspace.id}`} prefetch={false} onMouseEnter={() => router.prefetch(`/research/${workspace.id}`)} onFocus={() => router.prefetch(`/research/${workspace.id}`)} onClick={onClose}>
                           <BrainResearch strokeWidth={2} />
                           <span className="min-w-0">
                             <span className="block truncate">{workspace.name}</span>
-                            {workspace.runs[0] ? <span className="block truncate text-[11px] text-[var(--color-text-tertiary)]">{researchRunStatusLabel(workspace.runs[0].status)}</span> : null}
+                            {workspace.runs[0] ? <span className="block truncate text-[11px] text-[var(--color-text-tertiary)]">{workspace.runs[0]?.deliveryLabel ?? researchRunStatusLabel(workspace.runs[0].status)}</span> : null}
                           </span>
                         </Link>
                       </SidebarMenuButton>
                     </SidebarMenuItem>
                   ))}
+                  <SidebarMenuItem><SidebarMenuButton asChild><Link href="/research#history" onClick={onClose}>全部研究</Link></SidebarMenuButton></SidebarMenuItem>
                 </SidebarMenu>
               ) : (
                 <p className="px-2 py-8 text-center text-xs leading-5 text-[var(--color-text-tertiary)]">暂无研究工作区<br />点击右上角 + 开始研究</p>

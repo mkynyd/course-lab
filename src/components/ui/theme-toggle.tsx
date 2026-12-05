@@ -10,13 +10,13 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenu
 
 const options = [
   { key: "light" as const, Icon: Sun, label: "浅色" },
-  { key: "system" as const, Icon: Monitor, label: "自动" },
+  { key: "system" as const, Icon: Monitor, label: "跟随系统" },
   { key: "dark" as const, Icon: Moon, label: "深色" },
 ];
 
 const subscribeToHydration = () => () => undefined;
 
-export function ThemeToggle({ className, compact = false }: { className?: string; compact?: boolean }) {
+export function ThemeToggle({ className, compact = false, showLabels = false }: { showLabels?: boolean; className?: string; compact?: boolean }) {
   const { theme = "system", setTheme } = useTheme();
   const mounted = useSyncExternalStore(
     subscribeToHydration,
@@ -68,6 +68,7 @@ export function ThemeToggle({ className, compact = false }: { className?: string
             onClick={() => setTheme(key)}
             className={cn(
               "relative isolate flex h-9 w-9 items-center justify-center rounded-full transition-[color,transform] duration-150 active:scale-[0.96] sm:h-8 sm:w-8",
+              showLabels && "min-h-11 w-auto gap-1 px-2 sm:w-auto",
               active
                 ? "text-[var(--color-text-primary)]"
                 : "text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]"
@@ -81,6 +82,7 @@ export function ThemeToggle({ className, compact = false }: { className?: string
               />
             )}
             <Icon size={14} strokeWidth={2} />
+            {showLabels && <span className="text-sm">{label}</span>}
           </button>
         );
       })}

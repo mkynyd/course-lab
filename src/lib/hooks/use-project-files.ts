@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { fetchJson } from "@/lib/api/client";
+import { ApiError, fetchJson } from "@/lib/api/client";
 import type { ProjectFile } from "@/lib/api/types";
 import { queryKeys } from "@/lib/query-keys";
 import type { FileCategory } from "@/lib/file-categories";
@@ -63,11 +63,16 @@ export function useUploadFiles(projectId: string) {
       formData.append("category", input.category);
       const result = await fetchJson<{
         files: ProjectFile[];
-        errors: Array<{ name: string; error: string }>;
+        errors: Array<{ index: number; name: string; error: string }>;
         summary: { total: number; succeeded: number; failed: number };
       }>(`/api/projects/${projectId}/files`, {
         method: "POST",
         body: formData,
+      }).catch((error: unknown) => {
+        if (error instanceof ApiError && error.status === 400 && error.payload && typeof error.payload === "object" && "errors" in error.payload && Array.isArray(error.payload.errors)) {
+          return { files: [], summary: { total: input.files.length, succeeded: 0, failed: input.files.length }, errors: error.payload.errors as Array<{ index: number; name: string; error: string }> };
+        }
+        throw error;
       });
       return result;
     },

@@ -478,7 +478,7 @@ function RegisterFlow() {
         onStepChange={handleStepChange}
         onComplete={() => router.push(registeredHref)}
         allowForwardJump={false}
-        variant="dots"
+        variant="compact"
         nextLabel={
           step === 0 ? (method === "email" ? "发送验证邮件" : "发送短信验证码") : step === 1 ? "验证" : "创建账户"
         }

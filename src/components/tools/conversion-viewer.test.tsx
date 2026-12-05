@@ -1,3 +1,4 @@
+import userEvent from "@testing-library/user-event";
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
@@ -16,7 +17,7 @@ vi.mock("@/components/chat/mermaid-block", () => ({
 import { ConversionViewer } from "@/components/tools/conversion-viewer";
 
 describe("ConversionViewer", () => {
-  it("shows full Markdown and package actions without a copy action", () => {
+  it("shows full Markdown and package actions without a copy action", async () => {
     render(
       <ConversionViewer
         conversion={{
@@ -40,11 +41,9 @@ describe("ConversionViewer", () => {
       "src",
       "/api/tools/conversions/conversion-1/assets/asset-1"
     );
-    expect(screen.getByRole("link", { name: /下载完整包/ })).toHaveAttribute(
-      "href",
-      "/api/tools/conversions/conversion-1/download"
-    );
-    expect(screen.getByRole("button", { name: /下载 \.md/ })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "下载" }));
+    expect(screen.getByRole("menuitem", { name: /下载完整包/ })).toBeVisible();
+    expect(screen.getByRole("menuitem", { name: "下载 Markdown 正文" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "复制" })).not.toBeInTheDocument();
   });
 

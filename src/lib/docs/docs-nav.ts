@@ -15,13 +15,13 @@ export const DOCS_NAV: DocSection[] = [
     items: [
       { slug: "getting-started", title: "快速开始", filePath: "getting-started.md" },
       { slug: "overview", title: "产品概览", filePath: "overview.md" },
-      { slug: "deployment", title: "部署", filePath: "deployment.md" },
       { slug: "faq", title: "常见问题", filePath: "faq.md" },
     ],
   },
   {
-    title: "架构",
+    title: "开发与架构",
     items: [
+      { slug: "deployment", title: "部署", filePath: "deployment.md" },
       { slug: "architecture/overview", title: "架构总览", filePath: "architecture/overview.md" },
       { slug: "architecture/data-model", title: "数据模型", filePath: "architecture/data-model.md" },
       { slug: "architecture/task-router", title: "任务路由", filePath: "architecture/task-router.md" },
