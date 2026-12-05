@@ -106,11 +106,11 @@ export default function ProjectsPage() {
                 <ContextMenuTrigger asChild>
                   <div
                     role="listitem"
-                    className="group relative rounded-[var(--radius-md)] transition-colors duration-150 hover:bg-[var(--color-project-surface-hover)] focus-within:bg-[var(--color-project-surface-hover)]"
+                    className="group flex items-center gap-1 rounded-[var(--radius-md)] transition-colors duration-150 hover:bg-[var(--color-project-surface-hover)] focus-within:bg-[var(--color-project-surface-hover)]"
                   >
                     <Link
                       href={`/projects/${project.id}`}
-                      className="flex min-h-16 sm:min-h-20 items-center gap-3 rounded-[var(--radius-md)] px-3 py-3 pr-12 focus-visible:bg-[var(--color-project-surface-hover)]"
+                      className="flex min-h-16 min-w-0 flex-1 items-center gap-3 rounded-[var(--radius-md)] px-3 py-3 sm:min-h-20 focus-visible:bg-[var(--color-project-surface-hover)]"
                     >
                       <Folder
                         width={20}
@@ -153,7 +153,7 @@ export default function ProjectsPage() {
                       type="button"
                       variant="ghost"
                       size="icon-sm"
-                      className="absolute right-2 top-1/2 size-11 -translate-y-1/2 text-[var(--color-text-tertiary)] sm:size-8 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100"
+                      className="mr-1 size-11 shrink-0 text-[var(--color-text-tertiary)] sm:size-8 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100"
                       aria-label={`删除项目「${project.name}」`}
                       onClick={() => setContextDeleteTarget(project)}
                     >
