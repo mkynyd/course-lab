@@ -32,15 +32,15 @@ export function ResearchDashboard() {
 
   return (
     <main className="h-full overflow-y-auto bg-[var(--color-bg)]">
-      <div className="mx-auto max-w-3xl px-5 pb-16 pt-16 sm:px-8 sm:pt-24">
+      <div className="mx-auto max-w-3xl px-4 pb-12 pt-6 sm:px-8 sm:pt-24">
         <header className="text-center">
           <h1 className="text-3xl font-semibold tracking-[-0.025em] text-[var(--color-text-primary)]">深度研究</h1>
           <p className="mx-auto mt-3 max-w-xl text-sm leading-6 text-[var(--color-text-secondary)]">
-            把一个问题变成可追溯的研究计划、证据和报告。可附带资料文件，关闭页面后已确认的运行仍会由服务器继续处理。
+            确认研究计划后，关闭页面也会继续运行。
           </p>
         </header>
 
-        <div className="mt-10">
+        <div className="mt-5 sm:mt-10">
           <ResearchComposer onSend={send} showDomainSelect autoFocus={wantsNew} disabled={launch.busy} />
 
           {launch.attachmentStates.length > 0 && launch.phase !== "done" ? (
@@ -82,7 +82,7 @@ export function ResearchDashboard() {
           {launch.notice ? <p role="status" className="mt-3 px-2 text-xs text-[var(--color-text-tertiary)]">{launch.notice}</p> : null}
         </div>
 
-        <section id="history" aria-label="研究历史" className="mt-16">
+        <section id="history" aria-label="研究历史" className="mt-7 sm:mt-12">
           <h2 className="px-1 text-xs font-medium text-[var(--color-text-tertiary)]">研究历史</h2>
           {workspacesQuery.isPending ? (
             <p className="mt-4 px-1 text-sm text-[var(--color-text-tertiary)]">正在加载研究工作区…</p>
@@ -93,9 +93,9 @@ export function ResearchDashboard() {
           ) : (
             <div className="mt-3 grid gap-2 md:grid-cols-2" role="list">
               {workspaces.map((workspace) => (
-                <Link key={workspace.id} href={`/research/${workspace.id}`} className="rounded-[var(--radius-lg)] bg-[var(--color-panel)] px-4 py-4 transition-colors hover:bg-[var(--color-surface-hover)]" role="listitem">
+                <Link key={workspace.id} href={`/research/${workspace.id}`} className="rounded-lg px-2 py-2.5 sm:px-3 sm:py-3 transition-colors hover:bg-[var(--color-surface-hover)]" role="listitem">
                   <h3 className="truncate text-sm font-semibold text-[var(--color-text-primary)]">{workspace.name}</h3>
-                  <div className="mt-3 flex items-center gap-3 text-xs text-[var(--color-text-tertiary)]">
+                  <div className="mt-1 flex items-center gap-3 text-xs text-[var(--color-text-tertiary)]">
                     <span>{workspace._count.runs} 次运行</span>
                     <span>{workspace.runs[0]?.deliveryLabel ?? researchRunStatusLabel(workspace.runs[0]?.status)}</span>
                     <span className="ml-auto">{formatWorkspaceUpdatedAt(workspace.updatedAt)}</span>

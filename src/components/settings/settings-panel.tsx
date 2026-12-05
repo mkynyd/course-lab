@@ -12,10 +12,8 @@ import {
   ChevronLeft,
   ChevronRight,
   Database,
-  KeyRound,
   LogOut,
   Shield,
-  ShieldCheck,
   SlidersHorizontal,
   Sparkles
 } from "lucide-react";
@@ -32,7 +30,6 @@ import { DEFAULT_AVATAR_PRESET } from "@/lib/user-profile";
 import { cn } from "@/lib/utils";
 
 export type SettingsTabId =
-  | "alpha"
   | "tokens"
   | "personalization"
   | "security";
@@ -97,7 +94,7 @@ export function SettingsPanel({
   onOpenProfile?: () => void;
   initialTab?: SettingsTabId;
 }) {
-  const [tab, setTab] = useState<TabId>(initialTab ?? "alpha");
+  const [tab, setTab] = useState<TabId>(initialTab ?? "personalization");
   // 移动端：菜单页 → 详情页（ChatGPT 式 push 导航）；桌面端恒为分栏
   const [mobileDetail, setMobileDetail] = useState(Boolean(initialTab));
   const { data: session } = useSession();
@@ -107,9 +104,8 @@ export function SettingsPanel({
     session?.user?.avatarPreset || DEFAULT_AVATAR_PRESET;
   const accountAvatarUrl = session?.user?.image || null;
 
-  const tabs: Array<{ id: TabId; label: string; icon: typeof KeyRound }> = [
-    { id: "alpha", label: "服务访问", icon: KeyRound },
-    { id: "tokens", label: "用量统计", icon: Database },
+  const tabs: Array<{ id: TabId; label: string; icon: typeof Database }> = [
+    { id: "tokens", label: "服务与用量", icon: Database },
     { id: "personalization", label: "个性化", icon: SlidersHorizontal },
     { id: "security", label: "账号安全", icon: Shield }
   ];
@@ -125,7 +121,7 @@ export function SettingsPanel({
     {
       id: "service",
       label: "服务",
-      items: tabs.filter((item) => item.id === "alpha" || item.id === "tokens")
+      items: tabs.filter((item) => item.id === "tokens")
     }
   ];
   const activeTab = tabs.find((item) => item.id === tab) ?? tabs[0];
@@ -142,9 +138,6 @@ export function SettingsPanel({
         <div className="hidden px-4 pb-3 pt-4 sm:block">
           <p className="text-[15px] font-semibold text-[var(--color-text-primary)]">
             设置
-          </p>
-          <p className="mt-0.5 text-[11px] text-[var(--color-text-tertiary)]">
-            管理服务、用量与偏好
           </p>
         </div>
 
@@ -301,7 +294,6 @@ export function SettingsPanel({
           <span aria-hidden className="h-9" />
         </div>
         <div className="mx-auto min-w-0 max-w-[40rem] px-5 pb-6 pt-2 sm:px-7 sm:py-5">
-          {tab === "alpha" && <AlphaSection />}
           {tab === "tokens" && <TokensSection />}
           {tab === "personalization" && <PersonalizationSection />}
           {tab === "security" && <SecuritySection />}
@@ -352,7 +344,7 @@ function SectionShell({
 // Section Components
 // ============================================================
 
-function AlphaSection() {
+function RegistrationCodeSetting() {
   const [switchCodeValue, setSwitchCodeValue] = useState("");
   const [switchPending, setSwitchPending] = useState(false);
   const [switchMessage, setSwitchMessage] = useState("");
@@ -387,68 +379,48 @@ function AlphaSection() {
   }
 
   return (
-    <SectionShell id="settings-panel-alpha" title="Alpha 服务访问">
-      <section aria-labelledby="alpha-access-status">
-        <h3
-          id="alpha-access-status"
-          className="mb-2 text-xs font-medium text-[var(--color-text-tertiary)]"
-        >
-          当前访问方式
-        </h3>
-        <div className="flex items-start gap-3 py-4">
-          <ShieldCheck
-            size={17}
-            className="mt-0.5 shrink-0 text-[var(--color-success)]"
+    <details>
+      <summary className="cursor-pointer py-3 text-sm font-medium">更换注册码</summary>
+      <div className="space-y-4">
+        <div>
+          <p className="mt-1 text-sm text-[var(--color-text-secondary)]">
+            通过注册码访问 Alpha 服务。更换后立即生效，原注册码自动失效。
+          </p>
+        </div>
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <Input
+            type="text"
+            value={switchCodeValue}
+            onChange={(e) => setSwitchCodeValue(e.target.value)}
+            placeholder="XXXX-XXXX-XXXX-XXXX"
+            aria-label="新注册码"
+            className={cn("h-9 flex-1 font-mono text-sm", FIELD_CLASS)}
           />
-          <div className="text-sm leading-relaxed text-[var(--color-text-secondary)]">
-            通过注册码访问 Alpha 服务，模型密钥由管理员配置。
-          </div>
+          <Button
+            variant="primary"
+            size="md"
+            disabled={switchPending || !switchCodeValue.trim()}
+            onClick={handleSwitchCode}
+            className="rounded-lg px-4"
+          >
+            {switchPending ? "验证中..." : "更换"}
+          </Button>
         </div>
-      </section>
-
-      <details>
-        <summary className="cursor-pointer py-3 text-sm font-medium">更换注册码</summary>
-        <div className="space-y-4">
-          <div>
-            <p className="mt-1 text-sm text-[var(--color-text-secondary)]">
-              更换后立即生效，原注册码自动失效
-            </p>
-          </div>
-          <div className="flex flex-col gap-2 sm:flex-row">
-            <Input
-              type="text"
-              value={switchCodeValue}
-              onChange={(e) => setSwitchCodeValue(e.target.value)}
-              placeholder="XXXX-XXXX-XXXX-XXXX"
-              aria-label="新注册码"
-              className={cn("h-9 flex-1 font-mono text-sm", FIELD_CLASS)}
-            />
-            <Button
-              variant="primary"
-              size="md"
-              disabled={switchPending || !switchCodeValue.trim()}
-              onClick={handleSwitchCode}
-              className="rounded-lg px-4"
-            >
-              {switchPending ? "验证中..." : "更换"}
-            </Button>
-          </div>
-          {switchMessage && (
-            <p
-              className={cn(
-                "text-xs",
-                switchError
-                  ? "text-[var(--color-error)]"
-                  : "text-[var(--color-success)]"
-              )}
-              role={switchError ? "alert" : "status"}
-            >
-              {switchMessage}
-            </p>
-          )}
-        </div>
-      </details>
-    </SectionShell>
+        {switchMessage && (
+          <p
+            className={cn(
+              "text-xs",
+              switchError
+                ? "text-[var(--color-error)]"
+                : "text-[var(--color-success)]"
+            )}
+            role={switchError ? "alert" : "status"}
+          >
+            {switchMessage}
+          </p>
+        )}
+      </div>
+    </details>
   );
 }
 
@@ -801,9 +773,10 @@ function TokensSection() {
       : 50;
 
   return (
-    <SectionShell id="settings-panel-tokens" title="用量统计">
+    <SectionShell id="settings-panel-tokens" title="服务与用量">
 
       <AccountUsageSection />
+      <RegistrationCodeSetting />
 
       {cacheMetrics.isPending ? (
         <Skeleton className="h-24 rounded-lg" />

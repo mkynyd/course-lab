@@ -228,7 +228,7 @@ function MessageBubbleComponent({
   }
 
   return (
-    <div className="w-full px-4 py-3 md:px-6 md:py-4">
+    <div className="w-full px-3 py-2.5 sm:px-4 md:px-6 md:py-4">
       <div className="mx-auto w-full max-w-[48rem]">
         <Message
           role={isUser ? "user" : "assistant"}
@@ -328,7 +328,7 @@ function MessageBubbleComponent({
           )}
         </Message>
         {canShowSave && showSave && (
-          <div className="mt-2 flex flex-wrap items-center gap-2 border-t border-[var(--color-border-light)] pt-3">
+          <div className="mt-2 flex flex-wrap items-center gap-2 pt-1">
             <Input
               value={title}
               onChange={(event) => setTitle(event.target.value)}

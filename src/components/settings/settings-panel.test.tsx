@@ -122,26 +122,18 @@ describe("SettingsPanel token usage", () => {
     // Sidebar tabs should be visible
     expect(screen.getByText("Theme toggle")).toBeInTheDocument();
     expect(screen.queryByRole("tab", { name: "外观" })).not.toBeInTheDocument();
-    expect(screen.getByText("服务访问")).toBeInTheDocument();
-    expect(screen.getByText("用量统计")).toBeInTheDocument();
-    expect(screen.getByText("个性化")).toBeInTheDocument();
-    expect(screen.getByRole("tab", { name: "服务访问" })).toHaveAttribute(
+    expect(screen.queryByRole("tab", { name: "服务访问" })).not.toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "个性化" })).toHaveAttribute("aria-selected", "true");
+    fireEvent.click(screen.getByRole("tab", { name: "服务与用量" }));
+
+    expect(screen.getByRole("tab", { name: "服务与用量" })).toHaveAttribute(
       "aria-selected",
       "true"
     );
     expect(
-      screen.getByRole("tabpanel", { name: "服务访问" })
+      screen.getByRole("tabpanel", { name: "服务与用量" })
     ).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole("tab", { name: "用量统计" }));
-
-    expect(screen.getByRole("tab", { name: "用量统计" })).toHaveAttribute(
-      "aria-selected",
-      "true"
-    );
-    expect(
-      screen.getByRole("tabpanel", { name: "用量统计" })
-    ).toBeInTheDocument();
+    expect(screen.getByText("更换注册码")).toBeVisible();
     expect(mocks.useCacheMetrics).toHaveBeenCalledWith("cycle");
     expect(screen.getByText("42,100")).toBeInTheDocument();
     const usageBar = screen.getByRole("button", {

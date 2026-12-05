@@ -271,11 +271,8 @@ export function PdfConvertClient({ conversions }: PdfConvertClientProps) {
 
   return (
     <div className="h-full overflow-y-auto">
-      <div className="mx-auto w-full max-w-4xl px-4 py-7 pb-14 sm:px-8 sm:py-10">
+      <div className="mx-auto w-full max-w-4xl px-4 pt-4 pb-14 sm:px-8 sm:py-10">
         <header className="max-w-2xl">
-          <p className="text-xs font-medium text-[var(--color-text-tertiary)]">
-            文档工具
-          </p>
           <h1 className="mt-1.5 text-xl font-semibold tracking-tight">
             PDF 转 Markdown
           </h1>
@@ -284,13 +281,13 @@ export function PdfConvertClient({ conversions }: PdfConvertClientProps) {
           </p>
         </header>
 
-        <section aria-labelledby="upload-heading" className="mt-7">
+        <section aria-labelledby="upload-heading" className="mt-4 sm:mt-7">
           <h2 id="upload-heading" className="sr-only">
             上传 PDF
           </h2>
           <div
             className={cn(
-              "flex min-h-52 flex-col items-center justify-center rounded-[var(--radius-lg)] border border-dashed border-[var(--color-border)] bg-[var(--color-surface)] px-6 py-8 text-center transition-[background-color,border-color,transform] duration-150 ease-out motion-reduce:transition-none",
+              "flex sm:min-h-52 flex-col items-center justify-center rounded-[var(--radius-lg)] border border-dashed border-[var(--color-border)] bg-[var(--color-surface)] px-4 py-3 sm:px-6 sm:py-8 text-center transition-[background-color,border-color,transform] duration-150 ease-out motion-reduce:transition-none",
               isDragOver &&
                 "border-[var(--color-accent)] bg-[var(--color-accent-soft)]",
             )}
@@ -314,14 +311,14 @@ export function PdfConvertClient({ conversions }: PdfConvertClientProps) {
               disabled={isConverting}
               onChange={(event) => handleFile(event.target.files?.[0])}
             />
-            <span className="flex size-10 items-center justify-center text-[var(--color-text-tertiary)]">
+            <span className="hidden size-10 sm:flex items-center justify-center text-[var(--color-text-tertiary)]">
               {isConverting ? (
                 <Spinner className="size-5" />
               ) : (
                 <PageEdit width={26} height={26} strokeWidth={1.5} />
               )}
             </span>
-            <p className="mt-3 text-sm font-medium text-[var(--color-text-primary)]">
+            <p className="mt-3 max-sm:sr-only text-sm font-medium text-[var(--color-text-primary)]">
               {isConverting ? "正在转换，请保持页面打开" : "拖拽 PDF 到此处"}
             </p>
             <p className="mt-1 text-xs leading-5 text-[var(--color-text-tertiary)]">
@@ -330,7 +327,7 @@ export function PdfConvertClient({ conversions }: PdfConvertClientProps) {
             <Button
               type="button"
               size="sm"
-              className="mt-4 min-h-10 px-3 sm:min-h-0"
+              className="mt-2 min-h-11 px-3 sm:mt-4 sm:min-h-0"
               disabled={isConverting}
               onClick={() => fileInputRef.current?.click()}
             >
@@ -339,7 +336,7 @@ export function PdfConvertClient({ conversions }: PdfConvertClientProps) {
           </div>
 
           {showTokenInput && selectedFile && (
-            <div className="mt-5 flex flex-col gap-3 border-y border-[var(--color-border-light)] py-4">
+            <div className="mt-5 flex flex-col gap-3 py-2">
               <label className="flex flex-col gap-2 text-xs font-medium text-[var(--color-text-secondary)]">
                 MinerU Token
                 <Input
@@ -379,7 +376,7 @@ export function PdfConvertClient({ conversions }: PdfConvertClientProps) {
           <section
             aria-label="转换进度"
             aria-live="polite"
-            className="mt-6 border-y border-[var(--color-border-light)] py-4"
+            className="mt-6 py-2"
           >
             <ol className="grid grid-cols-4 gap-1.5">
               {STAGES.map((item, index) => {
@@ -444,7 +441,7 @@ export function PdfConvertClient({ conversions }: PdfConvertClientProps) {
         {error && (
           <section
             role="alert"
-            className="mt-6 border-y border-[var(--color-border-light)] py-4"
+            className="mt-6 py-2"
           >
             <p className="text-sm leading-6 text-[var(--color-error)]">
               {error}
@@ -536,7 +533,7 @@ export function PdfConvertClient({ conversions }: PdfConvertClientProps) {
               </div>
             </div>
 
-            <div className="mt-4 max-h-[36rem] overflow-auto rounded-[var(--radius-md)] bg-[var(--color-panel-muted)] p-4 sm:p-6">
+            <div className="mt-4 sm:max-h-[36rem] overflow-auto py-2 sm:p-4">
               <MarkdownContent
                 content={result.content}
                 resolveImageUrl={resolveResultImageUrl}

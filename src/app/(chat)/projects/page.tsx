@@ -7,7 +7,6 @@ import { Button } from "@/components/ui/button";
 import {
   ChatLines,
   Folder,
-  MoreHoriz,
   Page,
   Plus,
   Trash,
@@ -29,12 +28,6 @@ import {
   ContextMenuItem,
   ContextMenuTrigger,
 } from "@/components/ui/context-menu";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 
 const TYPE_LABELS: Record<string, string> = {
   experiment: "实验工作台",
@@ -60,26 +53,18 @@ export default function ProjectsPage() {
 
   return (
     <div className="project-workbench h-full overflow-y-auto bg-[var(--color-bg)]">
-      <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6 sm:py-10">
+      <div className="mx-auto max-w-4xl px-4 py-4 sm:px-6 sm:py-10">
         <div className="mb-6 flex items-start justify-between gap-4">
           <div>
             <h1 className="text-2xl font-semibold tracking-[-0.02em] text-[var(--color-text-primary)]">
               项目空间
             </h1>
-            <p className="mt-1 text-sm text-[var(--color-text-secondary)]">
-              在资料与对话之间继续你的工作
-            </p>
           </div>
-          <Link href="/projects/new">
-            <Button
-              variant="primary"
-              size="sm"
-              className="bg-[var(--color-project-action)] text-[var(--color-project-action-contrast)] hover:bg-[var(--color-project-action-hover)] focus-visible:bg-[var(--color-project-action-hover)]"
-            >
-              <Plus width={16} height={16} strokeWidth={2} />
-              新建项目
+          {(isLoading || projects.length > 0) && (
+            <Button asChild size="sm" className="bg-[var(--color-project-action)] text-[var(--color-project-action-contrast)] hover:bg-[var(--color-project-action-hover)]">
+              <Link href="/projects/new"><Plus width={16} height={16} />新建项目</Link>
             </Button>
-          </Link>
+          )}
         </div>
 
         {isLoading ? (
@@ -92,7 +77,7 @@ export default function ProjectsPage() {
             ))}
           </div>
         ) : projects.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-24 text-center">
+          <div className="flex flex-col items-center justify-center py-8 sm:py-16 text-center">
             <Folder
               width={26}
               height={26}
@@ -105,16 +90,14 @@ export default function ProjectsPage() {
             <p className="mb-5 text-sm text-[var(--color-text-tertiary)]">
               创建一个项目，把资料、对话与成果放在一起。
             </p>
-            <Link href="/projects/new">
-              <Button
-                variant="primary"
-                size="sm"
-                className="bg-[var(--color-project-action)] text-[var(--color-project-action-contrast)] hover:bg-[var(--color-project-action-hover)] focus-visible:bg-[var(--color-project-action-hover)]"
-              >
-                <Plus width={16} height={16} strokeWidth={2} />
-                创建项目
-              </Button>
-            </Link>
+            <Button
+              asChild
+              variant="primary"
+              size="sm"
+              className="bg-[var(--color-project-action)] text-[var(--color-project-action-contrast)] hover:bg-[var(--color-project-action-hover)] focus-visible:bg-[var(--color-project-action-hover)]"
+            >
+              <Link href="/projects/new"><Plus width={16} height={16} strokeWidth={2} />创建项目</Link>
+            </Button>
           </div>
         ) : (
           <div className="space-y-1" role="list">
@@ -127,7 +110,7 @@ export default function ProjectsPage() {
                   >
                     <Link
                       href={`/projects/${project.id}`}
-                      className="flex min-h-20 items-center gap-3 rounded-[var(--radius-md)] px-3 py-3 pr-12 focus-visible:bg-[var(--color-project-surface-hover)]"
+                      className="flex min-h-16 sm:min-h-20 items-center gap-3 rounded-[var(--radius-md)] px-3 py-3 pr-12 focus-visible:bg-[var(--color-project-surface-hover)]"
                     >
                       <Folder
                         width={20}
@@ -166,36 +149,16 @@ export default function ProjectsPage() {
                         </div>
                       </div>
                     </Link>
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon-sm"
-                          className="absolute right-2 top-1/2 z-10 -translate-y-1/2 text-[var(--color-text-tertiary)] opacity-100 hover:bg-[var(--color-interaction-hover)] hover:text-[var(--color-text-primary)] sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100"
-                          aria-label={`${project.name} 的更多操作`}
-                        >
-                          <MoreHoriz width={16} height={16} strokeWidth={2} />
-                        </Button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end" className="min-w-32">
-                        <DropdownMenuItem
-                          onSelect={() =>
-                            router.push(`/projects/${project.id}`)
-                          }
-                        >
-                          <Folder strokeWidth={2} />
-                          打开
-                        </DropdownMenuItem>
-                        <DropdownMenuItem
-                          variant="destructive"
-                          onSelect={() => setContextDeleteTarget(project)}
-                        >
-                          <Trash strokeWidth={2} />
-                          删除
-                        </DropdownMenuItem>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-sm"
+                      className="absolute right-2 top-1/2 size-11 -translate-y-1/2 text-[var(--color-text-tertiary)] sm:size-8 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100"
+                      aria-label={`删除项目「${project.name}」`}
+                      onClick={() => setContextDeleteTarget(project)}
+                    >
+                      <Trash strokeWidth={2} />
+                    </Button>
                   </div>
                 </ContextMenuTrigger>
                 <ContextMenuContent className="min-w-36">

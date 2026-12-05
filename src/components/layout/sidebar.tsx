@@ -274,19 +274,20 @@ export function Sidebar({
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsInitialTab, setSettingsInitialTab] =
     useState<SettingsTabId | undefined>(undefined);
-  // 旧 /usage 页已并入设置的「用量统计」：#settings-usage 深链打开设置并定位到该标签。
+  // 旧 /usage 页已并入设置的「服务与用量」：#settings-usage 深链打开设置并定位到该标签。
   // 挂载期深链通过 ref 调用 setter，与 useHashDialog 的深链写法保持一致。
   // useState 的 setter 引用稳定，ref 初始化一次即可。
   const settingsDeepLinkRef = useRef({ setSettingsInitialTab, setSettingsOpen });
   useEffect(() => {
-    if (window.location.hash !== "#settings-usage") return;
-    settingsDeepLinkRef.current.setSettingsInitialTab("tokens");
-    window.history.replaceState(
-      null,
-      "",
-      window.location.pathname + window.location.search + "#settings"
-    );
-    settingsDeepLinkRef.current.setSettingsOpen(true);
+    function openUsageLink() {
+      if (window.location.hash !== "#settings-usage") return;
+      settingsDeepLinkRef.current.setSettingsInitialTab("tokens");
+      window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search + "#settings");
+      settingsDeepLinkRef.current.setSettingsOpen(true);
+    }
+    openUsageLink();
+    window.addEventListener("hashchange", openUsageLink);
+    return () => window.removeEventListener("hashchange", openUsageLink);
   }, []);
   const [profileOpen, setProfileOpenState] = useState(false);
   const [globalSearchOpen, setGlobalSearchOpenState] = useState(false);

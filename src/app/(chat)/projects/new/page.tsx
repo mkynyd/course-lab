@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Stepper } from "@/components/ui/stepper";
-import { FolderOpen } from "lucide-react";
+
 import { NavArrowLeft } from "iconoir-react";
 import { RotatingText } from "@/components/ui/rotating-text";
 import { useCreateProject } from "@/lib/hooks/use-projects";
@@ -171,10 +171,11 @@ export default function NewProjectPage() {
       content: (
         <div className="py-4 space-y-5">
           <div>
-            <label className="block text-sm font-medium text-[var(--color-text-primary)] mb-1.5">
+            <label htmlFor="project-name" className="block text-sm font-medium text-[var(--color-text-primary)] mb-1.5">
               项目名称
             </label>
             <Input
+              id="project-name"
               value={projectName}
               onChange={(e) => setProjectName(e.target.value)}
               placeholder="例如：密码学复习、生理学期末"
@@ -183,29 +184,19 @@ export default function NewProjectPage() {
             />
           </div>
           <div>
-            <label className="block text-sm font-medium text-[var(--color-text-primary)] mb-2">
-              项目类型
-            </label>
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-              {PROJECT_TYPES.map((pt) => (
-                <button
-                  key={pt.value}
-                  type="button"
-                  onClick={() => setProjectType(pt.value)}
-                  className={cn(
-                    "min-h-12 text-left p-3 rounded-[var(--radius-md)] transition-colors duration-150",
-                    projectType === pt.value
-                      ? "bg-[var(--color-accent-muted)]"
-                      : "bg-[var(--color-project-control)] hover:bg-[var(--color-project-surface-hover)]"
-                  )}
-                >
-                  <span className={cn("text-sm", projectType === pt.value ? "font-semibold text-[var(--color-accent)]" : "font-medium text-[var(--color-text-primary)]")}>
-                    {pt.label}
-                  </span>
-                  <p className="text-xs text-[var(--color-text-tertiary)] mt-0.5">{pt.desc}</p>
-                </button>
-              ))}
-            </div>
+            <label htmlFor="project-type" className="mb-2 block text-sm font-medium">项目类型</label>
+            <select
+              id="project-type"
+              value={projectType}
+              onChange={(event) => setProjectType(event.target.value)}
+              aria-describedby="project-type-description"
+              className="min-h-11 w-full rounded-lg bg-[var(--color-project-control)] px-3 text-sm"
+            >
+              {PROJECT_TYPES.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
+            </select>
+            <p id="project-type-description" className="mt-1 text-xs text-[var(--color-text-secondary)]">
+              {PROJECT_TYPES.find((type) => type.value === projectType)?.desc}
+            </p>
           </div>
         </div>
       ),
@@ -239,11 +230,11 @@ export default function NewProjectPage() {
       title: "生成中",
       description: "AI 分析",
       content: (
-        <div className="flex flex-col items-center justify-center py-16">
+        <div className="flex flex-col items-center justify-center py-6">
           {error ? (
             <>
               <p className="text-sm text-[var(--color-error)]">{error}</p>
-              <Button variant="secondary" size="sm" onClick={() => setStep(1)} className="mt-4">
+              <Button size="sm" onClick={() => setStep(1)} className="mt-4 bg-[var(--color-project-action)] text-[var(--color-project-action-contrast)] hover:bg-[var(--color-project-action-hover)]">
                 返回修改
               </Button>
             </>
@@ -340,10 +331,10 @@ export default function NewProjectPage() {
 
   return (
     <div className="project-workbench h-full overflow-y-auto">
-      <div className="mx-auto max-w-xl px-4 py-8 sm:px-8 md:py-14">
+      <div className="mx-auto max-w-xl px-4 py-4 sm:px-8 sm:py-8">
         {/* Header */}
-        <div className="mb-8">
-          <div className="flex items-center gap-4 mb-5">
+        <div className="mb-4">
+          <div className="flex items-center gap-2">
             <Button
               asChild
               variant="ghost"
@@ -354,17 +345,13 @@ export default function NewProjectPage() {
                 <NavArrowLeft strokeWidth={2} />
               </Link>
             </Button>
-            <div className="flex items-center justify-center w-10 h-10 rounded-[var(--radius-md)] bg-[var(--color-project-action)] hover:bg-[var(--color-project-action-hover)]">
-              <FolderOpen size={22} strokeWidth={1.75} className="text-[var(--color-project-action-contrast)]" />
-            </div>
-            <div>
-              <h1 className="text-xl font-semibold tracking-tight text-[var(--color-text-primary)]">新建项目</h1>
-              <p className="text-sm text-[var(--color-text-secondary)] mt-0.5">AI 会根据你的场景生成专属配置</p>
-            </div>
+            <h1 className="text-xl font-semibold tracking-tight text-[var(--color-text-primary)]">新建项目</h1>
           </div>
         </div>
 
         <Stepper
+          variant="compact"
+          backLabel="上一步"
           steps={steps}
           currentStep={step}
           onStepChange={(next) => {

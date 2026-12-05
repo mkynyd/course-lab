@@ -44,15 +44,8 @@ export function CollectionLibrary({
   };
   return (
     <section className="flex flex-col gap-5" aria-label="我的题集">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-lg font-semibold">
-            {" "}
-            <span className="ml-2 text-sm font-normal text-[var(--color-text-secondary)]">
-              {collections.length} 本
-            </span>
-          </h2>
-        </div>
+      {collections.length > 0 && <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-sm font-medium">题集（{collections.length}）</h2>
         <div className="relative w-full sm:w-64">
           <Search className="absolute left-3 top-3 size-4 text-[var(--color-text-tertiary)]" />
           <Input
@@ -63,9 +56,10 @@ export function CollectionLibrary({
             className="h-10 pl-9"
           />
         </div>
-      </div>
+      </div>}
 
-      <div className="grid items-start gap-4 md:grid-cols-2 xl:grid-cols-3">
+      {collections.length > 0 && !filtered.length && <p role="status">未找到匹配的题集或错题本</p>}
+      <div className="grid empty:hidden items-start gap-4 md:grid-cols-2 xl:grid-cols-3">
         {filtered.map((collection) => {
           const actions = [
             {
@@ -145,12 +139,9 @@ export function CollectionLibrary({
         })}
       </div>
       {!loading && !collections.length && (
-        <div className="flex flex-col items-center gap-3 rounded-2xl bg-[var(--color-surface-hover)] px-6 py-16 text-center">
-          <span className="flex size-14 items-center justify-center rounded-xl bg-[var(--color-accent-muted)] text-[var(--color-accent)]">
-            <BookOpen className="size-6" />
-          </span>
-
-          <Button className="mt-3 h-10 px-5" onClick={onCreate}>
+        <div className="py-4">
+          <p className="mb-3 text-sm text-[var(--color-text-secondary)]">还没有题集</p>
+          <Button className="min-h-11 px-5" onClick={onCreate}>
             <Plus />
             创建第一本题集
           </Button>
