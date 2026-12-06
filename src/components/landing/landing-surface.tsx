@@ -24,7 +24,7 @@ export function LandingSurface({ signedIn }: { signedIn: boolean }) {
 
   return (
     <div className="relative isolate min-h-screen bg-[var(--color-bg)]">
-      <LandingBackdrop />
+      <LandingBackdrop sequence />
       <LandingNav startHref={startHref} startLabel={startLabel} />
       <main>
         <HeroSection signedIn={signedIn} />

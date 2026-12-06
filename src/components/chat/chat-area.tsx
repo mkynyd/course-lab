@@ -219,7 +219,7 @@ export function ChatArea({
       <ContextBudgetWarning contextBudget={contextBudget} />
 
       {messages.length === 0 ? (
-        <div className="flex min-h-0 flex-1 overflow-y-auto overscroll-y-contain">
+        <div className="flex min-h-0 flex-1 overflow-y-auto overscroll-y-contain bg-[#fafafb] dark:bg-[var(--color-bg)]">
           <div className="mx-auto flex min-h-full w-full max-w-[52rem] flex-col justify-center px-1 pb-[10vh] pt-24 lg:pt-8 sm:px-4">
             <div className="mb-5 px-5 text-center sm:mb-6">
               <h1 className="text-[1.65rem] font-semibold tracking-[-0.035em] text-[var(--color-text-primary)] sm:text-[2rem]">
@@ -229,7 +229,9 @@ export function ChatArea({
                 提问、上传资料，或选择一种学习方式开始。
               </p>
             </div>
-            {composer}
+            <div className="relative isolate before:pointer-events-none before:absolute before:-inset-y-20 before:inset-x-0 before:-z-10 before:bg-[radial-gradient(ellipse_48%_44%_at_52%_55%,rgb(62_156_249/0.15),transparent_100%)] dark:before:opacity-45">
+              {composer}
+            </div>
           </div>
         </div>
       ) : (
