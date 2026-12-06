@@ -247,7 +247,7 @@ describe("ResearchReportEvidencePanel citation interaction", () => {
         onSelectEvidence={() => undefined}
       />,
     );
-    expect(screen.getByText(/没有进入 citationMap/)).toBeInTheDocument();
+    expect(screen.getByText(/尚未关联到正文引用/)).toBeInTheDocument();
     expect(screen.queryByText("Jane Doe · 2024")).not.toBeInTheDocument();
   });
 
