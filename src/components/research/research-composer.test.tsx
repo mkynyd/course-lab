@@ -25,13 +25,13 @@ describe("ResearchComposer", () => {
   it("renders the domain select without a budget selector and passes the research placeholder", () => {
     render(<ResearchComposer onSend={vi.fn()} showDomainSelect />);
     expect(screen.queryByLabelText("研究强度")).not.toBeInTheDocument();
-    expect(screen.getByLabelText("研究领域 Profile")).toBeInTheDocument();
+    expect(screen.getByLabelText("研究领域")).toBeInTheDocument();
     expect(screen.getByPlaceholderText("输入研究问题")).toBeInTheDocument();
   });
 
   it("hides the domain select by default", () => {
     render(<ResearchComposer onSend={vi.fn()} />);
-    expect(screen.queryByLabelText("研究领域 Profile")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("研究领域")).not.toBeInTheDocument();
     expect(screen.queryByLabelText("研究强度")).not.toBeInTheDocument();
   });
 

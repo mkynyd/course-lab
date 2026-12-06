@@ -1,5 +1,6 @@
 "use client";
 
+import { FilterDisclosure } from "@/components/ui/filter-disclosure";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { CloudUpload, Page, Search, Filter } from "iconoir-react";
@@ -121,8 +122,11 @@ export function FileLibraryView() {
     setSearchInput(urlQuery);
   }
 
+  const [mobileSelectionKey, setMobileSelectionKey] = useState<string | null>(null);
+
   const updateParams = useCallback(
     (patch: Record<string, string | undefined>) => {
+      setMobileSelectionKey(null);
       const params = new URLSearchParams(searchParams.toString());
       for (const [key, value] of Object.entries(patch)) {
         if (value) params.set(key, value);
@@ -178,6 +182,7 @@ export function FileLibraryView() {
     key: filterKey,
     ids: new Set<string>(),
   });
+  const mobileSelecting = mobileSelectionKey === filterKey;
   const selectedIds =
     selection.key === filterKey ? selection.ids : EMPTY_SELECTION;
 
@@ -197,6 +202,7 @@ export function FileLibraryView() {
   );
 
   function clearFilters() {
+    setMobileSelectionKey(null);
     setSearchInput("");
     router.replace(pathname, { scroll: false });
   }
@@ -400,7 +406,7 @@ export function FileLibraryView() {
           </p>
         )}
 
-        <div className="mb-3 flex items-center gap-2 rounded-full bg-[var(--color-project-control)] px-3 py-2">
+        <div className="mb-3 flex items-center gap-2 rounded-[10px] focus-within:outline-2 focus-within:outline-[var(--color-accent)] bg-[var(--color-project-control)] px-3 py-2">
           <Search
             width={16}
             height={16}
@@ -431,7 +437,7 @@ export function FileLibraryView() {
         {/* 桌面：筛选横向排列 */}
         <div className="mb-4 hidden flex-wrap items-center gap-2 sm:flex">
           {projectFilter(filterSelectClass)}
-          <Button variant="ghost" size="sm" aria-expanded={filtersOpen} onClick={() => setFiltersOpen(!filtersOpen)}>筛选与排序</Button>
+          <FilterDisclosure expanded={filtersOpen} onToggle={() => setFiltersOpen(!filtersOpen)} />
           {filtersOpen && renderFilterSelects(filterSelectClass)}
           {hasActiveFilters && (
             <Button
@@ -470,64 +476,60 @@ export function FileLibraryView() {
         </div>
 
         {/* 移动端：筛选收进底部抽屉，列表只保留必要信息 */}
-        <div className="mb-4 flex items-center gap-2 sm:hidden">
-          {projectFilter("max-w-[45%]")}
-          <Sheet>
-            <SheetTrigger asChild>
-              <Button
-                variant="ghost"
-                size="sm"
-                className="h-8 gap-1.5 rounded-full bg-[var(--color-project-control)] px-3 text-xs text-[var(--color-text-secondary)]"
-              >
-                <Filter width={15} height={15} strokeWidth={1.8} />
-                筛选{activeFilterCount > 0 ? ` · ${activeFilterCount}` : ""}
-              </Button>
-            </SheetTrigger>
-            <SheetContent side="bottom" className="rounded-t-[var(--radius-lg)]">
-              <SheetHeader>
-                <SheetTitle>筛选资料</SheetTitle>
-              </SheetHeader>
-              <div className="flex flex-col gap-3 px-4 pb-6 pt-2">
-                {renderFilterSelects(
-                  "w-full", true
-                )}
-              </div>
-            </SheetContent>
-          </Sheet>
-
-          {hasActiveFilters && (
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={clearFilters}
-              className="h-8 rounded-full text-xs text-[var(--color-text-secondary)]"
-            >
-              清除
-            </Button>
-          )}
-
-          <span className="flex-1" />
-
-          {selectedIds.size > 0 && (
+        <div className="mb-4 flex flex-wrap items-center gap-2 sm:hidden">
+          {!mobileSelecting && (
             <>
-              <Button
-                variant="ghost"
-                size="sm"
-                disabled={exporting}
-                onClick={() => void exportSelected()}
-                className="h-8 rounded-full text-xs text-[var(--color-text-secondary)]"
-              >
-                {exporting ? "导出中…" : `导出解析内容 ${selectedIds.size} 项`}
-              </Button>
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => setBatchDeleteOpen(true)}
-                className="h-8 rounded-full text-xs text-[var(--color-error)]"
-              >
-                删除所选 {selectedIds.size} 项
-              </Button>
+              {projectFilter("max-w-[45%]")}
+              <Sheet>
+                <SheetTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-8 gap-1.5 rounded-full bg-[var(--color-project-control)] px-3 text-xs text-[var(--color-text-secondary)]"
+                  >
+                    <Filter width={15} height={15} strokeWidth={1.8} />
+                    筛选{activeFilterCount > 0 ? ` · ${activeFilterCount}` : ""}
+                  </Button>
+                </SheetTrigger>
+                <SheetContent side="bottom" className="rounded-t-[var(--radius-lg)]">
+                  <SheetHeader>
+                    <SheetTitle>筛选资料</SheetTitle>
+                  </SheetHeader>
+                  <div className="flex flex-col gap-3 px-4 pb-6 pt-2">
+                    {renderFilterSelects(
+                      "w-full", true
+                    )}
+                  </div>
+                </SheetContent>
+              </Sheet>
+
+              {hasActiveFilters && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={clearFilters}
+                  className="h-8 rounded-full text-xs text-[var(--color-text-secondary)]"
+                >
+                  清除
+                </Button>
+              )}
+
             </>
+          )}
+          {mobileSelecting ? (
+            <>
+              <span role="status" className="mr-auto text-sm">已选 {selectedIds.size} 项</span>
+              <Button variant="secondary" size="sm" disabled={!selectedIds.size || exporting} onClick={() => void exportSelected()}>
+                {exporting ? "导出中…" : "导出"}
+              </Button>
+              <Button variant="danger" size="sm" disabled={!selectedIds.size} onClick={() => setBatchDeleteOpen(true)}>删除</Button>
+              <Button variant="ghost" size="sm" onClick={() => {
+                setSelection({ key: filterKey, ids: new Set() });
+                setMobileSelectionKey(null);
+              }}>取消</Button>
+            </>
+          ) : files.length > 0 && (
+            <Button variant="secondary" size="sm" className="ml-auto" onClick={() => setMobileSelectionKey(filterKey)}>选择</Button>
           )}
         </div>
 
@@ -588,6 +590,7 @@ export function FileLibraryView() {
                   key={file.id}
                   file={file}
                   query={urlQuery || undefined}
+                  mobileSelecting={mobileSelecting}
                   selected={selectedIds.has(file.id)}
                   onSelectedChange={toggleSelected}
                   onPreview={(target) => {

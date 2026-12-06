@@ -470,8 +470,8 @@ export function ResearchWorkspaceView({ workspaceId }: { workspaceId: string }) 
               <AlertDialog open={cancelDialogOpen} onOpenChange={setCancelDialogOpen}>
                 <AlertDialogContent>
                   <AlertDialogHeader>
-                    <AlertDialogTitle>取消 Research Run</AlertDialogTitle>
-                    <AlertDialogDescription>确定取消这次 Research Run 吗？已保存的研究资产不会删除。</AlertDialogDescription>
+                    <AlertDialogTitle>取消本次研究</AlertDialogTitle>
+                    <AlertDialogDescription>确定取消本次研究吗？已保存的资料和报告会保留。</AlertDialogDescription>
                   </AlertDialogHeader>
                   <AlertDialogFooter>
                     <AlertDialogCancel>继续研究</AlertDialogCancel>

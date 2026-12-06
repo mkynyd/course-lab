@@ -153,7 +153,7 @@ export default function ProjectsPage() {
                       type="button"
                       variant="ghost"
                       size="icon-sm"
-                      className="mr-1 size-11 shrink-0 text-[var(--color-text-tertiary)] sm:size-8 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100"
+                      className="mr-1 size-11 shrink-0 text-[var(--color-text-tertiary)] sm:size-8 row-control"
                       aria-label={`删除项目「${project.name}」`}
                       onClick={() => setContextDeleteTarget(project)}
                     >

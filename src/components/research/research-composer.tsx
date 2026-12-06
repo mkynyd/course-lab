@@ -59,7 +59,7 @@ export function ResearchComposer({
     <div ref={containerRef} className="rounded-[var(--radius-xl)] bg-[var(--color-panel)] py-2">
       {showDomainSelect ? <div className="flex flex-wrap items-center gap-2 px-5 pt-2">
           <Select value={domainProfileKey} onValueChange={setDomainProfileKey}>
-            <FilterSelectTrigger aria-label="研究领域 Profile">
+            <FilterSelectTrigger aria-label="研究领域">
               <SelectValue placeholder="选择研究领域" />
             </FilterSelectTrigger>
             <FilterSelectContent>

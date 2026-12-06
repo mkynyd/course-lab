@@ -155,7 +155,7 @@ export function ResearchReportEvidencePanel({
       <div className="flex items-start justify-between gap-3">
         <div>
           <h3 className="text-sm font-semibold text-[var(--color-text-primary)]">来源与证据</h3>
-          <p className="mt-1 text-xs leading-5 text-[var(--color-text-tertiary)]">点击或聚焦正文中的 E 编号，查看本次 Run 实际读取的 Snapshot、摘录与定位。</p>
+          <p className="mt-1 text-xs leading-5 text-[var(--color-text-tertiary)]">点击正文中的证据编号（如 E1），或用键盘移到编号上，可查看来源快照、摘录和引用位置。</p>
         </div>
         <LinkIcon width={16} height={16} className="shrink-0 text-[var(--color-accent)]" />
       </div>
@@ -184,7 +184,7 @@ export function ResearchReportEvidencePanel({
               <NavArrowRight width={14} height={14} className="mt-0.5 shrink-0 text-[var(--color-text-tertiary)]" />
             </button>
           );
-        }) : <p className="text-xs text-[var(--color-text-tertiary)]">当前快照没有结构化 Claim，以下仍保留可追踪 Evidence。</p>}
+        }) : <p className="text-xs text-[var(--color-text-tertiary)]">这份报告尚未整理研究结论。可在下方查看相关证据。</p>}
       </div>
 
       <div className="mt-5 space-y-2">
@@ -194,7 +194,7 @@ export function ResearchReportEvidencePanel({
           if (!item) return null;
           const isSelected = selectedEvidenceId === evidenceId;
           return <button key={evidenceId} type="button" onClick={() => onSelectEvidence(evidenceId)} aria-pressed={isSelected} className={`flex w-full items-start gap-2 rounded-[var(--radius-md)] px-3 py-2 text-left text-xs ${isSelected ? "bg-[var(--color-interaction-selected)] text-[var(--color-text-primary)]" : "bg-[var(--color-bg)] text-[var(--color-text-secondary)] hover:bg-[var(--color-surface-hover)]"}`}><span className="shrink-0 font-mono text-[11px] text-[var(--color-accent)]">{markerByEvidenceId.get(evidenceId) ?? "E?"}</span><span className="min-w-0 flex-1 truncate">{item.statement}</span><NavArrowRight width={14} height={14} className="mt-0.5 shrink-0 text-[var(--color-text-tertiary)]" /></button>;
-        }) : <p className="text-xs text-[var(--color-text-tertiary)]">暂无可打开的 Evidence。</p>}
+        }) : <p className="text-xs text-[var(--color-text-tertiary)]">暂无可查看的证据。</p>}
       </div>
 
       {selectedEvidence ? (() => {
@@ -208,7 +208,7 @@ export function ResearchReportEvidencePanel({
           />
         ) : (
           <div className="mt-5 max-h-[24rem] overflow-y-auto rounded-[var(--radius-md)] bg-[var(--color-bg)] px-4 py-4">
-            <span className="font-mono text-xs text-[var(--color-accent)]">{markerByEvidenceId.get(selectedEvidence.id) ?? "Evidence"}</span>
+            <span className="font-mono text-xs text-[var(--color-accent)]">{markerByEvidenceId.get(selectedEvidence.id) ?? "证据"}</span>
             <p className="mt-3 text-sm font-medium leading-6 text-[var(--color-text-primary)]">{selectedEvidence.statement}</p>
             <p className="mt-3 text-xs leading-5 text-[var(--color-text-secondary)]">“{selectedEvidence.excerpt}”</p>
             <div className="mt-3 space-y-1 text-[11px] leading-5 text-[var(--color-text-tertiary)]">
@@ -217,7 +217,7 @@ export function ResearchReportEvidencePanel({
               <p>类型：{selectedEvidence.evidenceType}</p>
               {(relationByEvidenceId.get(selectedEvidence.id) ?? []).map((relation) => <p key={relation}>关系：{relation}</p>)}
               {/* citationMap 缺失表示该 Evidence 只作为背景证据；不伪造来源信息。 */}
-              <p>该 Evidence 没有进入 citationMap（可能只作为背景证据），未伪造来源信息。</p>
+              <p>这条证据尚未关联到正文引用。</p>
             </div>
             {sourceLink(selectedEvidence.sourceSnapshot?.source) ? <a href={sourceLink(selectedEvidence.sourceSnapshot?.source) ?? undefined} target="_blank" rel="noreferrer" className="mt-4 inline-flex items-center gap-1 text-xs text-[var(--color-accent)] hover:underline">打开来源 <NavArrowRight width={13} height={13} /></a> : null}
           </div>

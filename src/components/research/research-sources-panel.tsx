@@ -31,7 +31,7 @@ export function ResearchSourcesPanel({
     return (
       <section aria-label="研究来源" className="bg-[var(--color-panel)] px-5 py-5">
         <h2 className="text-base font-semibold text-[var(--color-text-primary)]">来源</h2>
-        <p className="mt-2 text-xs leading-5 text-[var(--color-text-tertiary)]">当前 Run 还没有已读取的来源。</p>
+        <p className="mt-2 text-xs leading-5 text-[var(--color-text-tertiary)]">本次研究尚未读取来源。</p>
       </section>
     );
   }

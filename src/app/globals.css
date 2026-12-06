@@ -131,6 +131,10 @@
   /* Misc */
   --radius-0: 0;
   --radius-xs: 4px;
+  --radius-action: 8px;
+  --menu-padding: 5px;
+  --radius-menu-item: 8px;
+  --radius-menu: calc(var(--radius-menu-item) + var(--menu-padding) + 1px);
   --radius-sm: 6px;
   --radius-md: 10px;
   --radius-lg: 14px;
@@ -576,14 +580,7 @@ html {
   }
 }
 
-/* ---- Accessible focus states ----
-   Buttons/links: focus uses accent-soft fill (3.5:1 contrast on bg, well above
-   the 3:1 non-text minimum). AGENTS.md bans ring/outline on buttons/cards, but
-   focus-visible is an accessibility signal not a decorative border — using a
-   background fill (no border, no outline) keeps the design flat.
-   Inputs/textarea/select: caret-color only, no visible ring — keeps the
-   flat-by-default aesthetic. Keyboard users still see cursor position via
-   the accent caret. */
+/* Keyboard focus and touch targets */
 :where(a, button, [role="button"]):focus-visible {
   color: var(--color-text-primary);
   background-color: var(--color-accent-soft);
@@ -613,6 +610,18 @@ html {
   :where(header, aside) a[href] {
     min-height: 44px;
   }
+}
+
+@media (min-width: 640px) and (hover: hover) and (pointer: fine) {
+  .group:not(:hover):not(:focus-within) .row-control:not([data-state="open"]) {
+    opacity: 0;
+  }
+}
+
+/* Keep keyboard focus visible on controls with custom fills in both themes. */
+:is(button, a[href], [role="combobox"], input[type="checkbox"]):focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
 }
 
 /* ---- Progress ring animation ---- */

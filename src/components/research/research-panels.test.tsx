@@ -101,7 +101,7 @@ describe("ResearchSourcesPanel", () => {
 
   it("renders an explicit empty state", () => {
     render(<ResearchSourcesPanel sources={[]} selectedSourceId={null} onSelectSource={() => undefined} />);
-    expect(screen.getByText("当前 Run 还没有已读取的来源。")).toBeInTheDocument();
+    expect(screen.getByText("本次研究尚未读取来源。")).toBeInTheDocument();
   });
 
   it("exposes aria-pressed on source buttons for keyboard and screen readers", () => {

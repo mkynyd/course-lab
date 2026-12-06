@@ -112,7 +112,7 @@ export interface FileLibraryRowProps {
   onPreview: (file: FileLibraryItem) => void;
   onReparse: (file: FileLibraryItem) => void;
   onDelete: (file: FileLibraryItem) => void;
-  /** 批量选择状态：复选框在桌面端常驻可聚焦，移动端收进行尾菜单。 */
+  mobileSelecting?: boolean;
   selected?: boolean;
   onSelectedChange?: (file: FileLibraryItem, selected: boolean) => void;
 }
@@ -124,6 +124,7 @@ export function FileLibraryRow({
   onReparse,
   onDelete,
   selected = false,
+  mobileSelecting = false,
   onSelectedChange,
 }: FileLibraryRowProps) {
   const status = statusView(file);
@@ -139,18 +140,15 @@ export function FileLibraryRow({
       )}
     >
       {onSelectedChange && (
-        <input
-          type="checkbox"
-          checked={selected}
-          onChange={(event) => onSelectedChange(file, event.target.checked)}
-          aria-label={`选择 ${file.originalName}`}
-          className={cn(
-            "hidden size-4 shrink-0 accent-[var(--color-accent)] sm:block",
-            // 未选中时保持低调，但键盘聚焦与 hover 都能唤出，不依赖鼠标。
-            !selected &&
-              "opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100"
-          )}
-        />
+        <label className={cn("shrink-0 items-center justify-center sm:flex", mobileSelecting ? "flex min-h-11 min-w-11" : "hidden")}>
+          <input
+            type="checkbox"
+            checked={selected}
+            onChange={(event) => onSelectedChange(file, event.target.checked)}
+            aria-label={`选择 ${file.originalName}`}
+            className={cn("size-4 accent-[var(--color-accent)]", !selected && !mobileSelecting && "row-control")}
+          />
+        </label>
       )}
 
       {/* 文件名是打开详情的按钮；项目名独立成链接，避免按钮嵌套链接，
@@ -221,7 +219,7 @@ export function FileLibraryRow({
             variant="ghost"
             size="icon"
             aria-label={`${file.originalName} 的更多操作`}
-            className="size-8 shrink-0 text-[var(--color-text-tertiary)] opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100 data-[state=open]:opacity-100 max-sm:opacity-100"
+            className="size-8 shrink-0 text-[var(--color-text-tertiary)] row-control transition-opacity"
           >
             <MoreHoriz width={16} height={16} strokeWidth={1.8} />
           </Button>

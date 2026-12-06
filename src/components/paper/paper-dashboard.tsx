@@ -1,5 +1,6 @@
 "use client";
 
+import { Button } from "@/components/ui/button";
 import Link from "next/link";
 import { Clock, ClockRotateRight, NavArrowRight, Page } from "iconoir-react";
 import { useFormattingTasks, type FormattingTaskSummary } from "@/lib/hooks/use-formatting";
@@ -55,7 +56,7 @@ export function PaperDashboard() {
         </div>
 
         <div className="mt-6 flex flex-wrap gap-2">
-          <Link href="/papers/typesetting" className="inline-flex min-h-10 items-center gap-2 rounded-[var(--radius-md)] bg-[var(--color-accent)] px-4 text-sm font-medium text-white transition-opacity hover:opacity-90">上传原稿开始排版</Link>
+          <Button asChild size="lg" className="min-h-10 px-4"><Link href="/papers/typesetting">上传原稿开始排版</Link></Button>
           <Link href="/papers/templates" className="inline-flex min-h-10 items-center gap-2 rounded-[var(--radius-md)] bg-[var(--color-panel)] px-4 text-sm text-[var(--color-text-secondary)] hover:bg-[var(--color-surface-hover)]">模板库</Link>
         </div>
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { FilterDisclosure } from "@/components/ui/filter-disclosure";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { BookStack, ChatLines, Search } from "iconoir-react";
@@ -10,11 +11,11 @@ import {
 } from "@/components/ui/collapsible";
 import {
   Select,
-  SelectContent,
+  FilterSelectContent,
   SelectGroup,
   SelectItem,
   SelectLabel,
-  SelectTrigger,
+  FilterSelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
 import { usePaperTemplates } from "@/lib/hooks/use-papers";
@@ -175,13 +176,13 @@ export default function PaperTemplatesPage() {
             <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--color-text-tertiary)]" width={16} height={16} />
             <input value={queryInput} onChange={(event) => setQueryInput(event.target.value)} placeholder="搜索学校或学位层级" aria-label="搜索学校或学位层级" className="min-h-10 w-full rounded-[var(--radius-md)] bg-[var(--color-panel)] pl-9 pr-3 text-sm text-[var(--color-text-primary)] outline-none ring-1 ring-transparent placeholder:text-[var(--color-text-tertiary)] focus:ring-[var(--color-accent)]" />
           </label>
-          <button type="button" aria-expanded={filtersOpen} onClick={() => setFiltersOpen(!filtersOpen)} className="min-h-11 justify-self-start px-2 text-sm sm:min-h-8">筛选与排序</button>
+          <FilterDisclosure expanded={filtersOpen} onToggle={() => setFiltersOpen(!filtersOpen)} />
           {filtersOpen && <div className="grid gap-2 sm:col-span-2 sm:grid-cols-4">
           <Select value={format || ALL_FILTERS} onValueChange={(value) => setFormat(value === ALL_FILTERS ? "" : value)}>
-            <SelectTrigger aria-label="按格式筛选" className="min-h-11 sm:h-8 sm:min-h-8 w-full bg-[var(--color-panel)] text-sm text-[var(--color-text-secondary)]">
+            <FilterSelectTrigger aria-label="按格式筛选" className="max-w-full">
               <SelectValue placeholder="全部格式" />
-            </SelectTrigger>
-            <SelectContent position="popper" align="start">
+            </FilterSelectTrigger>
+            <FilterSelectContent>
               <SelectGroup>
                 <SelectLabel>格式</SelectLabel>
                 <SelectItem value={ALL_FILTERS}>全部格式</SelectItem>
@@ -191,13 +192,13 @@ export default function PaperTemplatesPage() {
                 <SelectItem value="word">Word</SelectItem>
                 <SelectItem value="markdown">Markdown</SelectItem>
               </SelectGroup>
-            </SelectContent>
+            </FilterSelectContent>
           </Select>
           <Select value={status || ALL_FILTERS} onValueChange={(value) => setStatus(value === ALL_FILTERS ? "" : value)}>
-            <SelectTrigger aria-label="按维护状态筛选" className="min-h-11 sm:h-8 sm:min-h-8 w-full bg-[var(--color-panel)] text-sm text-[var(--color-text-secondary)]">
+            <FilterSelectTrigger aria-label="按维护状态筛选" className="max-w-full">
               <SelectValue placeholder="全部维护状态" />
-            </SelectTrigger>
-            <SelectContent position="popper" align="start">
+            </FilterSelectTrigger>
+            <FilterSelectContent>
               <SelectGroup>
                 <SelectLabel>维护状态</SelectLabel>
                 <SelectItem value={ALL_FILTERS}>全部维护状态</SelectItem>
@@ -206,13 +207,13 @@ export default function PaperTemplatesPage() {
                 <SelectItem value="deprecated">已停更</SelectItem>
                 <SelectItem value="unknown">状态未知</SelectItem>
               </SelectGroup>
-            </SelectContent>
+            </FilterSelectContent>
           </Select>
           <Select value={recommendationLevel || ALL_FILTERS} onValueChange={(value) => setRecommendationLevel(value === ALL_FILTERS ? "" : value)}>
-            <SelectTrigger aria-label="按推荐等级筛选" className="min-h-11 sm:h-8 sm:min-h-8 w-full bg-[var(--color-panel)] text-sm text-[var(--color-text-secondary)]">
+            <FilterSelectTrigger aria-label="按推荐等级筛选" className="max-w-full">
               <SelectValue placeholder="A-D 全部" />
-            </SelectTrigger>
-            <SelectContent position="popper" align="start">
+            </FilterSelectTrigger>
+            <FilterSelectContent>
               <SelectGroup>
                 <SelectLabel>推荐等级</SelectLabel>
                 <SelectItem value={ALL_FILTERS}>A-D 全部</SelectItem>
@@ -221,18 +222,18 @@ export default function PaperTemplatesPage() {
                 <SelectItem value="C">C · 待评估</SelectItem>
                 <SelectItem value="D">D · 资料</SelectItem>
               </SelectGroup>
-            </SelectContent>
+            </FilterSelectContent>
           </Select>
           <Select value={sort} onValueChange={(value) => setSort(value as SortKey)}>
-            <SelectTrigger aria-label="排序方式" className="min-h-11 sm:h-8 sm:min-h-8 w-full bg-[var(--color-panel)] text-sm text-[var(--color-text-secondary)]">
+            <FilterSelectTrigger aria-label="排序方式" className="max-w-full">
               <SelectValue placeholder="排序方式" />
-            </SelectTrigger>
-            <SelectContent position="popper" align="start">
+            </FilterSelectTrigger>
+            <FilterSelectContent>
               <SelectGroup>
                 <SelectLabel>排序方式</SelectLabel>
                 {SORT_OPTIONS.map((option) => <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>)}
               </SelectGroup>
-            </SelectContent>
+            </FilterSelectContent>
           </Select>
           </div>}
         </div>
