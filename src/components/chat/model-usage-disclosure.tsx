@@ -31,7 +31,7 @@ export function ModelUsageDisclosure({ model, provider, mode, profile }: Assista
         align="start"
         side="top"
         collisionPadding={12}
-        className="w-max max-w-[min(18rem,var(--radix-popover-content-available-width))] rounded-xl border-0 p-3 shadow-lg! motion-reduce:animate-none"
+        className="w-max max-w-[min(18rem,var(--radix-popover-content-available-width))] rounded-xl border-0 p-3 motion-reduce:animate-none"
       >
         <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1.5 text-xs">
           <dt className="text-text-secondary">主模型</dt>

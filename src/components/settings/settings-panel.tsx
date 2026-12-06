@@ -1002,7 +1002,7 @@ function TokensSection() {
 
                     {hoveredDay && hoveredDay.totalTokens > 0 && (
                       <div
-                        className="pointer-events-none absolute left-1/2 top-3 z-10 w-64 max-w-[calc(100%-1rem)] -translate-x-1/2 rounded-lg border border-[var(--color-border-light)] bg-[var(--color-control-menu)] px-4 py-3 sm:left-[var(--tooltip-left)] sm:min-w-64 sm:w-auto"
+                        className="pointer-events-none absolute left-1/2 top-3 z-10 w-64 max-w-[calc(100%-1rem)] -translate-x-1/2 rounded-lg shadow-(--elevation-menu) bg-[var(--color-control-menu)] px-4 py-3 sm:left-[var(--tooltip-left)] sm:min-w-64 sm:w-auto"
                         style={
                           {
                             "--tooltip-left": `${tooltipLeft}%`

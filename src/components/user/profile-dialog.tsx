@@ -177,7 +177,7 @@ export function ProfileDialog({ open, onOpenChange }: ProfileDialogProps) {
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent
         showCloseButton={false}
-        className="inset-0 flex h-dvh max-w-none translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-none border-0 bg-[var(--color-surface-solid)] p-0 pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)] shadow-none sm:bottom-auto sm:left-1/2 sm:right-auto sm:top-1/2 sm:h-auto sm:max-h-[min(640px,calc(100vh-3rem))] sm:max-w-[540px] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-2xl sm:border sm:border-[var(--color-border-light)] sm:pb-0 sm:pt-0"
+        className="inset-0 flex h-dvh max-w-none translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-none border-0 bg-[var(--color-surface-solid)] p-0 pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)] shadow-none sm:bottom-auto sm:left-1/2 sm:right-auto sm:top-1/2 sm:h-auto sm:max-h-[min(640px,calc(100vh-3rem))] sm:max-w-[540px] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-2xl sm:shadow-(--elevation-dialog) sm:pb-0 sm:pt-0"
       >
         {view === "main" ? (
           <>
@@ -204,7 +204,7 @@ export function ProfileDialog({ open, onOpenChange }: ProfileDialogProps) {
                     alt={`${nameValue.trim() || email || "账户"} 的头像`}
                     className="size-28 rounded-full text-3xl"
                   />
-                  <span className="absolute -bottom-0.5 -right-0.5 flex size-8 items-center justify-center rounded-full border border-[var(--color-border-light)] bg-[var(--color-surface)] text-[var(--color-text-secondary)] transition-colors duration-150 group-hover:text-[var(--color-text-primary)] motion-reduce:transition-none">
+                  <span className="absolute -bottom-0.5 -right-0.5 flex size-8 items-center justify-center rounded-full shadow-(--elevation-control) bg-[var(--color-surface)] text-[var(--color-text-secondary)] transition-colors duration-150 group-hover:text-[var(--color-text-primary)] motion-reduce:transition-none">
                     <Camera size={15} strokeWidth={1.8} />
                   </span>
                   {uploadAvatar.isPending && (
@@ -231,7 +231,7 @@ export function ProfileDialog({ open, onOpenChange }: ProfileDialogProps) {
               </div>
 
               <div className="space-y-3">
-                <div className="rounded-[var(--radius-lg)] border border-[var(--color-border-light)] bg-[var(--color-panel)] px-4 py-3 transition-colors duration-150 focus-within:border-[var(--color-accent)] motion-reduce:transition-none">
+                <div className="rounded-[var(--radius-lg)] shadow-(--elevation-control) bg-[var(--color-panel)] px-4 py-3 transition-colors duration-150 focus-within:outline-2 focus-within:outline-[var(--color-accent)] motion-reduce:transition-none">
                   <label
                     htmlFor="profile-name"
                     className="block text-xs font-medium text-[var(--color-text-secondary)]"
@@ -251,7 +251,7 @@ export function ProfileDialog({ open, onOpenChange }: ProfileDialogProps) {
                   />
                 </div>
 
-                <div className="rounded-[var(--radius-lg)] border border-[var(--color-border-light)] bg-[var(--color-panel)] px-4 py-3">
+                <div className="rounded-[var(--radius-lg)] shadow-(--elevation-control) bg-[var(--color-panel)] px-4 py-3">
                   <span className="block text-xs font-medium text-[var(--color-text-secondary)]">
                     邮箱
                   </span>
