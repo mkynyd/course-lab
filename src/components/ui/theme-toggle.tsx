@@ -38,7 +38,7 @@ export function ThemeToggle({ className, compact = false, settingsRow = false }:
             size={settingsRow ? "sm" : "icon-sm"}
             aria-label={settingsRow ? `主题，当前${active.label}` : "主题"}
             className={settingsRow
-              ? "h-11 gap-1 rounded-full border border-[var(--color-border-light)] bg-[var(--color-interaction-hover)] px-3 font-normal sm:h-7"
+              ? "workspace-filter-control h-11 gap-1 px-3 font-normal sm:h-7"
               : cn("rounded-full", className)}
           >
             {settingsRow ? <>{active.label}<ChevronDown size={14} aria-hidden /></> : <ActiveIcon size={16} />}
@@ -95,7 +95,7 @@ export function ThemeToggle({ className, compact = false, settingsRow = false }:
               <motion.span
                 layoutId={pillId}
                 transition={{ type: "spring", stiffness: 520, damping: 40 }}
-                className="absolute inset-0 -z-10 rounded-full bg-[var(--color-panel)] shadow-[0_0_0_0.5px_rgb(15_23_42/0.03),0_1px_2px_rgb(15_23_42/0.05),0_2px_6px_rgb(15_23_42/0.06),0_6px_14px_rgb(15_23_42/0.07)] dark:shadow-[0_0_0_0.5px_rgb(255_255_255/0.05),0_1px_2px_rgb(0_0_0/0.26),0_2px_6px_rgb(0_0_0/0.24),0_6px_14px_rgb(0_0_0/0.22),inset_0_1px_0_rgb(255_255_255/0.06)]"
+                className="absolute inset-0 -z-10 rounded-full bg-[var(--color-panel)] shadow-(--elevation-control)"
               />
             )}
             <Icon size={14} strokeWidth={2} />

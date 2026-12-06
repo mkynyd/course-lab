@@ -407,7 +407,7 @@ export function ChatInput({
     <form
       onSubmit={handleSubmit}
       autoComplete="off"
-      className="relative mx-auto flex w-full max-w-[48rem] shrink-0 flex-col gap-2 bg-transparent px-3 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-1 md:px-4 md:pb-4 md:pt-2"
+      className="composer-column relative flex shrink-0 flex-col gap-2 bg-transparent pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-1 md:pb-4 md:pt-2"
     >
       {blockedReason && (
         <div className="flex min-h-7 flex-wrap items-center justify-between gap-2 rounded-[var(--radius-md)] bg-[var(--color-warning-muted)] px-2 py-1 text-[var(--color-warning)]">

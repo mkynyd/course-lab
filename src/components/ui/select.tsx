@@ -69,7 +69,7 @@ function SelectContent({
       <SelectPrimitive.Content
         data-slot="select-content"
         data-align-trigger={position === "item-aligned"}
-        className={cn("motion-reduce-fade relative z-50 max-h-(--radix-select-content-available-height) min-w-36 origin-(--radix-select-content-transform-origin) overflow-x-hidden overflow-y-auto rounded-(--radius-menu) border border-[var(--color-border-light)] bg-popover p-(--menu-padding) text-popover-foreground shadow-none duration-100 ease-[cubic-bezier(0.23,1,0.32,1)] data-[align-trigger=true]:animate-none data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95", position ==="popper"&&"data-[side=bottom]:translate-y-1 data-[side=left]:-translate-x-1 data-[side=right]:translate-x-1 data-[side=top]:-translate-y-1", className )}
+        className={cn("motion-reduce-fade relative z-50 max-h-(--radix-select-content-available-height) min-w-36 origin-(--radix-select-content-transform-origin) overflow-x-hidden overflow-y-auto rounded-(--radius-menu) bg-popover p-(--menu-padding) text-popover-foreground shadow-(--elevation-menu) duration-100 ease-[cubic-bezier(0.23,1,0.32,1)] data-[align-trigger=true]:animate-none data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95", position ==="popper"&&"data-[side=bottom]:translate-y-1 data-[side=left]:-translate-x-1 data-[side=right]:translate-x-1 data-[side=top]:-translate-y-1", className )}
         position={position}
         align={align}
         {...props}
@@ -96,7 +96,7 @@ function FilterSelectTrigger({ className, ...props }: React.ComponentProps<typeo
     <SelectTrigger
       {...props}
       className={cn(
-        "max-w-full min-w-0 gap-2 rounded-full border border-[var(--color-border-light)] bg-[var(--color-interaction-hover)] px-3 text-sm font-normal text-[var(--color-text-primary)] data-[size=default]:h-11 sm:data-[size=default]:h-8 focus-visible:ring-2 focus-visible:ring-[var(--color-accent)] *:data-[slot=select-value]:block *:data-[slot=select-value]:truncate",
+        "workspace-filter-control max-w-full min-w-0 gap-2 px-3 text-sm font-normal text-[var(--color-text-primary)] data-[size=default]:h-11 sm:data-[size=default]:h-8 *:data-[slot=select-value]:block *:data-[slot=select-value]:truncate",
         className
       )}
     />
@@ -112,7 +112,7 @@ function FilterSelectContent({ className, ...props }: React.ComponentProps<typeo
       collisionPadding={8}
       {...props}
       className={cn(
-        "w-44 min-w-0 max-w-[min(calc(100vw-1rem),var(--radix-select-content-available-width))] max-h-[min(24rem,var(--radix-select-content-available-height))] shadow-md data-[side=bottom]:translate-y-0 data-[side=top]:translate-y-0",
+        "w-44 min-w-0 max-w-[min(calc(100vw-1rem),var(--radix-select-content-available-width))] max-h-[min(24rem,var(--radix-select-content-available-height))] data-[side=bottom]:translate-y-0 data-[side=top]:translate-y-0",
         "[&_[data-radix-select-viewport]]:min-w-0 [&_[data-slot=select-item]]:min-h-11 sm:[&_[data-slot=select-item]]:min-h-9 [&_[data-slot=select-item]]:px-3 [&_[data-slot=select-item]]:pr-9 [&_[data-slot=select-item]]:leading-5 [&_[data-slot=select-item]]:font-normal [&_[data-slot=select-item]]:[overflow-wrap:anywhere]",
         className
       )}

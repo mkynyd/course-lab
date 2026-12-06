@@ -132,9 +132,9 @@
   --radius-0: 0;
   --radius-xs: 4px;
   --radius-action: 8px;
-  --menu-padding: 5px;
+  --menu-padding: 6px;
   --radius-menu-item: 8px;
-  --radius-menu: calc(var(--radius-menu-item) + var(--menu-padding) + 1px);
+  --radius-menu: calc(var(--radius-menu-item) + var(--menu-padding));
   --radius-sm: 6px;
   --radius-md: 10px;
   --radius-lg: 14px;
@@ -144,7 +144,10 @@
   --shadow-panel: none;
   --shadow-pill: 0 1px 2px oklch(0.145 0 0 / 0.05), 0 4px 12px oklch(0.145 0 0 / 0.04);
   /* 玻璃浮面抬升：0.5px 描边影 + 四层递进细浅阴影，与落地页卡面同一资产。 */
-  --shadow-lift: 0 0 0 0.5px rgb(15 23 42 / 0.03), 0 1px 2px rgb(15 23 42 / 0.04), 0 3px 8px rgb(15 23 42 / 0.05), 0 10px 24px rgb(15 23 42 / 0.06), 0 24px 48px rgb(15 23 42 / 0.05);
+  --elevation-control: 0 1px 2px rgb(15 23 42 / 0.05);
+  --elevation-menu: 0 2px 5px rgb(15 23 42 / 0.04), 0 5px 14px rgb(15 23 42 / 0.05);
+  --elevation-dialog: 0 4px 18px rgb(15 23 42 / 0.09);
+  --shadow-lift: var(--elevation-menu);
   /* 工作台唯一玻璃材质：半透明填充 + 背景模糊，供输入坞与移动抽屉共用。 */
   --material-blur: 20px;
   --material-saturate: 1.2;
@@ -284,7 +287,10 @@
   --shadow-card: none;
   --shadow-panel: none;
   --shadow-pill: 0 1px 2px oklch(0 0 0 / 0.22), 0 4px 12px oklch(0 0 0 / 0.16);
-  --shadow-lift: 0 0 0 0.5px rgb(255 255 255 / 0.04), 0 1px 2px rgb(0 0 0 / 0.24), 0 3px 8px rgb(0 0 0 / 0.22), 0 10px 24px rgb(0 0 0 / 0.2), 0 24px 48px rgb(0 0 0 / 0.18), inset 0 1px 0 rgb(255 255 255 / 0.06);
+  --elevation-control: 0 1px 3px rgb(0 0 0 / 0.10);
+  --elevation-menu: 0 2px 6px rgb(0 0 0 / 0.12), 0 5px 14px rgb(0 0 0 / 0.08);
+  --elevation-dialog: 0 4px 18px rgb(0 0 0 / 0.18);
+  --shadow-lift: var(--elevation-menu);
   --material-blur: 20px;
   --material-saturate: 1.2;
   --material-fill: 78%;
@@ -1292,7 +1298,7 @@ pre code {
 
 /* Keep dock actions transparent at rest. The desktop composer restores pointer feedback below. */
 .workbench-input-dock {
-  box-shadow: var(--shadow-lift);
+  box-shadow: var(--elevation-control);
 }
 
 .workbench-input-dock button[data-variant="ghost"]:not([aria-pressed="true"]):not([aria-expanded="true"]):not(:disabled) {
@@ -1301,6 +1307,28 @@ pre code {
 
 .workbench-input-dock button[data-variant="ghost"]:hover:not(:disabled):not([aria-pressed="true"]):not([aria-expanded="true"]) {
   background-color: transparent;
+}
+
+.composer-column {
+  width: 100%;
+  max-width: 48rem;
+  margin-inline: auto;
+  padding-inline: 0.75rem;
+}
+
+@media (min-width: 48rem) {
+  .composer-column { padding-inline: 1rem; }
+}
+
+.workspace-filter-control {
+  border: 0;
+  border-radius: 9999px;
+  background-color: var(--color-interaction-hover);
+  box-shadow: var(--elevation-control);
+}
+
+.workspace-filter-control:is(:hover, [aria-expanded="true"]) {
+  background-color: var(--color-interaction-active);
 }
 
 /* Composer surfaces and motion are scoped to the chat workbench. */
@@ -1317,7 +1345,7 @@ pre code {
   background: color-mix(in srgb, var(--color-control) var(--material-fill), transparent);
   -webkit-backdrop-filter: blur(var(--material-blur)) saturate(var(--material-saturate));
   backdrop-filter: blur(var(--material-blur)) saturate(var(--material-saturate));
-  box-shadow: var(--shadow-lift);
+  box-shadow: var(--elevation-control);
   transition: border-radius 260ms var(--composer-ease);
 }
 
@@ -1418,7 +1446,7 @@ pre code {
 }
 
 .chat-composer-popover {
-  box-shadow: var(--shadow-lift);
+  box-shadow: var(--elevation-menu);
   transform-origin: var(--radix-popper-transform-origin, center);
 }
 
