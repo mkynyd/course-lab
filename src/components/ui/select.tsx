@@ -90,6 +90,36 @@ function SelectContent({
   )
 }
 
+/** Compact single-choice controls for workspace filters and research options. */
+function FilterSelectTrigger({ className, ...props }: React.ComponentProps<typeof SelectTrigger>) {
+  return (
+    <SelectTrigger
+      {...props}
+      className={cn(
+        "max-w-full min-w-0 gap-2 rounded-full border border-[var(--color-border-light)] bg-[var(--color-interaction-hover)] px-3 text-sm font-normal text-[var(--color-text-primary)] data-[size=default]:h-11 sm:data-[size=default]:h-8 focus-visible:ring-2 focus-visible:ring-[var(--color-accent)] *:data-[slot=select-value]:block *:data-[slot=select-value]:truncate",
+        className
+      )}
+    />
+  )
+}
+
+function FilterSelectContent({ className, ...props }: React.ComponentProps<typeof SelectContent>) {
+  return (
+    <SelectContent
+      position="popper"
+      align="start"
+      sideOffset={4}
+      collisionPadding={8}
+      {...props}
+      className={cn(
+        "w-44 min-w-0 max-w-[min(calc(100vw-1rem),var(--radix-select-content-available-width))] max-h-[min(24rem,var(--radix-select-content-available-height))] rounded-xl p-1.5 shadow-md data-[side=bottom]:translate-y-0 data-[side=top]:translate-y-0",
+        "[&_[data-radix-select-viewport]]:min-w-0 [&_[data-slot=select-item]]:min-h-11 sm:[&_[data-slot=select-item]]:min-h-9 [&_[data-slot=select-item]]:px-3 [&_[data-slot=select-item]]:pr-9 [&_[data-slot=select-item]]:leading-5 [&_[data-slot=select-item]]:font-normal [&_[data-slot=select-item]]:[overflow-wrap:anywhere]",
+        className
+      )}
+    />
+  )
+}
+
 function SelectLabel({
   className,
   ...props
@@ -179,6 +209,8 @@ function SelectScrollDownButton({
 }
 
 export {
+  FilterSelectContent,
+  FilterSelectTrigger,
   Select,
   SelectContent,
   SelectGroup,

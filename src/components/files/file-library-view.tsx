@@ -25,9 +25,9 @@ import {
 } from "@/components/ui/alert-dialog";
 import {
   Select,
-  SelectContent,
+  FilterSelectContent,
   SelectItem,
-  SelectTrigger,
+  FilterSelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
 import { FileLibraryRow } from "@/components/files/file-library-row";
@@ -267,21 +267,17 @@ export function FileLibraryView() {
             updateParams({ projectId: value === ALL ? undefined : value })
           }
         >
-          <SelectTrigger className={triggerClassName} aria-label="按项目筛选">
+          <FilterSelectTrigger className={triggerClassName} aria-label="按项目筛选">
             <SelectValue placeholder="全部项目" />
-          </SelectTrigger>
-          <SelectContent
-            position="popper"
-            align="start"
-            className="duration-150"
-          >
+          </FilterSelectTrigger>
+          <FilterSelectContent className="w-80">
             <SelectItem value={ALL}>全部项目</SelectItem>
             {(projectsQuery.data ?? []).map((project) => (
               <SelectItem key={project.id} value={project.id}>
                 {project.name}
               </SelectItem>
             ))}
-          </SelectContent>
+          </FilterSelectContent>
         </Select>
     );
   }
@@ -295,21 +291,17 @@ export function FileLibraryView() {
             updateParams({ category: value === ALL ? undefined : value })
           }
         >
-          <SelectTrigger className={triggerClassName} aria-label="按分类筛选">
+          <FilterSelectTrigger className={triggerClassName} aria-label="按分类筛选">
             <SelectValue placeholder="全部分类" />
-          </SelectTrigger>
-          <SelectContent
-            position="popper"
-            align="start"
-            className="duration-150"
-          >
+          </FilterSelectTrigger>
+          <FilterSelectContent>
             <SelectItem value={ALL}>全部分类</SelectItem>
             {FILE_CATEGORIES.map((item) => (
               <SelectItem key={item} value={item}>
                 {item}
               </SelectItem>
             ))}
-          </SelectContent>
+          </FilterSelectContent>
         </Select>
 
         <Select
@@ -318,21 +310,17 @@ export function FileLibraryView() {
             updateParams({ mimeGroup: value === ALL ? undefined : value })
           }
         >
-          <SelectTrigger className={triggerClassName} aria-label="按类型筛选">
+          <FilterSelectTrigger className={triggerClassName} aria-label="按类型筛选">
             <SelectValue placeholder="全部类型" />
-          </SelectTrigger>
-          <SelectContent
-            position="popper"
-            align="start"
-            className="duration-150"
-          >
+          </FilterSelectTrigger>
+          <FilterSelectContent>
             <SelectItem value={ALL}>全部类型</SelectItem>
             {Object.entries(MIME_GROUP_LABELS).map(([value, label]) => (
               <SelectItem key={value} value={value}>
                 {label}
               </SelectItem>
             ))}
-          </SelectContent>
+          </FilterSelectContent>
         </Select>
 
         <Select
@@ -341,21 +329,17 @@ export function FileLibraryView() {
             updateParams({ status: value === ALL ? undefined : value })
           }
         >
-          <SelectTrigger className={triggerClassName} aria-label="按状态筛选">
+          <FilterSelectTrigger className={triggerClassName} aria-label="按状态筛选">
             <SelectValue placeholder="全部状态" />
-          </SelectTrigger>
-          <SelectContent
-            position="popper"
-            align="start"
-            className="duration-150"
-          >
+          </FilterSelectTrigger>
+          <FilterSelectContent>
             <SelectItem value={ALL}>全部状态</SelectItem>
             {Object.entries(STATUS_LABELS).map(([value, label]) => (
               <SelectItem key={value} value={value}>
                 {label}
               </SelectItem>
             ))}
-          </SelectContent>
+          </FilterSelectContent>
         </Select>
 
         {inlineSort ? <fieldset>
@@ -369,27 +353,23 @@ export function FileLibraryView() {
           value={effectiveSort}
           onValueChange={(value) => updateParams({ sort: value })}
         >
-          <SelectTrigger className={triggerClassName} aria-label="排序方式">
+          <FilterSelectTrigger className={triggerClassName} aria-label="排序方式">
             <SelectValue />
-          </SelectTrigger>
-          <SelectContent
-            position="popper"
-            align="start"
-            className="duration-150"
-          >
+          </FilterSelectTrigger>
+          <FilterSelectContent>
             <SelectItem value="relevance" disabled={!urlQuery.trim()}>
               相关度
             </SelectItem>
             <SelectItem value="recent">最近更新</SelectItem>
             <SelectItem value="name">文件名</SelectItem>
-          </SelectContent>
+          </FilterSelectContent>
         </Select>}
       </>
     );
   }
 
   const filterSelectClass =
-    "h-8 w-auto min-w-[6.5rem] rounded-full bg-[var(--color-project-control)] text-xs";
+    "w-fit max-w-52";
 
   return (
     <div ref={scrollArea} className="h-full overflow-y-auto bg-[var(--color-bg)]">
@@ -491,7 +471,7 @@ export function FileLibraryView() {
 
         {/* 移动端：筛选收进底部抽屉，列表只保留必要信息 */}
         <div className="mb-4 flex items-center gap-2 sm:hidden">
-          {projectFilter("h-11 max-w-[45%]")}
+          {projectFilter("max-w-[45%]")}
           <Sheet>
             <SheetTrigger asChild>
               <Button
@@ -509,7 +489,7 @@ export function FileLibraryView() {
               </SheetHeader>
               <div className="flex flex-col gap-3 px-4 pb-6 pt-2">
                 {renderFilterSelects(
-                  "h-10 w-full rounded-[var(--radius-md)] bg-[var(--color-project-control)] text-sm", true
+                  "w-full", true
                 )}
               </div>
             </SheetContent>

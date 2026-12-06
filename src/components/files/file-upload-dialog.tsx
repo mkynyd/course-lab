@@ -14,9 +14,9 @@ import {
 } from "@/components/ui/dialog";
 import {
   Select,
-  SelectContent,
+  FilterSelectContent,
   SelectItem,
-  SelectTrigger,
+  FilterSelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
 import { FILE_CATEGORIES, type FileCategory } from "@/lib/file-categories";
@@ -129,19 +129,19 @@ export function FileUploadDialog({
               归属项目
             </label>
             <Select value={projectId} onValueChange={setProjectId}>
-              <SelectTrigger
-                className="h-9 w-full rounded-[var(--radius-md)] bg-[var(--color-project-control)] text-sm"
+              <FilterSelectTrigger
+                className="w-full"
                 aria-label="选择归属项目"
               >
                 <SelectValue placeholder="选择一个项目" />
-              </SelectTrigger>
-              <SelectContent position="popper" align="start" className="duration-150">
+              </FilterSelectTrigger>
+              <FilterSelectContent className="w-80">
                 {(projectsQuery.data ?? []).map((project) => (
                   <SelectItem key={project.id} value={project.id}>
                     {project.name}
                   </SelectItem>
                 ))}
-              </SelectContent>
+              </FilterSelectContent>
             </Select>
           </div>
 
@@ -153,19 +153,19 @@ export function FileUploadDialog({
               value={category}
               onValueChange={(value) => setCategory(value as FileCategory)}
             >
-              <SelectTrigger
-                className="h-9 w-full rounded-[var(--radius-md)] bg-[var(--color-project-control)] text-sm"
+              <FilterSelectTrigger
+                className="w-full"
                 aria-label="选择文件分类"
               >
                 <SelectValue placeholder="选择分类" />
-              </SelectTrigger>
-              <SelectContent position="popper" align="start" className="duration-150">
+              </FilterSelectTrigger>
+              <FilterSelectContent>
                 {FILE_CATEGORIES.map((item) => (
                   <SelectItem key={item} value={item}>
                     {item}
                   </SelectItem>
                 ))}
-              </SelectContent>
+              </FilterSelectContent>
             </Select>
           </div>
 

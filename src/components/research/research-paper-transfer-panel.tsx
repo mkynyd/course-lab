@@ -6,7 +6,7 @@ import { Send } from "iconoir-react";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Select, FilterSelectContent, SelectItem, FilterSelectTrigger, SelectValue } from "@/components/ui/select";
 import { fetchJson } from "@/lib/api/client";
 import { queryKeys } from "@/lib/query-keys";
 import { usePaperWorkspaces } from "@/lib/hooks/use-papers";
@@ -56,8 +56,8 @@ function TransferDialog({ runId, workspaceId }: { runId: string; workspaceId: st
       {selection && <p className="text-sm text-text-secondary">{hasMaterials ? `${selection.sourceIds.length} 个来源 · ${selection.evidenceIds.length} 条证据 · ${selection.claimIds.length} 条已核验论点` : "这次研究还没有可发送的资料。"}</p>}
       {papers.data?.length ? (
         <Select value={destination} onValueChange={(value) => { setDestination(value); transfer.reset(); }} disabled={transfer.isPending}>
-          <SelectTrigger aria-label="选择论文" className="w-full"><SelectValue placeholder="选择论文" /></SelectTrigger>
-          <SelectContent>{papers.data.map((paper) => <SelectItem key={paper.id} value={paper.id}>{paper.name}</SelectItem>)}</SelectContent>
+          <FilterSelectTrigger aria-label="选择论文" className="w-full"><SelectValue placeholder="选择论文" /></FilterSelectTrigger>
+          <FilterSelectContent className="w-80">{papers.data.map((paper) => <SelectItem key={paper.id} value={paper.id}>{paper.name}</SelectItem>)}</FilterSelectContent>
         </Select>
       ) : papers.isSuccess ? (
         <p className="text-sm text-text-secondary">还没有可接收资料的论文。<Link href="/papers/typesetting" className="ml-1 text-[var(--color-accent)] hover:underline">去论文排版</Link></p>

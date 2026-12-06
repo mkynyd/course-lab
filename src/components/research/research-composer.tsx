@@ -4,11 +4,9 @@ import { useEffect, useRef, useState } from "react";
 import { ChatInput } from "@/components/chat/chat-input";
 import {
   Select,
-  SelectContent,
-  SelectGroup,
+  FilterSelectContent,
   SelectItem,
-  SelectLabel,
-  SelectTrigger,
+  FilterSelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
 import type { FileAttachment } from "@/lib/chat/router";
@@ -61,19 +59,16 @@ export function ResearchComposer({
     <div ref={containerRef} className="rounded-[var(--radius-xl)] bg-[var(--color-panel)] py-2">
       {showDomainSelect ? <div className="flex flex-wrap items-center gap-2 px-5 pt-2">
           <Select value={domainProfileKey} onValueChange={setDomainProfileKey}>
-            <SelectTrigger aria-label="研究领域 Profile" size="sm" className="min-w-36 bg-[var(--color-bg)] text-xs text-[var(--color-text-secondary)]">
+            <FilterSelectTrigger aria-label="研究领域 Profile">
               <SelectValue placeholder="选择研究领域" />
-            </SelectTrigger>
-            <SelectContent position="popper" align="start" className="chat-composer-popover border-0">
-              <SelectGroup>
-                <SelectLabel>研究领域</SelectLabel>
+            </FilterSelectTrigger>
+            <FilterSelectContent>
                 {domainProfiles.map((profile) => (
                   <SelectItem key={profile.key} value={profile.key}>
                     {profile.name}
                   </SelectItem>
                 ))}
-              </SelectGroup>
-            </SelectContent>
+            </FilterSelectContent>
           </Select>
       </div> : null}
       <ChatInput
