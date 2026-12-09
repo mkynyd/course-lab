@@ -67,9 +67,3 @@
   .dock { grid-row: 2; margin-top: 1rem; }
   .shortcuts { grid-row: 3; }
 }
-@media (prefers-reduced-motion: no-preference) {
-  .intro, .dock { animation: settle .55s cubic-bezier(.2,.75,.2,1) both; }
-  .dock { animation-delay: .07s; }
-  .pockets a { animation: settle .75s ease-out both; }
-}
-@keyframes settle { from { translate: 0 .7rem; } to { translate: 0; } }

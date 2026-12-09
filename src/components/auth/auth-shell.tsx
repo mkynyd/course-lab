@@ -1,6 +1,6 @@
 "use client";
 
-import Image from "next/image";
+import { BrandMark } from "@/components/brand/brand-mark";
 import Link from "next/link";
 import { AuthShowcase } from "@/components/auth/auth-showcase";
 import { BrandWordmark } from "@/components/brand/brand-wordmark";
@@ -23,14 +23,7 @@ export function AuthShell({ title, subtitle, children, footer }: AuthShellProps)
               href="/home"
               className="flex items-center gap-3 rounded-[var(--radius-md)] py-1 pr-2 text-base font-semibold tracking-[-0.015em] text-[var(--color-text-primary)] transition-colors hover:text-[var(--color-accent)]"
             >
-              <Image
-                src="/LumenLab.png"
-                alt=""
-                width={36}
-                height={36}
-                priority
-                className="size-9 rounded-[var(--radius-md)]"
-              />
+              <BrandMark size={36} />
               <BrandWordmark />
             </Link>
             <ThemeToggle />

@@ -21,6 +21,12 @@ const figtree = localFont({
 
 export const metadata: Metadata = {
   applicationName: "LumenLab",
+  icons: {
+    icon: [
+      { url: "/LumenLab-mark-light.png", sizes: "128x128", media: "(prefers-color-scheme: light)" },
+      { url: "/LumenLab-mark-dark.png", sizes: "128x128", media: "(prefers-color-scheme: dark)" },
+    ],
+  },
   title: {
     default: "LumenLab",
     template: "%s · LumenLab",

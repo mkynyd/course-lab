@@ -1,4 +1,4 @@
-import Image from "next/image";
+import { BrandMark } from "@/components/brand/brand-mark";
 import Link from "next/link";
 import { BrandWordmark } from "@/components/brand/brand-wordmark";
 import { Button } from "@/components/ui/button";
@@ -13,7 +13,7 @@ export function LandingNav({ startHref, startLabel }: { startHref: string; start
       <ProgressiveBlur direction="top" className="absolute -top-3 left-[calc(50%-50vw)] h-[5.75rem] w-screen" />
       <nav aria-label="主导航" className="relative flex items-center justify-between gap-1 sm:gap-3">
         <Link href="/home" aria-label="LumenLab 首页" className={cn(styles.glass, "pointer-events-auto flex h-[42px] min-w-[42px] max-sm:min-h-0! shrink-0 items-center justify-center gap-2 rounded-full px-2.5 text-sm font-semibold min-[380px]:px-3.5 sm:h-13 sm:px-4")}>
-          <Image src="/LumenLab.png" alt="" width={24} height={24} priority />
+          <BrandMark size={24} />
           <span className="hidden min-[380px]:inline"><BrandWordmark /></span>
         </Link>
         <div className={cn(styles.glass, "pointer-events-auto flex h-[42px] items-center gap-0.5 rounded-full p-0.5 sm:h-13 sm:gap-1.5 sm:px-1.5")}>

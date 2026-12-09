@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef } from "react";
-import Image from "next/image";
+import { BrandMark } from "@/components/brand/brand-mark";
 import Link from "next/link";
 import { ArrowDown, ArrowUpRight, FileSpreadsheet, Quote } from "lucide-react";
 import { motion, useScroll, useTransform } from "motion/react";
@@ -31,7 +31,7 @@ export function HeroSection({ signedIn }: { signedIn: boolean }) {
 
   return (
     <section className={styles.hero}>
-      <div ref={cover} className={styles.cover}>
+      <div data-home-section="hero" ref={cover} className={styles.cover}>
         <div className={styles.pockets}>
           <motion.div className={styles.source} style={reduced ? undefined : { y: sourceY }}>
             <SampleFolder kind="source"/>
@@ -51,7 +51,7 @@ export function HeroSection({ signedIn }: { signedIn: boolean }) {
           <CitationRow sources={sources}/>
         </div>
         <div className={styles.intro}>
-          <Image src="/LumenLab.png" alt="" width={60} height={60} priority className={styles.mark}/>
+          <span className={styles.mark}><BrandMark size={64} /></span>
           <h1 className={styles.title}>带着资料提问，<br/><em>带走研究成果。</em></h1>
           <p>读课件、回查引用，把实验记录整理成文档。</p>
         </div>
@@ -61,7 +61,7 @@ export function HeroSection({ signedIn }: { signedIn: boolean }) {
           {!signedIn && <Link className={styles.jumpLink} href="/login">登录 <ArrowUpRight size={14}/></Link>}
         </div>
       </div>
-      <div id="features" tabIndex={-1} aria-label="光电效应项目示例" className="mx-auto max-w-4xl scroll-mt-24 px-2 py-12 focus:outline-none sm:py-20">
+      <div data-home-section="scroll" id="features" tabIndex={-1} aria-label="光电效应项目示例" className="mx-auto max-w-4xl scroll-mt-24 px-2 py-12 focus:outline-none sm:py-20">
         <ProjectSample signedIn={signedIn} />
       </div>
     </section>

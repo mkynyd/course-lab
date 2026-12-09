@@ -1,28 +1,37 @@
 "use client";
 
-import { useRef } from "react";
-import { motion, useScroll, useTransform } from "motion/react";
-import type { ReactNode } from "react";
-import { usePrefersReducedMotion } from "./prefers-motion";
+import { useEffect, useRef, type ReactNode } from "react";
+import styles from "./reveal.module.css";
 
-/** Ease content into place at the viewport edge and keep visible controls legible. */
-export function Reveal({ children, className, y = 12 }: {
-  children: ReactNode;
-  className?: string;
-  y?: number;
-}) {
-  const reduceMotion = usePrefersReducedMotion();
-  const ref = useRef<HTMLDivElement>(null);
-  const { scrollYProgress } = useScroll({ target: ref, offset: ["start end", "end start"] });
-  const opacity = useTransform(scrollYProgress, [0, 0.14], [0.65, 1]);
-  const ty = useTransform(scrollYProgress, [0, 0.14], [y, 0]);
+export function LandingSections({ children }: { children: ReactNode }) {
+  const root = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!root.current || !("IntersectionObserver" in window)) return;
+    const sections = root.current.querySelectorAll<HTMLElement>('[data-home-section="scroll"]');
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const observer = new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
+        const section = entry.target as HTMLElement;
+        section.dataset.reveal = reduced.matches ? "done" : "entered";
+        observer.unobserve(section);
+      }
+    }, { rootMargin: "0px 0px 8px" });
+
+    for (const section of sections) {
+      section.dataset.reveal = "pending";
+      observer.observe(section);
+    }
+    return () => {
+      observer.disconnect();
+      for (const section of sections) delete section.dataset.reveal;
+    };
+  }, []);
+
   return (
-    <motion.div
-      ref={ref}
-      className={className}
-      style={reduceMotion ? undefined : { opacity, y: ty }}
-    >
+    <div ref={root} data-public-surface className={`${styles.home} relative isolate min-h-screen bg-[var(--color-bg)]`}>
       {children}
-    </motion.div>
+    </div>
   );
 }

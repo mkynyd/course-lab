@@ -7,7 +7,7 @@ import { LandingBackdrop } from "./landing-backdrop";
 import { LandingFooter } from "./landing-footer";
 import { LandingNav } from "./landing-nav";
 import { ScenarioStack } from "./scenario-stack";
-import { Reveal } from "./reveal";
+import { LandingSections } from "./reveal";
 
 const pipeline = [
   { title: "聊天输入", tag: "React / Next.js", icon: MessageSquare },
@@ -22,13 +22,13 @@ export function LandingSurface({ signedIn }: { signedIn: boolean }) {
   const projectHref = signedIn ? projectEntry.target : projectEntry.registration;
 
   return (
-    <div data-public-surface className="relative isolate min-h-screen bg-[var(--color-bg)]">
+    <LandingSections>
       <LandingBackdrop grain />
       <LandingNav startHref={startHref} startLabel={startLabel} />
       <main>
         <HeroSection signedIn={signedIn} />
         <ScenarioStack signedIn={signedIn} />
-        <section id="technology" className="scroll-mt-20 py-12 sm:py-16">
+        <section data-home-section="scroll" id="technology" className="scroll-mt-20 py-12 sm:py-16">
           <div className="mx-auto grid max-w-7xl gap-8 px-4 sm:px-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] lg:items-center">
             <div>
               <h2 className="text-2xl font-semibold tracking-tight text-[var(--color-text-primary)]">技术架构</h2>
@@ -54,8 +54,8 @@ export function LandingSurface({ signedIn }: { signedIn: boolean }) {
             </Link>
           </div>
         </section>
-        <section id="how-to" className="scroll-mt-20">
-          <Reveal className="mx-auto flex max-w-7xl flex-col gap-6 px-4 py-10 sm:px-8 lg:flex-row lg:items-center lg:justify-between lg:py-12">
+        <section data-home-section="scroll" id="how-to" className="scroll-mt-20">
+          <div className="mx-auto flex max-w-7xl flex-col gap-6 px-4 py-10 sm:px-8 lg:flex-row lg:items-center lg:justify-between lg:py-12">
             <div className="max-w-xl">
               <h2 className="text-2xl font-semibold tracking-tight text-[var(--color-text-primary)]">新建项目</h2>
               <p className="mt-2 text-sm leading-6 text-[var(--color-text-secondary)]">为每门课建立独立项目，资料、对话与成果保存在一起，回答中的引用可定位到对应来源。</p>
@@ -63,10 +63,10 @@ export function LandingSurface({ signedIn }: { signedIn: boolean }) {
             <Button asChild className="h-11 w-fit shrink-0 rounded-full px-5">
               <Link href={projectHref}>用自己的资料开始 <ArrowUpRight size={16} /></Link>
             </Button>
-          </Reveal>
+          </div>
         </section>
       </main>
-      <LandingFooter />
-    </div>
+      <LandingFooter homeSection />
+    </LandingSections>
   );
 }

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useLayoutEffect, useState, useRef } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import { signOut, useSession } from "next-auth/react";
-import Image from "next/image";
+import { BrandMark } from "@/components/brand/brand-mark";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { motion, useReducedMotion } from "motion/react";
@@ -128,36 +128,6 @@ interface SidebarProps {
   onClose: () => void;
   onExpand: () => void;
   onCollapse?: () => void;
-}
-
-/**
- * 侧边栏品牌标记：浅色 / 深色模式分别使用线稿版 logo。
- * 两张图同时渲染，由 `.dark` 变体（next-themes 的 class 策略）控制显隐，
- * 保证 hydration 前后与手动切换主题时都不会闪图；被隐藏的一张因 `loading="lazy"`
- * 不会发起请求，所以这里按官方建议用 `fetchPriority` 而不是 `priority` / `preload`
- * （后者会让两张图一起下载）。
- */
-function SidebarBrandMark({ size }: { size: number }) {
-  return (
-    <>
-      <Image
-        src="/LumenLab-mark-light.png"
-        alt=""
-        width={size}
-        height={size}
-        fetchPriority="high"
-        className="dark:hidden"
-      />
-      <Image
-        src="/LumenLab-mark-dark.png"
-        alt=""
-        width={size}
-        height={size}
-        fetchPriority="high"
-        className="hidden dark:block"
-      />
-    </>
-  );
 }
 
 /**
@@ -489,7 +459,7 @@ export function Sidebar({
             aria-label="LumenLab 首页"
           >
             <span className="relative flex size-7 shrink-0 items-center justify-center">
-              <SidebarBrandMark size={28} />
+              <BrandMark size={28} />
             </span>
             <BrandWordmark />
           </Link>
