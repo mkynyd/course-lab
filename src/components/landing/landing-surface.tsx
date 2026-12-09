@@ -8,7 +8,6 @@ import { LandingFooter } from "./landing-footer";
 import { LandingNav } from "./landing-nav";
 import { ScenarioStack } from "./scenario-stack";
 import { Reveal } from "./reveal";
-import styles from "./architecture-preview.module.css";
 
 const pipeline = [
   { title: "聊天输入", tag: "React / Next.js", icon: MessageSquare },
@@ -29,7 +28,7 @@ export function LandingSurface({ signedIn }: { signedIn: boolean }) {
       <main>
         <HeroSection signedIn={signedIn} />
         <ScenarioStack signedIn={signedIn} />
-        <section id="technology" className={styles.section}>
+        <section id="technology" className="scroll-mt-20 py-12 sm:py-16">
           <div className="mx-auto grid max-w-7xl gap-8 px-4 sm:px-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] lg:items-center">
             <div>
               <h2 className="text-2xl font-semibold tracking-tight text-[var(--color-text-primary)]">技术架构</h2>
@@ -38,11 +37,11 @@ export function LandingSurface({ signedIn }: { signedIn: boolean }) {
                 <Link href="/technology">查看技术架构 <ArrowUpRight size={16} /></Link>
               </Button>
             </div>
-            <Link href="/technology" aria-label="查看技术架构" className="group block min-w-0">
-              <ol className="grid grid-cols-2 gap-2 sm:flex sm:items-stretch sm:gap-1.5">
+            <Link href="/technology" aria-label="查看技术架构" className="group block min-w-0 rounded-3xl bg-[var(--color-panel)] p-5 shadow-(--shadow-lift) sm:p-7">
+              <ol className="grid grid-cols-2 gap-x-3 gap-y-5 sm:flex sm:items-stretch sm:gap-2">
                 {pipeline.map(({ title, tag, icon: Icon }, index) => (
-                  <li key={title} className="contents sm:flex sm:flex-1 sm:items-center sm:gap-1.5">
-                    <div className="h-full min-w-0 flex-1 rounded-2xl bg-[var(--color-panel)] px-3 py-4 shadow-sm">
+                  <li key={title} className="min-w-0 sm:flex sm:flex-1 sm:items-center sm:gap-2">
+                    <div className="h-full min-w-0 flex-1">
                       <Icon size={20} className="block text-[var(--color-accent)]" />
                       <span className="mt-2 block text-base font-semibold text-[var(--color-text-primary)]">{title}</span>
                       <span className="mt-1 block text-[13px] leading-5 text-[var(--color-text-secondary)]">{tag}</span>
@@ -51,7 +50,7 @@ export function LandingSurface({ signedIn }: { signedIn: boolean }) {
                   </li>
                 ))}
               </ol>
-              <p className="mt-4 flex items-center gap-1 text-sm font-medium leading-6 text-[var(--color-text-primary)]">一次对话 · 一份资料 · 一份成果，三条路径可交互展开 <ArrowUpRight size={15} className="shrink-0 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" /></p>
+              <p className="mt-6 flex items-center gap-1 text-sm font-medium leading-6 text-[var(--color-text-primary)]">一次对话 · 一份资料 · 一份成果，三条路径可交互展开 <ArrowUpRight size={15} className="shrink-0 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" /></p>
             </Link>
           </div>
         </section>
