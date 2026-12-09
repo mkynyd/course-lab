@@ -1,6 +1,6 @@
 .grain {
   --grain-light: #b9ecff;
-  --grain-deep: var(--color-accent);
+  --grain-deep: #006aff;
   --grain-veil: 0.16;
 }
 
