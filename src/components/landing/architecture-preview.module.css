@@ -1,0 +1,13 @@
+.section {
+  --reading-surface: color-mix(in srgb, var(--color-bg) 94%, transparent);
+  --fade: clamp(2rem, 5vw, 4.5rem);
+  padding-block: calc(var(--fade) + 1rem);
+  scroll-margin-top: 4.5rem;
+  background: linear-gradient(
+    to bottom,
+    transparent,
+    var(--reading-surface) var(--fade),
+    var(--reading-surface) calc(100% - var(--fade)),
+    transparent
+  );
+}

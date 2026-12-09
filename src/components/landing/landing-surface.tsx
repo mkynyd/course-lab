@@ -8,6 +8,7 @@ import { LandingFooter } from "./landing-footer";
 import { LandingNav } from "./landing-nav";
 import { ScenarioStack } from "./scenario-stack";
 import { Reveal } from "./reveal";
+import styles from "./architecture-preview.module.css";
 
 const pipeline = [
   { title: "聊天输入", tag: "React / Next.js", icon: MessageSquare },
@@ -28,34 +29,32 @@ export function LandingSurface({ signedIn }: { signedIn: boolean }) {
       <main>
         <HeroSection signedIn={signedIn} />
         <ScenarioStack signedIn={signedIn} />
-        <Reveal>
-          <section id="technology" className="mx-auto max-w-7xl px-4 py-12 sm:px-8 sm:py-16">
-            <div className="grid gap-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-center">
-              <div>
-                <h2 className="text-2xl font-semibold tracking-tight text-[var(--color-text-primary)]">技术架构</h2>
-                <p className="mt-2 max-w-md text-sm leading-6 text-[var(--color-text-secondary)]">统一模型路由、范围化资料检索与可回查证据：一条请求从输入到成果的完整路径。</p>
-                <Button asChild className="mt-5 h-11 w-fit rounded-full px-5">
-                  <Link href="/technology">查看技术架构 <ArrowUpRight size={16} /></Link>
-                </Button>
-              </div>
-              <Link href="/technology" aria-label="查看技术架构" className="group block min-w-0">
-                <ol className="grid grid-cols-2 gap-2 sm:flex sm:items-stretch sm:gap-1.5">
-                  {pipeline.map(({ title, tag, icon: Icon }, index) => (
-                    <li key={title} className="contents sm:flex sm:flex-1 sm:items-center sm:gap-1.5">
-                      <div className="min-w-0 flex-1 rounded-2xl bg-[var(--color-interaction-hover)] px-3 py-2.5">
-                        <Icon size={16} className="block text-[var(--color-accent)]" />
-                        <span className="mt-1.5 block truncate text-sm font-semibold text-[var(--color-text-primary)]">{title}</span>
-                        <span className="block truncate font-mono text-[10px] text-[var(--color-text-tertiary)]">{tag}</span>
-                      </div>
-                      {index < pipeline.length - 1 && <ArrowRight size={14} className="hidden shrink-0 text-[var(--color-text-tertiary)] sm:block" />}
-                    </li>
-                  ))}
-                </ol>
-                <p className="mt-3 flex items-center gap-1 text-xs text-[var(--color-text-tertiary)]">一次对话 · 一份资料 · 一份成果，三条路径可交互展开 <ArrowUpRight size={12} className="transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" /></p>
-              </Link>
+        <section id="technology" className={styles.section}>
+          <div className="mx-auto grid max-w-7xl gap-8 px-4 sm:px-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] lg:items-center">
+            <div>
+              <h2 className="text-2xl font-semibold tracking-tight text-[var(--color-text-primary)]">技术架构</h2>
+              <p className="mt-3 max-w-md text-base leading-7 text-[var(--color-text-primary)]">统一模型路由、范围化资料检索与可回查证据：一条请求从输入到成果的完整路径。</p>
+              <Button asChild className="mt-5 h-11 w-fit rounded-full px-5">
+                <Link href="/technology">查看技术架构 <ArrowUpRight size={16} /></Link>
+              </Button>
             </div>
-          </section>
-        </Reveal>
+            <Link href="/technology" aria-label="查看技术架构" className="group block min-w-0">
+              <ol className="grid grid-cols-2 gap-2 sm:flex sm:items-stretch sm:gap-1.5">
+                {pipeline.map(({ title, tag, icon: Icon }, index) => (
+                  <li key={title} className="contents sm:flex sm:flex-1 sm:items-center sm:gap-1.5">
+                    <div className="h-full min-w-0 flex-1 rounded-2xl bg-[var(--color-panel)] px-3 py-4 shadow-sm">
+                      <Icon size={20} className="block text-[var(--color-accent)]" />
+                      <span className="mt-2 block text-base font-semibold text-[var(--color-text-primary)]">{title}</span>
+                      <span className="mt-1 block text-[13px] leading-5 text-[var(--color-text-secondary)]">{tag}</span>
+                    </div>
+                    {index < pipeline.length - 1 && <ArrowRight size={16} className="hidden shrink-0 text-[var(--color-text-primary)] sm:block" />}
+                  </li>
+                ))}
+              </ol>
+              <p className="mt-4 flex items-center gap-1 text-sm font-medium leading-6 text-[var(--color-text-primary)]">一次对话 · 一份资料 · 一份成果，三条路径可交互展开 <ArrowUpRight size={15} className="shrink-0 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" /></p>
+            </Link>
+          </div>
+        </section>
         <section id="how-to" className="scroll-mt-20">
           <Reveal className="mx-auto flex max-w-7xl flex-col gap-6 px-4 py-10 sm:px-8 lg:flex-row lg:items-center lg:justify-between lg:py-12">
             <div className="max-w-xl">
