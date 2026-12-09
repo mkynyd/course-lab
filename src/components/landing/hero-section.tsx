@@ -43,7 +43,7 @@ export function HeroSection({ signedIn }: { signedIn: boolean }) {
         <div className={styles.note}>
           <span>实验笔记</span>
           <p>怎么从测量数据<br/>估算截止频率？</p>
-          <a className="public-pill" href="/home?example=answer#features">查看问答 <ArrowUpRight size={13}/></a>
+          <a className={styles.jumpLink} href="/home?example=answer#features">查看问答 <ArrowUpRight size={13}/></a>
         </div>
         <div className={styles.citation}>
           <Quote size={18} aria-hidden="true"/>
@@ -57,8 +57,8 @@ export function HeroSection({ signedIn }: { signedIn: boolean }) {
         </div>
         <div className={styles.dock}><LandingComposer signedIn={signedIn}/></div>
         <div className={styles.shortcuts}>
-          <a className="public-pill" href="#features">查看项目示例 <ArrowDown size={14}/></a>
-          {!signedIn && <Link className="public-pill" href="/login">登录 <ArrowUpRight size={14}/></Link>}
+          <a className={styles.jumpLink} href="#features">查看项目示例 <ArrowDown size={14}/></a>
+          {!signedIn && <Link className={styles.jumpLink} href="/login">登录 <ArrowUpRight size={14}/></Link>}
         </div>
       </div>
       <div id="features" tabIndex={-1} aria-label="光电效应项目示例" className="mx-auto max-w-4xl scroll-mt-24 px-2 py-12 focus:outline-none sm:py-20">

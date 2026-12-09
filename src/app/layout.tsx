@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import "./globals.css";
-import "@/components/landing/public-controls.css";
+import "@/components/landing/public-navigation.css";
 import { PublicNavigation } from "@/components/landing/public-navigation";
 import { ErrorReporter } from "@/components/feedback/error-reporter";
 import { DocumentScrollbar } from "@/components/ui/document-scrollbar";

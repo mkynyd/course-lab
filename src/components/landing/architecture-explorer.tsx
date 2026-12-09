@@ -40,7 +40,7 @@ export function ArchitectureExplorer() {
   const current = journeys[journey];
   const detail = current.nodes[node];
   return (
-    <section className="overflow-hidden rounded-[28px] bg-[var(--color-panel)] p-3 shadow-[0_0_0_0.5px_rgb(15_23_42/0.03),0_1px_2px_rgb(15_23_42/0.04),0_3px_8px_rgb(15_23_42/0.05),0_10px_24px_rgb(15_23_42/0.06),0_24px_48px_rgb(15_23_42/0.05)] sm:rounded-[36px] sm:p-5 lg:rounded-[44px] lg:p-7 dark:shadow-[0_0_0_0.5px_rgb(255_255_255/0.04),0_1px_2px_rgb(0_0_0/0.24),0_3px_8px_rgb(0_0_0/0.22),0_10px_24px_rgb(0_0_0/0.2),0_24px_48px_rgb(0_0_0/0.18),inset_0_1px_0_rgb(255_255_255/0.06)]">
+    <section aria-label="架构流程">
       <div className="flex flex-wrap gap-1 rounded-2xl bg-[var(--color-interaction-hover)] p-1 sm:w-fit">
         {journeys.map(({ name }, index) => (
           <button key={name} type="button" aria-pressed={journey === index} onClick={() => { setJourney(index); setNode(0); }} className="relative isolate min-h-10 flex-1 whitespace-nowrap rounded-xl px-2.5 text-sm font-medium text-[var(--color-text-secondary)] aria-pressed:text-[var(--color-text-primary)] sm:px-5">
@@ -49,7 +49,7 @@ export function ArchitectureExplorer() {
           </button>
         ))}
       </div>
-      <div className="relative mt-3 overflow-hidden rounded-2xl bg-[var(--color-interaction-hover)] p-3 sm:mt-5 sm:p-6 lg:p-8">
+      <div className="relative mt-3 py-3 sm:mt-5 sm:py-6">
         <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(var(--color-border-light)_1px,transparent_1px)] [background-size:16px_16px] opacity-70" />
         <motion.ol key={current.name} initial="start" animate="ready" variants={{ ready: { transition: { staggerChildren: 0.09 } } }} className="relative grid gap-5 sm:grid-cols-2 lg:grid-cols-4 lg:gap-7">
           {current.nodes.map(({ title, tag, icon: Icon }, index) => (
@@ -70,7 +70,7 @@ export function ArchitectureExplorer() {
           ))}
         </motion.ol>
       </div>
-      <div className="grid min-h-24 items-start px-2 pb-1 pt-4 sm:px-2 sm:pt-6">
+      <div className="grid min-h-24 items-start pb-1 pt-4 sm:pt-6">
         <AnimatePresence mode="wait" initial={false}>
           <motion.div key={detail.title} initial={{ opacity: 0, x: 12 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -10 }} transition={{ duration: 0.17 }} className="min-w-0">
             <h2 className="font-semibold text-[var(--color-text-primary)]">{detail.title}</h2>

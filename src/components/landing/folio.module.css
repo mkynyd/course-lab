@@ -18,8 +18,13 @@
 .intro p { margin: clamp(.85rem, 2vh, 1.35rem) auto 0; max-width: 28rem; padding: 0 1rem; text-wrap: balance; font-size: clamp(.88rem, 1.15vw, 1.05rem); line-height: 1.6; color: var(--color-text-secondary); }
 .dock { grid-row: 2; width: min(48%, 46rem); min-width: 0; position: relative; z-index: 3; }
 .shortcuts { grid-row: 3; align-self: end; margin: .25rem 0 1rem; display: flex; gap: 1.4rem; }
-.shortcuts a, .note a { display: inline-flex; min-height: 2.75rem; align-items: center; gap: .3rem; font-size: .8rem; color: var(--color-text-secondary); }
-.shortcuts a:hover, .shortcuts a:focus-visible { color: var(--color-accent); }
+.jumpLink {
+  display: inline-flex; align-items: center; justify-content: center; gap: .35rem;
+  min-height: 2.5rem; padding: .45rem .95rem; border-radius: 9999px;
+  background: var(--color-panel); color: var(--color-text-primary); font-size: .82rem;
+  box-shadow: 0 1px 3px rgb(20 45 80 / .07), 0 3px 10px rgb(20 45 80 / .065), 0 8px 22px rgb(20 45 80 / .045);
+}
+.jumpLink:hover, .jumpLink:focus-visible { background: var(--color-accent-soft); color: var(--color-accent); }
 .pockets { display: contents; }
 .source, .result, .note, .citation { position: absolute; }
 .source, .result { width: clamp(12rem, 19vw, 17.5rem); }
@@ -37,7 +42,6 @@
 }
 .note > span { font-size: .72rem; }
 .note p { margin: .45rem 0 0; font-size: clamp(.95rem, 1.3vw, 1.23rem); font-weight: 550; line-height: 1.45; }
-.note a { color: #554a32; }
 .citation { top: 15%; right: 6.5%; rotate: 5deg; width: clamp(9rem, 13.5vw, 12rem); padding: 1rem 1.15rem .45rem; border-radius: 1rem; background: var(--color-panel); box-shadow: 0 .45rem 1.4rem rgb(38 66 99 / .13); }
 .citation > svg { color: var(--color-accent); }
 .citation p { margin: .4rem 0 .1rem; font-size: .8rem; color: var(--color-text-secondary); }

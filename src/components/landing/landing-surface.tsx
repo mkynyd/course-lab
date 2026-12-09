@@ -38,7 +38,7 @@ export function LandingSurface({ signedIn }: { signedIn: boolean }) {
                   <Link href="/technology">查看技术架构 <ArrowUpRight size={16} /></Link>
                 </Button>
               </div>
-              <Link href="/technology" aria-label="查看技术架构" className="group rounded-[26px] bg-[var(--color-panel)] p-4 shadow-[0_0_0_0.5px_rgb(15_23_42/0.03),0_1px_2px_rgb(15_23_42/0.04),0_3px_8px_rgb(15_23_42/0.05),0_10px_24px_rgb(15_23_42/0.06),0_24px_48px_rgb(15_23_42/0.05)] sm:p-6 dark:shadow-[0_0_0_0.5px_rgb(255_255_255/0.04),0_1px_2px_rgb(0_0_0/0.24),0_3px_8px_rgb(0_0_0/0.22),0_10px_24px_rgb(0_0_0/0.2),0_24px_48px_rgb(0_0_0/0.18),inset_0_1px_0_rgb(255_255_255/0.06)]">
+              <Link href="/technology" aria-label="查看技术架构" className="group block min-w-0">
                 <ol className="grid grid-cols-2 gap-2 sm:flex sm:items-stretch sm:gap-1.5">
                   {pipeline.map(({ title, tag, icon: Icon }, index) => (
                     <li key={title} className="contents sm:flex sm:flex-1 sm:items-center sm:gap-1.5">

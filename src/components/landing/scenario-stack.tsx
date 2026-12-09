@@ -37,7 +37,7 @@ export function ScenarioStack({ signedIn }: { signedIn: boolean }) {
     <section id="learning-how-to" className={styles.section}>
       <header className={styles.header}>
         <h2>学习、研究与文档</h2>
-        <a href="#smart-ui" className="public-pill"><BookOpen size={15}/>体验交互图示</a>
+        <a href="#smart-ui" className="inline-flex items-center gap-2 text-sm text-[var(--color-accent)]"><BookOpen size={15}/>体验交互图示</a>
       </header>
       <div className={styles.grid}>
         <SmartUiSection />

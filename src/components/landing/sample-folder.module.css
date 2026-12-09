@@ -45,7 +45,7 @@
   box-shadow: inset 0 1.2px 1px #ffffffd9, inset 0 -1px 2px #49688821;
 }
 .front span { display: flex; align-items: center; gap: 2cqw; font-size: 5.7cqw; font-weight: 600; }
-.front > svg { padding: 1cqw; box-sizing: content-box; border-radius: 999px; background: #ffffff91; box-shadow: var(--public-control-shadow); }
+.front > svg { padding: 1cqw; box-sizing: content-box; border-radius: 999px; background: #ffffff91; }
 .front svg { width: 5.8cqw; height: 5.8cqw; stroke-width: 1.6; }
 .folder:focus-visible .front { background: var(--lip); text-decoration: underline; }
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
