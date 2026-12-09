@@ -9,22 +9,28 @@ export function LandingSections({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!root.current || !("IntersectionObserver" in window)) return;
     const sections = root.current.querySelectorAll<HTMLElement>('[data-home-section="scroll"]');
-    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const observer = new IntersectionObserver((entries) => {
+    // Allow for the sections' top/bottom padding before playing the reveal.
+    const inset = Math.min(144, Math.round(window.innerHeight * 0.18));
+    const enter = new IntersectionObserver((entries) => {
       for (const entry of entries) {
-        if (!entry.isIntersecting) continue;
-        const section = entry.target as HTMLElement;
-        section.dataset.reveal = reduced.matches ? "done" : "entered";
-        observer.unobserve(section);
+        if (entry.isIntersecting) (entry.target as HTMLElement).dataset.reveal = "entered";
       }
-    }, { rootMargin: "0px 0px 8px" });
+    }, { rootMargin: `-${inset}px 0px` });
+    // Re-arm only after a full exit, so reversing near the trigger never flickers.
+    const exit = new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) (entry.target as HTMLElement).dataset.reveal = "pending";
+      }
+    });
 
     for (const section of sections) {
       section.dataset.reveal = "pending";
-      observer.observe(section);
+      enter.observe(section);
+      exit.observe(section);
     }
     return () => {
-      observer.disconnect();
+      enter.disconnect();
+      exit.disconnect();
       for (const section of sections) delete section.dataset.reveal;
     };
   }, []);

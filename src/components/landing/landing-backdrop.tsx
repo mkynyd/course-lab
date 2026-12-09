@@ -54,6 +54,7 @@ export function LandingBackdrop({ grain = false }: { grain?: boolean }) {
           highlight={1}
           contrast={0.3}
           blur={2}
+          intro={false}
           interactive={false}
           scatter={0}
           seed={50}
