@@ -17,7 +17,7 @@ function Specimen({ feature }: { feature: Scenario }) {
       <svg viewBox="0 0 260 104" role="img" aria-label="客户端与服务端依次交换 SYN、SYN ACK 和 ACK">
         <g fill="none" stroke="currentColor"><path d="M20 12v85M240 12v85" opacity=".35" strokeDasharray="3 4"/>
           <path pathLength="1" d="m20 18 219 16 -7 -5m7 5 -8 3M240 42 21 59l7 -6m-7 6 8 3M20 70l219 17 -7 -6m7 6 -8 3"/></g>
-        <g fill="currentColor" fontFamily="monospace" fontSize="10"><text x="110" y="21">SYN</text><text x="96" y="45">SYN + ACK</text><text x="110" y="73">ACK</text></g>
+        <g fill="currentColor" fontSize="10"><text x="110" y="21">SYN</text><text x="96" y="45">SYN + ACK</text><text x="110" y="73">ACK</text></g>
       </svg>
     </div>;
   }

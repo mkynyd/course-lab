@@ -9,14 +9,7 @@
   justify-items: center; align-items: center;
   min-height: clamp(33rem, calc(94svh - 4.5rem), 62rem);
   border-radius: clamp(1.45rem, 3vw, 2.8rem);
-  background: color-mix(in srgb, var(--color-panel) 96%, #a9c7f4);
-  box-shadow: 0 .75rem 2.8rem -.75rem rgb(41 62 103 / .12);
-}
-.cover::before {
-  content: ""; position: absolute; inset: 0; border-radius: inherit; z-index: -1;
-  background-image: radial-gradient(circle, color-mix(in srgb, var(--color-text-secondary) 19%, transparent) .8px, transparent 1px);
-  background-size: 18px 18px;
-  mask-image: radial-gradient(ellipse at 50% 44%, transparent 6%, #000 73%);
+  background: radial-gradient(ellipse at 50% 53%, color-mix(in srgb, var(--color-panel) 90%, transparent), transparent 68%);
 }
 .intro { grid-row: 1; align-self: end; padding-bottom: clamp(1.5rem, 4svh, 3rem); text-align: center; }
 .mark { display: block; width: clamp(2.8rem, 4.5vw, 4rem); height: auto; margin: 0 auto clamp(.8rem, 2.2vh, 1.5rem); }
@@ -43,12 +36,12 @@
   background: #e6d8bbbc; clip-path: polygon(2% 0,100% 0,97% 100%,0 94%);
 }
 .note > span { font-size: .72rem; }
-.note p { margin: .45rem 0 0; font: 550 clamp(.95rem, 1.3vw, 1.23rem)/1.45 "Kaiti SC", KaiTi, serif; }
+.note p { margin: .45rem 0 0; font-size: clamp(.95rem, 1.3vw, 1.23rem); font-weight: 550; line-height: 1.45; }
 .note a { color: #554a32; }
 .citation { top: 15%; right: 6.5%; rotate: 5deg; width: clamp(9rem, 13.5vw, 12rem); padding: 1rem 1.15rem .45rem; border-radius: 1rem; background: var(--color-panel); box-shadow: 0 .45rem 1.4rem rgb(38 66 99 / .13); }
 .citation > svg { color: var(--color-accent); }
 .citation p { margin: .4rem 0 .1rem; font-size: .8rem; color: var(--color-text-secondary); }
-.citation strong { white-space: nowrap; font: 600 clamp(.83rem, 1.18vw, 1.08rem)/1.6 ui-monospace, monospace; color: var(--color-text-primary); }
+.citation strong { white-space: nowrap; font-size: clamp(.83rem, 1.18vw, 1.08rem); font-weight: 600; line-height: 1.6; font-variant-numeric: tabular-nums; color: var(--color-text-primary); }
 
 @media (max-width: 999px) {
   .cover { min-height: clamp(30rem, calc(94svh - 3.8rem), 56rem); grid-template-rows: minmax(7rem, .95fr) auto minmax(1.15rem, .35fr) auto minmax(2.7rem,.35fr); }

@@ -41,29 +41,3 @@
     animation: none;
   }
 }
-/* Only swap an image while the other layer fully covers it.
-   Play the five samples forward, then backward for a continuous seam. */
-.flowBase { background-image: url("/landing/flow-0.webp"); }
-.flowBlend { opacity: 0; }
-
-@media (prefers-reduced-motion: no-preference) {
-  .flowBase { animation: flow-base 32s steps(1, end) infinite; }
-  .flowBlend {
-    animation: flow-blend 32s steps(1, end) infinite, flow-opacity 8s ease-in-out infinite;
-  }
-  .paused :is(.flowBase, .flowBlend) { animation-play-state: paused; }
-}
-
-@keyframes flow-base {
-  0%, 87.5%, 100% { background-image: url("/landing/flow-0.webp"); }
-  12.5%, 62.5% { background-image: url("/landing/flow-2.webp"); }
-  37.5% { background-image: url("/landing/flow-4.webp"); }
-}
-@keyframes flow-blend {
-  0%, 75%, 100% { background-image: url("/landing/flow-1.webp"); }
-  25% { background-image: url("/landing/flow-3.webp"); }
-}
-@keyframes flow-opacity {
-  0%, 100% { opacity: 0; }
-  50% { opacity: 1; }
-}
