@@ -3,7 +3,7 @@
 import { useState, type CSSProperties, type ReactNode } from "react";
 
 export function BlurPreview({ children }: { children: ReactNode }) {
-  const [radius, setRadius] = useState(0);
+  const [radius, setRadius] = useState(24);
   const style = {
     "--landing-canvas-filter": radius === 0 ? "none" : `blur(${radius}px)`,
   } as CSSProperties;

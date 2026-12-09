@@ -6,7 +6,7 @@
 
 .grain > canvas {
   transform: scale(1.08);
-  filter: var(--landing-canvas-filter, none);
+  filter: var(--landing-canvas-filter, blur(24px));
 }
 
 .grain::after {
