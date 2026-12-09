@@ -272,9 +272,15 @@ void main() {
   vec3 p0 = r0.xyz + across * s * bend + up * s * lift;
   vec3 dv = (cos(phi) * across + sin(phi) * up) * span * 0.012;
   vec3 du = tangent * max(r2.w, 1e-3) * 0.006;
+#ifdef GRAIN_NO_BILLOW
+  vec3 p = p0;
+  vec3 pu = p0 + du;
+  vec3 pv = p0 + dv;
+#else
   vec3 p = p0 + billow(p0);
   vec3 pu = p0 + du + billow(p0 + du);
   vec3 pv = p0 + dv + billow(p0 + dv);
+#endif
   vec3 n = normalize(cross(pu - p, pv - p) + vec3(1e-7));
   float fade = smoothstep(-0.03, 0.18, v) * smoothstep(1.03, 0.82, v);
   if (uClosed < 0.5) fade *= smoothstep(0.0, 0.1, u) * smoothstep(1.0, 0.9, u);
@@ -554,7 +560,9 @@ const createMass = (root: HTMLDivElement, settingsRef: { current: Settings }): C
     uBlur: { value: 0.4 },
     uScale: { value: writeScale },
   };
+  const billowDisabled = () => finite(settingsRef.current.billow, 1) <= 0;
   const particleMaterial = new THREE.ShaderMaterial({
+    defines: billowDisabled() ? { GRAIN_NO_BILLOW: 1 } : {},
     glslVersion: THREE.GLSL3,
     uniforms: particleUniforms,
     vertexShader: particleVertex,
@@ -846,17 +854,22 @@ const createMass = (root: HTMLDivElement, settingsRef: { current: Settings }): C
     return layers;
   };
 
-  const render = () => {
-    if (destroyed || lost || !accumulation) return;
+  const updateAppearance = () => {
     const settings = settingsRef.current;
+    colorCache.clear();
     const backdrop = readBackdrop();
     const dark = 0.2126 * toLinear(backdrop[0]) + 0.7152 * toLinear(backdrop[1]) + 0.0722 * toLinear(backdrop[2]) < 0.35;
     const low = 0.2 + 0.4 * clamp(finite(settings.shade, 0.6), 0, 1);
     const high = Math.max(low + 0.1, 0.9 - 0.5 * clamp(finite(settings.highlight, 0.2), 0, 1));
     palette(dark, low, high, clamp(finite(settings.contrast, 1), 0.2, 4));
+    particleUniforms.uToneScale.value = dark ? 0.84 : 1;
+    particleUniforms.uOpacity.value = clamp(finite(settings.opacity, 1), 0, 3) * (dark ? 0.84 : 1.12);
+  };
+
+  const render = () => {
+    if (destroyed || lost || !accumulation) return;
+    const settings = settingsRef.current;
     const layers = trace();
-    camera.aspect = width / height;
-    camera.updateProjectionMatrix();
     const count = budget();
     const threads = Math.round(clamp(Math.sqrt(count / layers / clamp(finite(settings.strands, 14), 1, 40)), 40, 1200));
     const samples = Math.max(64, Math.floor(count / (threads * layers)));
@@ -875,11 +888,9 @@ const createMass = (root: HTMLDivElement, settingsRef: { current: Settings }): C
       .normalize();
     particleUniforms.uGradient.value = clamp(finite(settings.gradient, 0.4), 0, 1);
     particleUniforms.uLayerTone.value = clamp(finite(settings.depth, 0.2), 0, 1);
-    particleUniforms.uToneScale.value = dark ? 0.84 : 1;
     particleUniforms.uFaces.value = clamp(finite(settings.faces, 0.5), 0, 1.5);
     particleUniforms.uSheen.value = clamp(finite(settings.sheen, 0.3), 0, 2);
     particleUniforms.uShift.value = clock * 0.05;
-    particleUniforms.uOpacity.value = clamp(finite(settings.opacity, 1), 0, 3) * (dark ? 0.84 : 1.12);
     particleUniforms.uIntro.value = intro;
     particleUniforms.uPuff.value = puff;
     particleUniforms.uLoose.value = clamp(finite(settings.stir, 1), 0, 3) * 0.3;
@@ -970,6 +981,9 @@ const createMass = (root: HTMLDivElement, settingsRef: { current: Settings }): C
     const rect = root.getBoundingClientRect();
     width = Math.max(1, root.clientWidth || rect.width);
     height = Math.max(1, root.clientHeight || rect.height);
+    camera.aspect = width / height;
+    camera.updateProjectionMatrix();
+    updateAppearance();
     pixelRatio = ratioFor();
     warmup = 24;
     renderer.setPixelRatio(pixelRatio);
@@ -1102,9 +1116,13 @@ const createMass = (root: HTMLDivElement, settingsRef: { current: Settings }): C
   };
 
   const onTheme = () => {
-    colorCache.clear();
     if (destroyed || lost) return;
+    updateAppearance();
     if (!raf) render();
+  };
+
+  const onBackgroundTransition = (event: TransitionEvent) => {
+    if (event.propertyName === "background-color" && event.target instanceof Element && event.target.contains(root)) onTheme();
   };
 
   root.addEventListener("pointermove", onPointerMove);
@@ -1129,16 +1147,26 @@ const createMass = (root: HTMLDivElement, settingsRef: { current: Settings }): C
   );
   intersection.observe(root);
   const themes = new MutationObserver(onTheme);
-  themes.observe(doc.documentElement, { attributes: true, attributeFilter: ["class", "style", "data-theme"] });
+  for (let node: HTMLElement | null = root; node; node = node.parentElement) {
+    themes.observe(node, { attributes: true, attributeFilter: ["class", "style", "data-theme"] });
+  }
+  doc.addEventListener("transitionend", onBackgroundTransition);
   resize();
 
   return {
     sync: () => {
-      if (destroyed || lost) return;
+      if (destroyed) return;
+      const noBillow = billowDisabled();
+      if (noBillow !== Boolean(particleMaterial.defines.GRAIN_NO_BILLOW)) {
+        particleMaterial.defines = noBillow ? { GRAIN_NO_BILLOW: 1 } : {};
+        particleMaterial.needsUpdate = true;
+      }
+      if (lost) return;
       if (Math.abs(ratioFor() - pixelRatio) > 1e-3) {
         resize();
         return;
       }
+      updateAppearance();
       if (!raf) render();
       wake();
     },
@@ -1163,6 +1191,7 @@ const createMass = (root: HTMLDivElement, settingsRef: { current: Settings }): C
       resizeObserver.disconnect();
       intersection.disconnect();
       themes.disconnect();
+      doc.removeEventListener("transitionend", onBackgroundTransition);
       accumulation?.dispose();
       curve.dispose();
       ramp.dispose();
