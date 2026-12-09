@@ -6,6 +6,7 @@
 
 .grain > canvas {
   transform: scale(1.08);
+  filter: var(--landing-canvas-filter, none);
 }
 
 .grain::after {
