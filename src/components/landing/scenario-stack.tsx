@@ -5,6 +5,7 @@ import { BookOpen, FileText, Quote, Sigma } from "lucide-react";
 import { CapsuleTrigger, ModalCardOverlay } from "@/components/react-bits/modal-cards";
 import { featureCardData, featureDetails } from "./feature-details";
 import { SmartUiSection } from "./smart-ui-section";
+import layout from "./landing-frame.module.css";
 import styles from "./scenario-stack.module.css";
 
 const features = ["learning", "research", "conversion"] as const;
@@ -34,7 +35,7 @@ function Specimen({ feature }: { feature: Scenario }) {
 export function ScenarioStack({ signedIn }: { signedIn: boolean }) {
   const [open, setOpen] = useState<Scenario | null>(null);
   return (
-    <section data-home-section="scroll" id="learning-how-to" className={styles.section}>
+    <section data-home-section="scroll" id="learning-how-to" className={`${layout.frame} ${styles.section}`}>
       <header className={styles.header}>
         <h2>学习、研究与文档</h2>
         <a href="#smart-ui" className="inline-flex items-center gap-2 text-sm text-[var(--color-accent)]"><BookOpen size={15}/>体验交互图示</a>

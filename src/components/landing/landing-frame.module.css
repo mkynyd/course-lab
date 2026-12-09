@@ -1,0 +1,10 @@
+/* The visible edges of the footer card, shared by the homepage sections. */
+.frame {
+  --page-gutter: .75rem;
+  width: min(82rem, calc(100% - 2 * var(--page-gutter)));
+  margin-inline: auto;
+}
+
+@media (min-width: 40rem) {
+  .frame { --page-gutter: 2rem; }
+}

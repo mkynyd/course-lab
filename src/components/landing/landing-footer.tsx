@@ -1,5 +1,6 @@
 "use client";
 
+import layout from "./landing-frame.module.css";
 import { useId, useRef } from "react";
 import Link from "next/link";
 import { ArrowUp, ArrowUpRight } from "lucide-react";
@@ -19,7 +20,7 @@ export function LandingFooter({ homeSection = false }: { homeSection?: boolean }
   const { scrollYProgress } = useScroll({ target: ref, offset: ["start end", "end end"] });
   const y = useTransform(scrollYProgress, [0, 1], [32, 0]);
   return (
-    <footer ref={ref} data-home-section={homeSection ? "scroll" : undefined} className="mx-auto max-w-[86rem] px-3 pb-4 pt-8 sm:px-8">
+    <footer ref={ref} data-home-section={homeSection ? "scroll" : undefined} className={`${layout.frame} pb-4 pt-8`}>
       <div className="overflow-hidden rounded-[1.75rem] bg-[color-mix(in_srgb,var(--color-panel)_87%,steelblue)] p-2">
         <div className="grid gap-7 rounded-[1.35rem] bg-[var(--color-panel)] p-6 sm:grid-cols-[1.4fr_1fr_1fr] sm:p-10">
           <div><Link href="/home" className="text-3xl"><BrandWordmark/></Link><p className="mt-2 text-sm text-[var(--color-text-secondary)]">课程资料、项目对话与研究成果</p></div>

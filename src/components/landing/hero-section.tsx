@@ -12,6 +12,7 @@ import { ProjectSample } from "./demos/project-sample";
 import { sampleFile } from "./demos/photoelectric-data";
 import { SampleFolder } from "./sample-folder";
 import { usePrefersReducedMotion } from "./prefers-motion";
+import layout from "./landing-frame.module.css";
 import styles from "./folio.module.css";
 
 const heroWords = ["聊天。", "学习。", "项目。"];
@@ -70,30 +71,32 @@ export function HeroSection({ signedIn }: { signedIn: boolean }) {
           <p>读课件、回查引用，把实验记录整理成文档。</p>
         </div>
         <div ref={dock} className={styles.dock}><LandingComposer signedIn={signedIn}/></div>
-        <div className={styles.pockets}>
-          <motion.div className={styles.source} style={reduced ? undefined : { y: sourceY }}>
-            <SampleFolder kind="source"/>
-          </motion.div>
-          <motion.div className={styles.result} style={reduced ? undefined : { y: resultY }}>
-            <SampleFolder kind="result"/>
-          </motion.div>
-        </div>
-        <div className={styles.note}>
-          <span>实验笔记</span>
-          <p>怎么从测量数据<br/>估算截止频率？</p>
-          <a className={styles.jumpLink} href="/home?example=answer#features">查看问答 <ArrowUpRight size={13}/></a>
-        </div>
-        <div className={styles.citation}>
-          <Quote size={18} aria-hidden="true"/>
-          <p>截止频率约为<br/><strong>4.50 × 10¹⁴ Hz</strong></p>
-          <CitationRow sources={sources}/>
+        <div className={`${layout.frame} ${styles.decorations}`}>
+          <div className={styles.pockets}>
+            <motion.div className={styles.source} style={reduced ? undefined : { y: sourceY }}>
+              <SampleFolder kind="source"/>
+            </motion.div>
+            <motion.div className={styles.result} style={reduced ? undefined : { y: resultY }}>
+              <SampleFolder kind="result"/>
+            </motion.div>
+          </div>
+          <div className={styles.note}>
+            <span>实验笔记</span>
+            <p>怎么从测量数据<br/>估算截止频率？</p>
+            <a className={styles.jumpLink} href="/home?example=answer#features">查看问答 <ArrowUpRight size={13}/></a>
+          </div>
+          <div className={styles.citation}>
+            <Quote size={18} aria-hidden="true"/>
+            <p>截止频率约为<br/><strong>4.50 × 10¹⁴ Hz</strong></p>
+            <CitationRow sources={sources}/>
+          </div>
         </div>
         <div className={styles.shortcuts}>
           <a className={styles.jumpLink} href="#features">查看项目示例 <ArrowDown size={14}/></a>
           {!signedIn && <Link className={styles.jumpLink} href="/login">登录 <ArrowUpRight size={14}/></Link>}
         </div>
       </div>
-      <div data-home-section="scroll" id="features" tabIndex={-1} aria-label="光电效应项目示例" className="mx-auto max-w-4xl scroll-mt-24 px-2 py-12 focus:outline-none sm:py-20">
+      <div data-home-section="scroll" id="features" tabIndex={-1} aria-label="光电效应项目示例" className={`${layout.frame} scroll-mt-24 py-12 focus:outline-none sm:py-20`}>
         <ProjectSample signedIn={signedIn} />
       </div>
     </section>

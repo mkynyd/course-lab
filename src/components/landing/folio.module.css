@@ -1,7 +1,5 @@
 .hero {
-  max-width: 96rem;
-  margin: .9rem auto 0;
-  padding-inline: clamp(.5rem, 2vw, 2rem);
+  margin-top: .9rem;
 }
 .cover {
   position: relative; isolation: isolate;
@@ -9,12 +7,16 @@
   --midpoint-to-dock: 5rem;
   --intro-position: calc(50svh - var(--header-height) - .9rem + var(--midpoint-to-dock));
   display: grid;
+  /* Keep the original center column independent of the outer card alignment. */
+  --hero-gutter: clamp(.5rem, 2vw, 2rem);
+  grid-template-columns: 1fr minmax(0, calc(min(100%, 96rem) - 2 * var(--hero-gutter))) 1fr;
   grid-template-rows: minmax(max-content, var(--intro-position)) auto 1fr;
   justify-items: center; align-items: center;
   min-height: clamp(33rem, calc(94svh - 4.5rem), 62rem);
   border-radius: clamp(1.45rem, 3vw, 2.8rem);
   background: radial-gradient(ellipse at 50% 53%, color-mix(in srgb, var(--color-panel) 90%, transparent), transparent 68%);
 }
+.intro, .dock, .shortcuts { grid-column: 2; }
 .intro { grid-row: 1; align-self: end; padding-bottom: clamp(1.5rem, 4svh, 3rem); text-align: center; }
 .mark { display: block; width: clamp(2.8rem, 4.5vw, 4rem); height: auto; margin: 0 auto clamp(.8rem, 2.2vh, 1.5rem); }
 .title { margin: 0; white-space: nowrap; font-size: clamp(2.6rem, 4.9vw, 5.4rem); line-height: 1.14; font-weight: 650; letter-spacing: -.045em; color: var(--color-text-primary); }
@@ -28,13 +30,17 @@
   box-shadow: 0 1px 3px rgb(20 45 80 / .07), 0 3px 10px rgb(20 45 80 / .065), 0 8px 22px rgb(20 45 80 / .045);
 }
 .jumpLink:hover, .jumpLink:focus-visible { background: var(--color-accent-soft); color: var(--color-accent); }
+.decorations { position: absolute; inset: 0; pointer-events: none; }
 .pockets { display: contents; }
+.source, .result, .note, .citation { pointer-events: auto; }
 .source, .result, .note, .citation { position: absolute; }
 .source, .result { width: clamp(12rem, 19vw, 17.5rem); }
-.source { top: 17%; left: 4.3%; rotate: -9deg; }
-.result { bottom: 11.5%; right: 3.5%; rotate: 8deg; }
+.source { top: 17%; left: 0; }
+.source > a { rotate: -9deg; transform-origin: top left; }
+.result { bottom: 11.5%; right: 0; }
+.result > a { rotate: 8deg; transform-origin: top right; }
 .note {
-  left: 7%; bottom: 9%; rotate: -5deg; width: clamp(9rem, 13.5vw, 12rem);
+  left: 0; bottom: 9%; rotate: -5deg; transform-origin: top left; width: clamp(9rem, 13.5vw, 12rem);
   padding: 1.1rem 1.15rem .4rem; color: #49412d;
   background: linear-gradient(135deg, #fff4b3, #f9e7a0);
   border-radius: 3px 4px 12px 4px; box-shadow: .1rem .55rem .85rem -.35rem #69502a33;
@@ -45,7 +51,7 @@
 }
 .note > span { font-size: .72rem; }
 .note p { margin: .45rem 0 0; font-size: clamp(.95rem, 1.3vw, 1.23rem); font-weight: 550; line-height: 1.45; }
-.citation { top: 15%; right: 6.5%; rotate: 5deg; width: clamp(9rem, 13.5vw, 12rem); padding: 1rem 1.15rem .45rem; border-radius: 1rem; background: var(--color-panel); box-shadow: 0 .45rem 1.4rem rgb(38 66 99 / .13); }
+.citation { top: 15%; right: 0; rotate: 5deg; transform-origin: top right; width: clamp(9rem, 13.5vw, 12rem); padding: 1rem 1.15rem .45rem; border-radius: 1rem; background: var(--color-panel); box-shadow: 0 .45rem 1.4rem rgb(38 66 99 / .13); }
 .citation > svg { color: var(--color-accent); }
 .citation p { margin: .4rem 0 .1rem; font-size: .8rem; color: var(--color-text-secondary); }
 .citation strong { white-space: nowrap; font-size: clamp(.83rem, 1.18vw, 1.08rem); font-weight: 600; line-height: 1.6; font-variant-numeric: tabular-nums; color: var(--color-text-primary); }
@@ -53,7 +59,8 @@
 @media (max-width: 999px) {
   .cover { min-height: clamp(30rem, calc(94svh - 3.8rem), 56rem); grid-template-rows: minmax(max-content, var(--intro-position)) auto minmax(max-content, 1fr) auto; }
   .note, .citation { display: none; }
-  .pockets { grid-row: 3; align-self: center; display: flex; align-items: center; justify-content: center; gap: clamp(1.5rem, 6vw, 3rem); }
+  .decorations { position: static; grid-column: 1 / -1; grid-row: 3; align-self: center; }
+  .pockets { display: flex; align-items: center; justify-content: space-between; }
   .source, .result { position: relative; inset: auto; width: clamp(6.9rem, 28vw, 12rem); }
   .intro { padding-bottom: clamp(1rem, 3svh, 2rem); }
   .title { font-size: clamp(2.4rem, 8vw, 4rem); }
@@ -66,7 +73,7 @@
 }
 @media (max-height: 500px) and (max-width: 999px) {
   .cover { min-height: 22rem; grid-template-rows: minmax(max-content, var(--intro-position)) auto 1fr; }
-  .pockets { display: none; }
+  .decorations { display: none; }
   .intro { padding-bottom: .5rem; }
   .mark { width: 1.75rem; margin-bottom: .25rem; }
   .title { font-size: 2rem; }
