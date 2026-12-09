@@ -16,7 +16,7 @@ export const metadata: Metadata = {
 export default async function TechnologyPage() {
   const signedIn = Boolean((await auth())?.user?.id);
   return (
-    <div className="relative isolate min-h-screen bg-[var(--color-bg)]">
+    <div data-public-surface className="relative isolate min-h-screen bg-[var(--color-bg)]">
       <LandingBackdrop />
       <LandingNav startHref={signedIn ? "/chat" : "/register"} startLabel={signedIn ? "进入工作台" : "免费开始"} />
       <main>

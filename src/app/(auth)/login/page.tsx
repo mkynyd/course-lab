@@ -1,6 +1,7 @@
 "use client";
 
 import { Suspense, useId, useState } from "react";
+import { navigatePublic } from "@/components/landing/public-navigation";
 import { useRouter, useSearchParams } from "next/navigation";
 import { signIn } from "next-auth/react";
 import Link from "next/link";
@@ -61,7 +62,7 @@ function LoginForm() {
         return;
       }
 
-      router.push(callbackUrl);
+      navigatePublic(callbackUrl, router.push);
       router.refresh();
     } catch {
       setError("登录异常，请稍后重试");

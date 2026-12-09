@@ -1,11 +1,10 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { BookOpen, FileText, Quote, Sigma } from "lucide-react";
-import { motion, useScroll, useTransform } from "motion/react";
 import { CapsuleTrigger, ModalCardOverlay } from "@/components/react-bits/modal-cards";
 import { featureCardData, featureDetails } from "./feature-details";
-import { usePrefersReducedMotion } from "./prefers-motion";
+import { SmartUiSection } from "./smart-ui-section";
 import styles from "./scenario-stack.module.css";
 
 const features = ["learning", "research", "conversion"] as const;
@@ -32,34 +31,31 @@ function Specimen({ feature }: { feature: Scenario }) {
     <small>页号 × 页面大小 + 页内偏移</small></div>;
 }
 
-function ScenarioCard({ feature, index, onOpen }: { feature: Scenario; index: number; onOpen: () => void }) {
-  const ref = useRef<HTMLElement>(null);
-  const { scrollYProgress } = useScroll({ target: ref, offset: ["start end", "center center"] });
-  const y = useTransform(scrollYProgress, [0, 1], [index === 1 ? 18 : 38, 0]);
-  const still = usePrefersReducedMotion();
-  const detail = featureDetails[feature];
-  return <article ref={ref} className={styles.card}>
-    <motion.div style={still ? undefined : { y }} className={styles.cardInner}>
-      <div className={styles[feature]}><Specimen feature={feature}/></div>
-      <div className="p-5 sm:p-6">
-        <h3 className="text-2xl font-semibold tracking-tight">{detail.title}</h3>
-        <p className="mb-4 mt-2 text-sm leading-6 text-[var(--color-text-secondary)]">{detail.tagline}</p>
-        <CapsuleTrigger label={detail.title + "详情"} onClick={onOpen}/>
-      </div>
-    </motion.div>
-  </article>;
-}
-
 export function ScenarioStack({ signedIn }: { signedIn: boolean }) {
   const [open, setOpen] = useState<Scenario | null>(null);
-  return <section id="learning-how-to" className="mx-auto max-w-7xl scroll-mt-20 px-4 py-12 sm:px-8 sm:py-16">
-    <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-      <h2 className="text-3xl font-semibold tracking-tight sm:text-4xl">学习、研究与文档</h2>
-      <a href="#smart-ui" className="inline-flex items-center gap-2 text-sm text-[var(--color-accent)]"><BookOpen size={16}/>体验交互图示</a>
-    </div>
-    <div className="grid gap-5 md:grid-cols-3">{features.map((feature, index) =>
-      <ScenarioCard key={feature} feature={feature} index={index} onOpen={() => setOpen(feature)}/>
-    )}</div>
-    <ModalCardOverlay card={open ? featureCardData(open, signedIn) : null} onClose={() => setOpen(null)} ariaLabel="功能详情"/>
-  </section>;
+  return (
+    <section id="learning-how-to" className={styles.section}>
+      <header className={styles.header}>
+        <h2>学习、研究与文档</h2>
+        <a href="#smart-ui" className="public-pill"><BookOpen size={15}/>体验交互图示</a>
+      </header>
+      <div className={styles.grid}>
+        <SmartUiSection />
+        {features.map(feature => {
+          const detail = featureDetails[feature];
+          return (
+            <article key={feature} className={`${styles.card} ${styles[feature]}`}>
+              <div className={styles.specimen}><Specimen feature={feature}/></div>
+              <div className={styles.copy}>
+                <h3>{detail.title}</h3>
+                <p>{detail.tagline}</p>
+                <CapsuleTrigger label={detail.title + "详情"} onClick={() => setOpen(feature)}/>
+              </div>
+            </article>
+          );
+        })}
+      </div>
+      <ModalCardOverlay card={open ? featureCardData(open, signedIn) : null} onClose={() => setOpen(null)} ariaLabel="功能详情"/>
+    </section>
+  );
 }

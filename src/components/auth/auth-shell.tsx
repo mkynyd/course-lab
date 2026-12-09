@@ -15,7 +15,7 @@ interface AuthShellProps {
 
 export function AuthShell({ title, subtitle, children, footer }: AuthShellProps) {
   return (
-    <div className="min-h-dvh bg-[color-mix(in_srgb,var(--color-bg)_94%,steelblue)] p-2 sm:p-4">
+    <div data-public-surface className="min-h-dvh bg-[color-mix(in_srgb,var(--color-bg)_94%,steelblue)] p-2 sm:p-4">
       <div className="mx-auto grid min-h-[calc(100dvh-1.5rem)] max-w-[96rem] gap-3 lg:grid-cols-[minmax(31rem,0.92fr)_minmax(0,1.08fr)] sm:min-h-[calc(100dvh-2rem)]">
         <section className="flex min-w-0 flex-col rounded-[1.5rem] bg-[var(--color-panel)] px-4 py-3 sm:px-7 sm:py-6 xl:px-12 xl:py-9">
           <header className="flex items-center justify-between gap-4">

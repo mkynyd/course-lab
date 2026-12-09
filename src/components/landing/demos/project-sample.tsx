@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { FeatureModalTrigger } from "../feature-details";
 
-import { measurements, sampleFile } from "./photoelectric-data";
+import { measurements, sampleFile, SAMPLE_CHANGE } from "./photoelectric-data";
 
 const steps = [
   { id: "source", title: "资料", icon: FileSpreadsheet },
@@ -21,8 +21,6 @@ const slide = {
   center: { x: 0, opacity: 1, scale: 1 },
   exit: (side: number) => ({ x: `${-side * 65}%`, opacity: 0, scale: 0.96 }),
 };
-
-const SAMPLE_CHANGE = "lumenlab:sample-change";
 
 function subscribe(callback: () => void) {
   window.addEventListener("popstate", callback);

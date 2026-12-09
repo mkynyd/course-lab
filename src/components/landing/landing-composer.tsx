@@ -1,5 +1,6 @@
 "use client";
 
+import { navigatePublic } from "@/components/landing/public-navigation";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { ChatInput } from "@/components/chat/chat-input";
@@ -24,18 +25,17 @@ export function LandingComposer({ signedIn }: { signedIn: boolean }) {
 
   return (
     <div className="relative z-10 mx-auto w-full max-w-[48rem] text-left" data-landing-composer>
-      <div className="min-h-[94px] md:min-h-0">
+      <div>
         <ChatInput
           value={draft}
           onValueChange={setDraft}
-          toolsSide="bottom"
           onToolsOpenChange={setToolsOpen}
           submitLabel={signedIn ? "在工作台继续" : "登录后发送"}
           onSend={async (content, attachments) => {
             setError("");
             try {
               await storeLandingDraft({ content, attachments, ...preferences });
-              router.push(signedIn ? "/chat" : "/login");
+              navigatePublic(signedIn ? "/chat" : "/login", router.push);
             } catch {
               setError("浏览器无法保存这条草稿，请重试。");
             }

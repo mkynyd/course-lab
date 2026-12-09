@@ -1,12 +1,42 @@
-.card { min-width: 0; }
-.cardInner { height: 100%; padding: .45rem; border-radius: 1.4rem; background: var(--color-panel); box-shadow: var(--elevation-control); }
-.learning, .research, .conversion {
-  display: grid; place-items: center; height: clamp(12rem, 17vw, 15rem); padding: 1.25rem;
-  border-radius: 1.05rem; overflow: hidden; color: #1d3e45;
+.section {
+  width: min(calc(100% - 1.5rem), 80rem); margin: 1rem auto 3rem;
+  padding: clamp(1rem, 3.1vw, 3rem);
+  background: #111929; color: #f4f6fb; border-radius: 2rem;
+  scroll-margin-top: 5.5rem;
 }
-.learning { background: #d8e9e6; }
-.research { background: #dbe5f5; color: #263f63; }
-.conversion { background: #f0e6d8; color: #554939; }
+.header, .labHeading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; }
+.header { margin-bottom: 1.5rem; }
+.header h2 { font-size: clamp(1.65rem, 3.2vw, 2.8rem); font-weight: 560; letter-spacing: -.04em; }
+.grid { display: grid; gap: clamp(.65rem, 1.4vw, 1.25rem); }
+.grid > * { min-width: 0; border-radius: 1.25rem; }
+.card { display: flex; flex-direction: column; overflow: hidden; }
+.copy, .lab { padding: clamp(1rem, 1.7vw, 1.55rem); }
+.copy { display: flex; flex: 1; flex-direction: column; align-items: start; }
+.copy h3, .lab h3 { font-size: clamp(1.35rem, 1.95vw, 1.85rem); line-height: 1.2; font-weight: 600; }
+.copy p, .question { margin: .65rem 0 1.1rem; font-size: .875rem; line-height: 1.65; }
+.copy button { margin-top: auto; color: #192840; background: #f2f6fb; }
+.specimen { display: grid; min-height: 11rem; place-items: center; padding: 1.5rem; }
+.learning { background: #254749; color: #ebfaf6; }
+.research { background: #2a3451; color: #f1f5ff; }
+.conversion { background: #433d3d; color: #fff6ec; }
+.lab { scroll-margin-top: 5.5rem; background: var(--color-panel); color: var(--color-text-primary); display: flex; flex-direction: column; }
+.question { color: var(--color-text-secondary); }
+.instrument { margin: auto 0; }
+.network svg { color: #a1dcce; }
+.evidence { color: #263f63; }
+.paper { color: #554939; }
+@media (min-width: 800px) {
+  .grid { grid-template-columns: minmax(0,1.3fr) repeat(2,minmax(0,1fr)); }
+  .lab { grid-row: span 2; }
+  .learning { grid-column: span 2; display: grid; grid-template-columns: 1.02fr 1fr; align-items: center; }
+  .learning .specimen { grid-column: 2; grid-row: 1; }
+  .learning .copy { grid-column: 1; grid-row: 1; }
+}
+@media (min-width: 580px) and (max-width: 799px) {
+  .grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .lab { grid-row: span 2; }
+  .conversion { grid-column: span 2; display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); align-items: center; }
+}
 .network, .evidence, .paper { width: min(100%, 17rem); }
 .network > span, .paper > span, .evidence > span { font-size: .74rem; font-weight: 600; }
 .network svg { width: 100%; margin-top: .8rem; }
@@ -17,24 +47,3 @@
 .paper { padding: .95rem 1.1rem; rotate: 3deg; background: #fffdf7; box-shadow: -.45rem .35rem 0 #dccdb6; }
 .paper span, .paper div { display: flex; align-items: center; gap: .4rem; }
 .paper div { margin-bottom: .35rem; font: .85rem ui-monospace, monospace; }
-
-/* The scene turns with the page. All content stays visible in browsers
-   without view timelines and for readers who prefer reduced motion. */
-@supports (animation-timeline: view()) {
-  @media (prefers-reduced-motion: no-preference) {
-    .research, .conversion, .learning { view-timeline-name: --specimen; }
-    .evidence, .paper, .network svg path:last-child {
-      animation-duration: 1s;
-      animation-fill-mode: both;
-      animation-timing-function: linear;
-      animation-timeline: --specimen;
-      animation-range: entry 10% cover 45%;
-    }
-    .evidence { animation-name: settle-note; }
-    .paper { animation-name: settle-page; }
-    .network svg path:last-child { animation-name: trace-packets; }
-  }
-}
-@keyframes settle-note { from { rotate: -6deg; translate: 0 8px; } to { rotate: -2deg; translate: 0; } }
-@keyframes settle-page { from { rotate: 8deg; translate: 0 12px; } to { rotate: 3deg; translate: 0; } }
-@keyframes trace-packets { from { stroke-dasharray: 1; stroke-dashoffset: .95; } to { stroke-dasharray: 1; stroke-dashoffset: 0; } }

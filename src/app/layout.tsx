@@ -1,6 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import "./globals.css";
+import "@/components/landing/public-controls.css";
+import { PublicNavigation } from "@/components/landing/public-navigation";
 import { ErrorReporter } from "@/components/feedback/error-reporter";
 import { DocumentScrollbar } from "@/components/ui/document-scrollbar";
 import { ThemeProvider } from "@/components/ui/theme-provider";
@@ -66,6 +68,7 @@ export default async function RootLayout({
           disableTransitionOnChange
         >
           <TooltipProvider>
+            <PublicNavigation />
             {children}
             <ErrorReporter />
             <DocumentScrollbar />

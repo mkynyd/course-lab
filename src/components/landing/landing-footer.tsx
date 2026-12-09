@@ -24,14 +24,14 @@ export function LandingFooter() {
         <div className="grid gap-7 rounded-[1.35rem] bg-[var(--color-panel)] p-6 sm:grid-cols-[1.4fr_1fr_1fr] sm:p-10">
           <div><Link href="/home" className="text-3xl"><BrandWordmark/></Link><p className="mt-2 text-sm text-[var(--color-text-secondary)]">课程资料、项目对话与研究成果</p></div>
           {groups.map(group => <div key={group.title}><h2 className="mb-2 text-xs text-[var(--color-text-secondary)]">{group.title}</h2>
-            <ul>{group.links.map(([label,href]) => <li key={href}><Link href={href} className="inline-flex min-h-10 items-center gap-1 text-sm hover:text-[var(--color-accent)]">{label}<ArrowUpRight size={12}/></Link></li>)}</ul></div>)}
+            <ul className="grid gap-2">{group.links.map(([label,href]) => <li key={href}><Link href={href} className="public-pill inline-flex min-h-10 items-center gap-1 text-sm hover:text-[var(--color-accent)]">{label}<ArrowUpRight size={12}/></Link></li>)}</ul></div>)}
         </div>
         <div className="flex flex-wrap items-center justify-between gap-x-3 px-4 py-3 text-xs text-[var(--color-text-secondary)] sm:px-8">
           <span>© 2026 LumenLab</span>
           <div className="flex flex-wrap items-center gap-x-3">
-            <Link href="/legal/privacy" className="inline-flex min-h-11 items-center hover:text-[var(--color-accent)]">隐私政策</Link>
-            <Link href="/legal/terms" className="inline-flex min-h-11 items-center hover:text-[var(--color-accent)]">用户协议</Link>
-            <button type="button" className="inline-flex min-h-11 items-center gap-1.5 px-2" onClick={() => window.scrollTo({top: 0, behavior: reduced ? "instant" : "smooth"})}>回到顶部 <ArrowUp size={14}/></button>
+            <Link href="/legal/privacy" className="public-pill inline-flex min-h-11 items-center hover:text-[var(--color-accent)]">隐私政策</Link>
+            <Link href="/legal/terms" className="public-pill inline-flex min-h-11 items-center hover:text-[var(--color-accent)]">用户协议</Link>
+            <button type="button" className="public-pill inline-flex min-h-11 items-center gap-1.5 px-2" onClick={() => window.scrollTo({top: 0, behavior: reduced ? "instant" : "smooth"})}>回到顶部 <ArrowUp size={14}/></button>
           </div>
         </div>
         <svg width="0" height="0" aria-hidden="true" className="absolute"><defs><filter id={id} x="-5%" y="-20%" width="110%" height="150%">

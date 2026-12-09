@@ -9,6 +9,7 @@ export interface CitationSource {
   title: string;
   domain: string;
   href?: string;
+  sameTab?: boolean;
   icon?: ReactNode;
 }
 
@@ -110,7 +111,7 @@ export function CitationRow({ sources, maxIcons = 4, previewCount = 4 }: Citatio
             return (
               <li key={source.id}>
                 {source.href ? (
-                  <a data-source href={source.href} target="_blank" rel="noreferrer" className={`${row} hover:bg-[var(--color-interaction-hover)] ${sourceFocus}`}>
+                  <a data-source href={source.href} target={source.sameTab ? undefined : "_blank"} rel="noreferrer" className={`${row} hover:bg-[var(--color-interaction-hover)] ${sourceFocus}`}>
                     {details}
                   </a>
                 ) : (

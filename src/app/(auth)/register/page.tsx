@@ -1,6 +1,7 @@
 "use client";
 
 import { Suspense, useEffect, useId, useState } from "react";
+import { navigatePublic } from "@/components/landing/public-navigation";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { Check, Loader2 } from "lucide-react";
@@ -476,7 +477,7 @@ function RegisterFlow() {
         steps={steps}
         currentStep={step}
         onStepChange={handleStepChange}
-        onComplete={() => router.push(registeredHref)}
+        onComplete={() => navigatePublic(registeredHref, router.push)}
         allowForwardJump={false}
         variant="compact"
         nextLabel={

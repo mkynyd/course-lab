@@ -1,3 +1,4 @@
+export const SAMPLE_CHANGE = "lumenlab:sample-change";
 export const sampleFile = "光电效应测量.csv";
 export const measurements = [
   { row: 1, frequency: "5.50", voltage: "0.42" },

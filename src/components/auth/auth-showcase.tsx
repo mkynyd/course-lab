@@ -5,7 +5,7 @@ import {
   ArrowLeft,
   ArrowRight,
 } from "lucide-react";
-import { OpticsPlate } from "@/components/landing/optics-plate";
+import { SampleFolder } from "@/components/landing/sample-folder";
 import { cn } from "@/lib/utils";
 
 interface ShowcaseSlide {
@@ -56,7 +56,9 @@ export function AuthShowcase() {
       className="relative isolate hidden min-h-[36rem] rounded-[1.5rem] bg-[color-mix(in_srgb,var(--color-panel)_84%,steelblue)] lg:sticky lg:top-4 lg:flex lg:h-[calc(100dvh-2rem)] lg:self-start lg:flex-col"
     >
       <div className="mx-auto flex w-full max-w-[37rem] flex-1 items-center px-10 pt-8 xl:px-12">
-        <OpticsPlate />
+        <div className="mx-auto w-full max-w-[22rem] -rotate-3">
+          <SampleFolder kind={activeIndex === 2 ? "result" : "source"} />
+        </div>
       </div>
 
       <div className="mx-auto w-full max-w-[37rem] px-10 py-5 xl:px-12">

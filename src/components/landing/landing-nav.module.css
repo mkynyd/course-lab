@@ -1,0 +1,14 @@
+.glass {
+  position: relative;
+  isolation: isolate;
+  border: 0;
+  background: color-mix(in srgb, var(--color-panel) 48%, transparent);
+  -webkit-backdrop-filter: blur(8px) saturate(1.16);
+  backdrop-filter: blur(8px) saturate(1.16);
+  box-shadow: var(--public-control-shadow), inset 0 1px 0 rgb(255 255 255 / 0.3);
+}
+
+:global(.dark) .glass {
+  background: color-mix(in srgb, var(--color-panel) 44%, transparent);
+  box-shadow: 0 7px 22px rgb(0 0 0 / 0.18), inset 0 1px 0 rgb(213 230 255 / 0.15);
+}

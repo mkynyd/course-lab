@@ -1,6 +1,7 @@
 "use client";
 
 import { Suspense, useId, useState } from "react";
+import { navigatePublic } from "@/components/landing/public-navigation";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { Loader2 } from "lucide-react";
@@ -78,7 +79,7 @@ function ResetPasswordForm() {
         return;
       }
 
-      router.push("/login?reset=done");
+      navigatePublic("/login?reset=done", router.push);
     } catch {
       setError("网络异常，请稍后重试");
       setErrorField(null);

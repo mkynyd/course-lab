@@ -7,7 +7,6 @@ import { LandingBackdrop } from "./landing-backdrop";
 import { LandingFooter } from "./landing-footer";
 import { LandingNav } from "./landing-nav";
 import { ScenarioStack } from "./scenario-stack";
-import { SmartUiSection } from "./smart-ui-section";
 import { Reveal } from "./reveal";
 
 const pipeline = [
@@ -23,15 +22,12 @@ export function LandingSurface({ signedIn }: { signedIn: boolean }) {
   const projectHref = signedIn ? projectEntry.target : projectEntry.registration;
 
   return (
-    <div className="relative isolate min-h-screen bg-[var(--color-bg)]">
+    <div data-public-surface className="relative isolate min-h-screen bg-[var(--color-bg)]">
       <LandingBackdrop sequence />
       <LandingNav startHref={startHref} startLabel={startLabel} />
       <main>
         <HeroSection signedIn={signedIn} />
         <ScenarioStack signedIn={signedIn} />
-        <Reveal>
-          <SmartUiSection />
-        </Reveal>
         <Reveal>
           <section id="technology" className="mx-auto max-w-7xl px-4 py-12 sm:px-8 sm:py-16">
             <div className="grid gap-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-center">
