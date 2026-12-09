@@ -6,12 +6,15 @@ import Link from "next/link";
 import { ArrowDown, ArrowUpRight, FileSpreadsheet, Quote } from "lucide-react";
 import { motion, useScroll, useTransform } from "motion/react";
 import { CitationRow } from "@/components/ui/citation-row";
+import { RotatingText } from "@/components/ui/rotating-text";
 import { LandingComposer } from "./landing-composer";
 import { ProjectSample } from "./demos/project-sample";
 import { sampleFile } from "./demos/photoelectric-data";
 import { SampleFolder } from "./sample-folder";
 import { usePrefersReducedMotion } from "./prefers-motion";
 import styles from "./folio.module.css";
+
+const heroWords = ["聊天。", "学习。", "项目。"];
 
 const sources = [{
   id: "photoelectric",
@@ -52,7 +55,9 @@ export function HeroSection({ signedIn }: { signedIn: boolean }) {
         </div>
         <div className={styles.intro}>
           <span className={styles.mark}><BrandMark size={64} /></span>
-          <h1 className={styles.title}>带着资料提问，<br/><em>带走研究成果。</em></h1>
+          <h1 className={styles.title} aria-label="开启你的聊天、学习与项目">
+            开启你的<RotatingText texts={heroWords} interval={2400} mainClassName="align-bottom" rotatingWrapperClassName="text-[var(--color-accent)]" />
+          </h1>
           <p>读课件、回查引用，把实验记录整理成文档。</p>
         </div>
         <div className={styles.dock}><LandingComposer signedIn={signedIn}/></div>
