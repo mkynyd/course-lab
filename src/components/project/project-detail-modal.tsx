@@ -45,16 +45,17 @@ export function ProjectDetailModal({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-[min(960px,calc(100vw-2rem))] h-[70vh] p-0 gap-0 overflow-hidden sm:max-w-[960px] rounded-3xl flex flex-col">
-        <div className="flex flex-1 min-h-0">
+      <DialogContent className="max-w-[min(960px,calc(100vw-2rem))] h-[min(76dvh,42rem)] p-0 gap-0 overflow-hidden sm:max-w-[960px] rounded-3xl flex flex-col">
+        <div className="flex flex-1 min-h-0 flex-col sm:flex-row">
           {/* Left sidebar — neutral surface, no border */}
-          <nav className="w-52 shrink-0 bg-[var(--color-panel)] py-5 px-3 flex flex-col gap-0.5">
-            <DialogTitle className="px-3 pb-3 text-sm font-semibold text-[var(--color-text-primary)] truncate">
+          <nav className="grid shrink-0 grid-cols-2 gap-1 bg-[var(--color-panel-muted)] p-3 sm:flex sm:w-48 sm:flex-col sm:pt-5">
+            <DialogTitle className="col-span-2 px-3 pb-2 pr-10 text-base font-semibold text-[var(--color-text-primary)] truncate">
               {projectName}
             </DialogTitle>
             {tabs.map((item) => (
               <button
                 key={item.id}
+                aria-pressed={tab === item.id}
                 onClick={() => setTab(item.id)}
                 className={cn(
                   "flex items-center gap-2.5 px-3 py-2 text-sm rounded-xl text-left w-full",
@@ -73,14 +74,14 @@ export function ProjectDetailModal({
           {/* Right content — soft surface, generous spacing */}
           <ScrollArea className="flex-1 min-w-0 bg-[var(--color-bg)]">
             {tab === "overview" && (
-              <div className="px-8 py-6 space-y-5">
+              <div className="px-4 py-5 space-y-5 sm:px-8 sm:py-6">
                 <div className="pb-3 border-b border-[var(--color-border-light)]">
                   <h2 className="text-base font-semibold text-[var(--color-text-primary)] tracking-tight">
                     概览
                   </h2>
                 </div>
 
-                <div className="grid grid-cols-3 gap-3">
+                <div className="grid grid-cols-3 gap-1.5 sm:gap-3">
                   <StatCard
                     icon={<Files size={18} strokeWidth={1.6} />}
                     label="资料数量"
@@ -116,7 +117,7 @@ export function ProjectDetailModal({
             )}
 
             {tab === "prompt" && (
-              <div className="px-8 py-6 space-y-5">
+              <div className="px-4 py-5 space-y-5 sm:px-8 sm:py-6">
                 <div className="pb-3 border-b border-[var(--color-border-light)]">
                   <h2 className="text-base font-semibold text-[var(--color-text-primary)] tracking-tight">
                     系统提示词
@@ -125,7 +126,7 @@ export function ProjectDetailModal({
 
                 {systemPrompt?.trim() ? (
                   <div className="rounded-[var(--radius-md)] bg-[var(--color-project-control)] p-3 max-h-96 overflow-y-auto">
-                    <p className="text-xs text-[var(--color-text-secondary)] leading-relaxed whitespace-pre-wrap">
+                    <p className="text-xs text-[var(--color-text-secondary)] leading-relaxed whitespace-pre-wrap break-words">
                       {systemPrompt}
                     </p>
                   </div>
@@ -151,7 +152,7 @@ function StatCard({
   value: number;
 }) {
   return (
-    <div className="rounded-2xl bg-[var(--color-project-control)] p-4">
+    <div className="rounded-2xl bg-[var(--color-project-control)] p-2 sm:p-4">
       <div className="flex items-center justify-between">
         <span className="text-xs text-[var(--color-text-tertiary)]">{label}</span>
         <span className="text-[var(--color-text-tertiary)]">{icon}</span>

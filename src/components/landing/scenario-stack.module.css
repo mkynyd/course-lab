@@ -1,0 +1,40 @@
+.card { min-width: 0; }
+.cardInner { height: 100%; padding: .45rem; border-radius: 1.4rem; background: var(--color-panel); box-shadow: var(--elevation-control); }
+.learning, .research, .conversion {
+  display: grid; place-items: center; height: clamp(12rem, 17vw, 15rem); padding: 1.25rem;
+  border-radius: 1.05rem; overflow: hidden; color: #1d3e45;
+}
+.learning { background: #d8e9e6; }
+.research { background: #dbe5f5; color: #263f63; }
+.conversion { background: #f0e6d8; color: #554939; }
+.network, .evidence, .paper { width: min(100%, 17rem); }
+.network > span, .paper > span, .evidence > span { font-size: .74rem; font-weight: 600; }
+.network svg { width: 100%; margin-top: .8rem; }
+.evidence { position: relative; padding: 1rem 1.2rem; rotate: -2deg; background: #f1f6ff; box-shadow: .35rem .45rem 0 #bfcee6; }
+.evidence svg { position: absolute; top: .8rem; right: 1rem; color: #839cbf; }
+.evidence strong, .paper strong { display: block; margin: .4rem 0 .55rem; font-size: 1.1rem; line-height: 1.35; }
+.evidence small, .paper small { font-size: .68rem; }
+.paper { padding: .95rem 1.1rem; rotate: 3deg; background: #fffdf7; box-shadow: -.45rem .35rem 0 #dccdb6; }
+.paper span, .paper div { display: flex; align-items: center; gap: .4rem; }
+.paper div { margin-bottom: .35rem; font: .85rem ui-monospace, monospace; }
+
+/* The scene turns with the page. All content stays visible in browsers
+   without view timelines and for readers who prefer reduced motion. */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .research, .conversion, .learning { view-timeline-name: --specimen; }
+    .evidence, .paper, .network svg path:last-child {
+      animation-duration: 1s;
+      animation-fill-mode: both;
+      animation-timing-function: linear;
+      animation-timeline: --specimen;
+      animation-range: entry 10% cover 45%;
+    }
+    .evidence { animation-name: settle-note; }
+    .paper { animation-name: settle-page; }
+    .network svg path:last-child { animation-name: trace-packets; }
+  }
+}
+@keyframes settle-note { from { rotate: -6deg; translate: 0 8px; } to { rotate: -2deg; translate: 0; } }
+@keyframes settle-page { from { rotate: 8deg; translate: 0 12px; } to { rotate: 3deg; translate: 0; } }
+@keyframes trace-packets { from { stroke-dasharray: 1; stroke-dashoffset: .95; } to { stroke-dasharray: 1; stroke-dashoffset: 0; } }

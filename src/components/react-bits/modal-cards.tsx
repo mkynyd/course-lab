@@ -65,6 +65,7 @@ export function CapsuleTrigger({ label, onClick, className }: {
     <motion.button
       type="button"
       aria-haspopup="dialog"
+      tabIndex={0}
       onClick={onClick}
       whileTap={reduceMotion ? undefined : { scale: 0.97 }}
       transition={{ duration: 0.12 }}

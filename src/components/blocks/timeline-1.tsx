@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
-import { motion, useMotionValue, useReducedMotion } from "motion/react";
+import { motion, useMotionValue } from "motion/react";
+
+import { usePrefersReducedMotion } from "@/components/landing/prefers-motion";
 
 const EASE: [number, number, number, number] = [0.22, 1, 0.36, 1];
 
@@ -15,7 +17,7 @@ const milestones = [
 
 export default function Timeline1() {
   const id = useId();
-  const reduce = useReducedMotion() ?? false;
+  const reduce = usePrefersReducedMotion();
   const list = useRef<HTMLOListElement>(null);
   const dots = useRef<(HTMLSpanElement | null)[]>([]);
   const progress = useMotionValue(0);
@@ -75,7 +77,7 @@ export default function Timeline1() {
           initial={{ opacity: 0, y: reduce ? 0 : 16 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true, margin: "-80px" }}
-          transition={{ duration: 0.6, ease: EASE }}
+          transition={{ duration: reduce ? 0 : 0.6, ease: EASE }}
           className="max-w-3xl"
         >
           <h2
@@ -129,7 +131,7 @@ export default function Timeline1() {
                   initial={{ opacity: 0, y: reduce ? 0 : 16 }}
                   whileInView={{ opacity: 1, y: 0 }}
                   viewport={{ once: true, margin: "-80px" }}
-                  transition={{ duration: 0.6, ease: EASE }}
+                  transition={{ duration: reduce ? 0 : 0.6, ease: EASE }}
                   className={`text-2xl font-semibold leading-none tracking-tight text-[var(--color-accent)] sm:text-3xl lg:row-start-1 lg:pt-1 ${
                     flip ? "lg:col-start-3" : "lg:col-start-1 lg:text-right"
                   }`}
@@ -141,7 +143,7 @@ export default function Timeline1() {
                   initial={{ opacity: 0, y: reduce ? 0 : 16 }}
                   whileInView={{ opacity: 1, y: 0 }}
                   viewport={{ once: true, margin: "-80px" }}
-                  transition={{ duration: 0.6, ease: EASE, delay: 0.08 }}
+                  transition={{ duration: reduce ? 0 : 0.6, ease: EASE, delay: 0.08 }}
                   className={`lg:row-start-1 ${
                     flip ? "lg:col-start-1 lg:text-right" : "lg:col-start-3"
                   }`}

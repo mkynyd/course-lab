@@ -7,12 +7,8 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { FeatureModalTrigger } from "../feature-details";
 
-const SAMPLE_FILE = "光电效应测量.csv";
-const rows = [
-  { row: 1, frequency: "5.50", voltage: "0.42" },
-  { row: 2, frequency: "6.00", voltage: "0.63" },
-  { row: 3, frequency: "6.50", voltage: "0.84" },
-];
+import { measurements, sampleFile } from "./photoelectric-data";
+
 const steps = [
   { id: "source", title: "资料", icon: FileSpreadsheet },
   { id: "answer", title: "问答", icon: MessageSquareText },
@@ -51,7 +47,7 @@ function selectStep(step: Step) {
   window.dispatchEvent(new Event(SAMPLE_CHANGE));
 }
 
-export function ProjectSample() {
+export function ProjectSample({ signedIn = false }: { signedIn?: boolean }) {
   const step = useSyncExternalStore(subscribe, readStep, () => "answer");
   const reducedMotion = useReducedMotion();
   const index = steps.findIndex(({ id }) => id === step);
@@ -71,7 +67,7 @@ export function ProjectSample() {
           </span>
           <p className="text-sm font-semibold text-[var(--color-text-primary)] sm:text-base">光电效应实验复盘</p>
         </div>
-        <FeatureModalTrigger feature="project" label="项目详情" className="shrink-0" />
+        <FeatureModalTrigger feature="project" signedIn={signedIn} label="项目详情" className="shrink-0" />
       </div>
       <div className="mx-4 grid grid-cols-3 gap-1 rounded-xl bg-[var(--color-interaction-hover)] p-1 sm:mx-6">
         {steps.map(({ id, title, icon: Icon }) => (
@@ -105,7 +101,7 @@ export function ProjectSample() {
           onClick={() => selectStep("source")}
           className="mb-3 inline-flex min-h-9 max-w-full items-center gap-2 rounded-lg bg-[var(--color-accent-soft)] px-2.5 text-left text-xs font-medium text-[var(--color-text-primary)] transition-colors hover:bg-[var(--color-interaction-hover)]"
         >
-          <FileSpreadsheet size={15} className="shrink-0 text-[var(--color-accent)]" /> {SAMPLE_FILE}
+          <FileSpreadsheet size={15} className="shrink-0 text-[var(--color-accent)]" /> {sampleFile}
           {step === "answer" && <span className="text-[var(--color-text-secondary)]">· 第 1、3 行</span>}
         </button>
         <div className="relative -mx-4 -mb-4 overflow-hidden sm:-mx-6 sm:-mb-6">
@@ -133,7 +129,7 @@ export function ProjectSample() {
                       <tr><th className="py-2 pr-2 font-medium">行</th><th className="py-2 pr-2 font-medium">频率（10¹⁴ Hz）</th><th className="py-2 font-medium">遏止电压（V）</th></tr>
                     </thead>
                     <tbody>
-                      {rows.map(({ row, frequency, voltage }) => (
+                      {measurements.map(({ row, frequency, voltage }) => (
                         <tr key={row} className="border-t border-[var(--color-border-light)]">
                           <td className="py-2 pr-2">{row}</td><td className="py-2 pr-2">{frequency}</td><td className="py-2">{voltage}</td>
                         </tr>

@@ -15,9 +15,9 @@ interface AuthShellProps {
 
 export function AuthShell({ title, subtitle, children, footer }: AuthShellProps) {
   return (
-    <div className="min-h-dvh bg-[var(--color-bg)] p-3 sm:p-4">
-      <div className="mx-auto grid min-h-[calc(100dvh-1.5rem)] max-w-[96rem] lg:grid-cols-[minmax(31rem,0.92fr)_minmax(0,1.08fr)] sm:min-h-[calc(100dvh-2rem)]">
-        <section className="flex min-w-0 flex-col px-3 py-3 sm:px-7 sm:py-6 xl:px-12 xl:py-9">
+    <div className="min-h-dvh bg-[color-mix(in_srgb,var(--color-bg)_94%,steelblue)] p-2 sm:p-4">
+      <div className="mx-auto grid min-h-[calc(100dvh-1.5rem)] max-w-[96rem] gap-3 lg:grid-cols-[minmax(31rem,0.92fr)_minmax(0,1.08fr)] sm:min-h-[calc(100dvh-2rem)]">
+        <section className="flex min-w-0 flex-col rounded-[1.5rem] bg-[var(--color-panel)] px-4 py-3 sm:px-7 sm:py-6 xl:px-12 xl:py-9">
           <header className="flex items-center justify-between gap-4">
             <Link
               href="/home"
@@ -36,8 +36,8 @@ export function AuthShell({ title, subtitle, children, footer }: AuthShellProps)
             <ThemeToggle />
           </header>
 
-          <main className="flex flex-1 items-center py-10 sm:py-14">
-            <div className="mx-auto w-full max-w-[31rem] motion-safe:animate-slide-up-fade">
+          <main className="flex flex-1 items-start py-9 sm:items-center sm:py-12">
+            <div className="mx-auto w-full max-w-[27rem] motion-safe:animate-slide-up-fade">
               <div className="mb-8">
                 <h1 className="text-balance text-[2rem] font-semibold leading-tight tracking-[-0.025em] text-[var(--color-text-primary)] sm:text-[2.25rem]">
                   {title}

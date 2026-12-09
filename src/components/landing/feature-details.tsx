@@ -24,6 +24,16 @@ function FeatureDetailBody({ feature, href }: { feature: FeatureKey; href?: stri
           </li>
         ))}
       </ol>
+      {"rows" in detail && (
+        <section className="mt-5 rounded-2xl bg-[var(--color-panel-muted)] p-4">
+          <h4 className="text-sm font-semibold">{detail.example}</h4>
+          <dl className="mt-2 divide-y divide-[var(--color-border-light)]">
+            {detail.rows.map(([label, kind]) => <div key={label} className="flex items-baseline justify-between gap-4 py-2 text-sm">
+              <dt>{label}</dt><dd className="shrink-0 text-xs text-[var(--color-text-secondary)]">{kind}</dd>
+            </div>)}
+          </dl>
+        </section>
+      )}
       <ul className="mt-5 grid gap-2.5">
         {detail.highlights.map((point) => (
           <li key={point} className="flex items-start gap-2.5 text-sm leading-6 text-[var(--color-text-secondary)]">

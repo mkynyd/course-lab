@@ -1,35 +1,49 @@
+"use client";
+
 import Image from "next/image";
 import Link from "next/link";
+import { motion, useScroll } from "motion/react";
+import { usePrefersReducedMotion } from "./prefers-motion";
+import { Menu } from "lucide-react";
 import { BrandWordmark } from "@/components/brand/brand-wordmark";
 import { Button } from "@/components/ui/button";
-import { ProgressiveBlur } from "@/components/ui/progressive-blur";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
-import { cn } from "@/lib/utils";
-import styles from "./landing-nav.module.css";
+
+const destinations = [
+  ["实验示例", "/home#features"], ["应用场景", "/home#learning-how-to"],
+  ["技术架构", "/technology"], ["文档", "/docs"],
+];
 
 export function LandingNav({ startHref, startLabel }: { startHref: string; startLabel: string }) {
+  const { scrollYProgress } = useScroll();
+  const reduced = usePrefersReducedMotion();
+  const guest = startHref === "/register";
   return (
-    <header className="pointer-events-none sticky top-3 z-40 mx-auto w-full max-w-7xl px-3 pt-3 sm:px-8">
-      <ProgressiveBlur direction="top" className="absolute -top-3 left-[calc(50%-50vw)] h-[5.75rem] w-screen" />
-      <nav className="relative flex items-center justify-between gap-3">
-        <Link href="/home" aria-label="LumenLab 首页" className={cn(styles.glass, "pointer-events-auto flex h-[42px] min-w-[42px] max-sm:min-h-0! shrink-0 items-center justify-center gap-2 rounded-full px-2.5 text-sm font-semibold min-[380px]:px-3.5 sm:h-13 sm:px-4")}>
-          <Image src="/LumenLab.png" alt="" width={24} height={24} priority />
-          <span className="hidden min-[380px]:inline"><BrandWordmark /></span>
+    <header className="sticky top-0 z-40 bg-[var(--color-bg)]/90 backdrop-blur-md">
+      <nav aria-label="主导航" className="mx-auto flex max-w-[86rem] items-center justify-between gap-2 px-3 py-2 sm:px-8 sm:py-3">
+        <Link href="/home" aria-label="LumenLab 首页" className="flex shrink-0 items-center gap-2 text-[1.15rem] sm:text-xl">
+          <Image src="/LumenLab.png" alt="" width={28} height={28} priority/><BrandWordmark/>
         </Link>
-        <div className={cn(styles.glass, "pointer-events-auto flex h-[42px] items-center gap-0.5 rounded-full p-0.5 sm:h-13 sm:gap-1.5 sm:px-1.5")}>
-          <ThemeToggle compact className="size-9 min-h-0! min-w-0! sm:hidden" />
-          <ThemeToggle className="hidden bg-transparent sm:flex" />
-          <Button asChild variant="ghost" className="h-9 rounded-full px-2.5 text-xs font-medium max-sm:min-h-0! sm:h-9 sm:px-3.5 sm:text-sm">
-            <Link href="/technology">技术架构</Link>
-          </Button>
-          <Button asChild variant="ghost" className="h-9 rounded-full px-2.5 text-xs font-medium max-sm:min-h-0! sm:h-9 sm:px-3.5 sm:text-sm">
-            <Link href="/docs">文档</Link>
-          </Button>
-          <Button asChild className="h-9 rounded-full px-2.5 text-xs max-sm:min-h-0! sm:h-9 sm:px-3.5 sm:text-sm">
-            <Link href={startHref}>{startLabel}</Link>
-          </Button>
+        <div className="hidden items-center gap-1 lg:flex">
+          {destinations.map(([label, href]) => <Button key={href} asChild variant="ghost" className="rounded-full"><Link href={href}>{label}</Link></Button>)}
+        </div>
+        <div className="flex items-center gap-1 sm:gap-2">
+          <ThemeToggle compact/>
+          {guest && <Button asChild variant="ghost" className="hidden rounded-full sm:inline-flex"><Link href="/login">登录</Link></Button>}
+          <Button asChild className="rounded-full px-3 sm:px-5"><Link href={startHref}>{startLabel}</Link></Button>
+          <div className="lg:hidden">
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" aria-label="导航菜单"><Menu size={20}/></Button></DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-48">
+                {destinations.map(([label, href]) => <DropdownMenuItem key={href} asChild><Link href={href}>{label}</Link></DropdownMenuItem>)}
+                {guest && <DropdownMenuItem asChild><Link href="/login">登录</Link></DropdownMenuItem>}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
         </div>
       </nav>
+      {!reduced && <motion.div aria-hidden="true" style={{ scaleX: scrollYProgress }} className="absolute inset-x-0 bottom-0 h-0.5 origin-left bg-[var(--color-accent)]/55"/>}
     </header>
   );
 }

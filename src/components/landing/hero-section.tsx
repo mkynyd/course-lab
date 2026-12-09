@@ -1,48 +1,43 @@
 "use client";
 
 import { useRef } from "react";
+import Link from "next/link";
+import { ArrowDown, ArrowUpRight } from "lucide-react";
 import { motion, useScroll, useTransform } from "motion/react";
-import { RotatingText } from "@/components/ui/rotating-text";
+import { Button } from "@/components/ui/button";
 import { LandingComposer } from "./landing-composer";
 import { ProjectSample } from "./demos/project-sample";
+import { OpticsPlate } from "./optics-plate";
 import { usePrefersReducedMotion } from "./prefers-motion";
-
-const heroWords = ["聊天。", "学习。", "项目。"];
+import styles from "./folio.module.css";
 
 export function HeroSection({ signedIn }: { signedIn: boolean }) {
-  const section = useRef<HTMLElement>(null);
-  const reduceMotion = usePrefersReducedMotion();
-  const { scrollYProgress } = useScroll({ target: section, offset: ["start start", "end start"] });
-  const rotateX = useTransform(scrollYProgress, [0, 0.35], [7, 0]);
-  const stageY = useTransform(scrollYProgress, [0, 0.68], [0, -44]);
-  const stageScale = useTransform(scrollYProgress, [0, 0.38, 1], [0.98, 1, 0.94]);
-  // 滚出视口顶时装饰层克制淡出（仅示例窗口，正文不做退场）
-  const stageOpacity = useTransform(scrollYProgress, [0.72, 0.98], [1, 0]);
-  const stageExitY = useTransform(scrollYProgress, [0.72, 0.98], [0, -8]);
-  const stageYCombined = useTransform([stageY, stageExitY], ([base, extra]) => (base as number) + (extra as number));
+  const cover = useRef<HTMLDivElement>(null);
+  const reduced = usePrefersReducedMotion();
+  const { scrollYProgress } = useScroll({ target: cover, offset: ["start start", "end start"] });
+  const y = useTransform(scrollYProgress, [0, 1], [0, 38]);
+  const rotate = useTransform(scrollYProgress, [0, 1], [-2, 1]);
 
   return (
-    <section ref={section} className="relative isolate">
-      <div className="mx-auto max-w-7xl px-4 pb-10 pt-11 sm:px-8 sm:pb-16 sm:pt-16 lg:pt-20">
-        <div className="text-center">
-          <h1 aria-label="开启你的聊天、学习与项目" className="whitespace-nowrap text-[clamp(2rem,8.8vw,6.6rem)] font-semibold leading-[1.05] tracking-[-0.055em] text-[var(--color-text-primary)]">
-            开启你的<RotatingText texts={heroWords} interval={2400} rotatingWrapperClassName="align-bottom text-[var(--color-accent)]" />
-          </h1>
-          <p className="mx-auto mt-4 max-w-2xl text-balance text-sm leading-6 text-[var(--color-text-secondary)] sm:mt-5 sm:text-base sm:leading-7">
-            上传课件、习题与讲义，LumenLab 结合你的资料回答问题、整理错题、生成研究报告与可编辑文档。
-          </p>
-          <div className="mt-5 sm:mt-8">
-            <LandingComposer signedIn={signedIn} />
+    <section className={styles.hero}>
+      <div ref={cover} className={styles.cover}>
+        <div>
+          <h1 className={styles.title}>带着资料提问，<br/><em>带走研究成果。</em></h1>
+          <p className="mt-5 max-w-[29rem] text-base leading-7 text-[var(--color-text-secondary)]">在 LumenLab 读课件、核对回答里的引用，把实验记录整理成可编辑的文档。</p>
+          <div className="mt-7 flex flex-wrap items-center gap-3">
+            <Button asChild className="h-11 rounded-full px-5"><Link href={signedIn ? "/chat" : "/register"}>{signedIn ? "进入工作台" : "免费开始"} <ArrowUpRight size={16}/></Link></Button>
+            <Button asChild variant="ghost" className="h-11 rounded-full px-3"><a href="#features">查看实验示例 <ArrowDown size={15}/></a></Button>
           </div>
         </div>
-        <div id="features" className="mx-auto mt-7 max-w-[54rem] scroll-mt-20 [perspective:1100px] sm:mt-10">
-          <motion.div
-            style={reduceMotion ? undefined : { rotateX, y: stageYCombined, scale: stageScale, opacity: stageOpacity }}
-            className="origin-[50%_80%]"
-          >
-            <ProjectSample />
-          </motion.div>
+        <motion.div style={reduced ? undefined : { y, rotate }}><OpticsPlate /></motion.div>
+      </div>
+      <div id="features" className="mx-auto grid max-w-6xl scroll-mt-24 items-center gap-6 px-2 py-14 sm:px-4 lg:grid-cols-[.85fr_1.15fr] lg:gap-14 lg:py-24">
+        <div className="min-w-0">
+          <h2 className="text-3xl font-semibold tracking-tight text-[var(--color-text-primary)]">用自己的资料提问</h2>
+          <p className="mb-5 mt-3 text-sm leading-6 text-[var(--color-text-secondary)]">写下问题，或先从光电效应示例中查看测量数据与回答出处。</p>
+          <LandingComposer signedIn={signedIn} />
         </div>
+        <ProjectSample signedIn={signedIn} />
       </div>
     </section>
   );
