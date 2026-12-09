@@ -3,7 +3,7 @@ import Timeline1 from "@/components/blocks/timeline-1";
 import { ArchitectureExplorer } from "@/components/landing/architecture-explorer";
 import { LandingBackdrop } from "@/components/landing/landing-backdrop";
 import layout from "@/components/landing/landing-frame.module.css";
-import { LandingFooter } from "@/components/landing/landing-footer";
+import Footer5 from "@/components/blocks/footer-5";
 import { LandingNav } from "@/components/landing/landing-nav";
 import { ModelRouting } from "@/components/landing/model-routing";
 import { TechnologyInfrastructure } from "@/components/landing/technology-infrastructure";
@@ -35,7 +35,7 @@ export default async function TechnologyPage() {
           <TechnologyInfrastructure />
         </section>
       </main>
-      <LandingFooter />
+      <Footer5 />
     </div>
   );
 }

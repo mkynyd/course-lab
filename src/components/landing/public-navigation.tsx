@@ -2,7 +2,7 @@
 
 import { useLayoutEffect, useEffect } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { SAMPLE_CHANGE } from "./demos/photoelectric-data";
+import { SAMPLE_CHANGE } from "./demos/sample-data";
 
 type Push = (href: string, options?: { scroll?: boolean }) => void;
 const prefersStill = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;

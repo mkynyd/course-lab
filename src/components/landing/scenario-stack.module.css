@@ -21,7 +21,6 @@
 .lab { scroll-margin-top: 5.5rem; background: var(--color-panel); color: var(--color-text-primary); display: flex; flex-direction: column; }
 .question { color: var(--color-text-secondary); }
 .instrument { margin: auto 0; }
-.network svg { color: #a1dcce; }
 .evidence { color: #263f63; }
 .paper { color: #554939; }
 @media (min-width: 800px) {
@@ -36,9 +35,8 @@
   .lab { grid-row: span 2; }
   .conversion { grid-column: span 2; display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); align-items: center; }
 }
-.network, .evidence, .paper { width: min(100%, 17rem); }
-.network > span, .paper > span, .evidence > span { font-size: .74rem; font-weight: 600; }
-.network svg { width: 100%; margin-top: .8rem; }
+.evidence, .paper { width: min(100%, 17rem); }
+.paper > span, .evidence > span { font-size: .74rem; font-weight: 600; }
 .evidence { position: relative; padding: 1rem 1.2rem; rotate: -2deg; background: #f1f6ff; box-shadow: .35rem .45rem 0 #bfcee6; }
 .evidence svg { position: absolute; top: .8rem; right: 1rem; color: #839cbf; }
 .evidence strong, .paper strong { display: block; margin: .4rem 0 .55rem; font-size: 1.1rem; line-height: 1.35; }

@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { FeatureModalTrigger } from "../feature-details";
 
-import { measurements, sampleFile, SAMPLE_CHANGE } from "./photoelectric-data";
+import { measurements, sampleFile, SAMPLE_CHANGE } from "./sample-data";
 
 const steps = [
   { id: "source", title: "资料", icon: FileSpreadsheet },
@@ -63,7 +63,7 @@ export function ProjectSample({ signedIn = false }: { signedIn?: boolean }) {
           <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-[var(--color-accent-soft)] text-[var(--color-accent)]">
             <FolderOpen size={17} strokeWidth={1.8} />
           </span>
-          <p className="text-sm font-semibold text-[var(--color-text-primary)] sm:text-base">光电效应实验复盘</p>
+          <p className="text-sm font-semibold text-[var(--color-text-primary)] sm:text-base">三人表决器实验</p>
         </div>
         <FeatureModalTrigger feature="project" signedIn={signedIn} label="项目详情" className="shrink-0" />
       </div>
@@ -100,7 +100,7 @@ export function ProjectSample({ signedIn = false }: { signedIn?: boolean }) {
           className="mb-3 inline-flex min-h-9 max-w-full items-center gap-2 rounded-lg bg-[var(--color-accent-soft)] px-2.5 text-left text-xs font-medium text-[var(--color-text-primary)] transition-colors hover:bg-[var(--color-interaction-hover)]"
         >
           <FileSpreadsheet size={15} className="shrink-0 text-[var(--color-accent)]" /> {sampleFile}
-          {step === "answer" && <span className="text-[var(--color-text-secondary)]">· 第 1、3 行</span>}
+          {step === "answer" && <span className="text-[var(--color-text-secondary)]">· 第 4、6、7、8 行</span>}
         </button>
         <div className="relative -mx-4 -mb-4 overflow-hidden sm:-mx-6 sm:-mb-6">
           <AnimatePresence initial={false} mode="popLayout" custom={direction}>
@@ -121,15 +121,15 @@ export function ProjectSample({ signedIn = false }: { signedIn?: boolean }) {
             >
               {step === "source" && (
                 <>
-                  <h2 className="text-lg font-semibold tracking-tight">频率与遏止电压</h2>
+                  <h2 className="text-lg font-semibold tracking-tight">输入与输出</h2>
                   <table className="mt-2 w-full text-left text-xs tabular-nums sm:text-sm">
                     <thead className="text-[var(--color-text-secondary)]">
-                      <tr><th className="py-2 pr-2 font-medium">行</th><th className="py-2 pr-2 font-medium">频率（10¹⁴ Hz）</th><th className="py-2 font-medium">遏止电压（V）</th></tr>
+                      <tr><th className="py-2 pr-2 font-medium">行</th><th className="py-2 pr-2 font-medium">A</th><th className="py-2 pr-2 font-medium">B</th><th className="py-2 pr-2 font-medium">C</th><th className="py-2 font-medium">F</th></tr>
                     </thead>
                     <tbody>
-                      {measurements.map(({ row, frequency, voltage }) => (
+                      {measurements.map(({ row, a, b, c, f }) => (
                         <tr key={row} className="border-t border-[var(--color-border-light)]">
-                          <td className="py-2 pr-2">{row}</td><td className="py-2 pr-2">{frequency}</td><td className="py-2">{voltage}</td>
+                          <td className="py-2 pr-2">{row}</td><td className="py-2 pr-2">{a}</td><td className="py-2 pr-2">{b}</td><td className="py-2 pr-2">{c}</td><td className="py-2">{f}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -138,22 +138,23 @@ export function ProjectSample({ signedIn = false }: { signedIn?: boolean }) {
               )}
               {step === "answer" && (
                 <>
-                  <p className="text-sm text-[var(--color-text-secondary)]">怎么从测量数据估算截止频率？</p>
-                  <h2 className="mt-1.5 text-xl font-semibold tracking-tight sm:text-2xl">截止频率约为{" "}<span className="whitespace-nowrap">4.50 × 10¹⁴ Hz</span></h2>
-                  <p className="mt-2 text-sm leading-relaxed text-[var(--color-text-secondary)]">用第 1、3 行算斜率，将频率与遏止电压的直线外推到 0 V。</p>
-                  <Button variant="ghost" size="sm" onClick={() => selectStep("result")} className="-ml-2 mt-2 text-[var(--color-accent)]">查看复习提纲 →</Button>
+                  <p className="text-sm text-[var(--color-text-secondary)]">这个电路能化简成什么表达式？</p>
+                  <h2 className="mt-1.5 text-xl font-semibold tracking-tight sm:text-2xl">F = AB + AC + BC</h2>
+                  <p className="mt-2 text-sm leading-relaxed text-[var(--color-text-secondary)]">用第 4、6、7、8 行圈出三组相邻的 1，化简后是三项。</p>
+                  <Button variant="ghost" size="sm" onClick={() => selectStep("result")} className="-ml-2 mt-2 text-[var(--color-accent)]">查看实验报告 →</Button>
                 </>
               )}
               {step === "result" && (
                 <>
-                  <h2 className="text-lg font-semibold tracking-tight">光电效应实验复习提纲</h2>
+                  <h2 className="text-lg font-semibold tracking-tight">三人表决器实验报告</h2>
                   <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm leading-relaxed text-[var(--color-text-secondary)]">
-                    <li>整理频率和遏止电压数据</li>
-                    <li>用斜率和零电压截距估算截止频率</li>
-                    <li>复查电压零点偏移对结论的影响</li>
+                    <li>列出 8 行真值表，标出输出为 1 的四行</li>
+                    <li>卡诺图圈出三组相邻项，得到 AB、AC、BC</li>
+                    <li>用 3 个与门和 1 个或门实现</li>
+                    <li>Verilog：assign f = (a&amp;b)|(a&amp;c)|(b&amp;c);</li>
                   </ol>
                   <Button asChild variant="ghost" size="sm" className="-ml-2 mt-2 text-[var(--color-accent)]">
-                    <a href="/examples/photoelectric-review.md" download><ArrowDownToLine size={15} /> 下载 Markdown 示例</a>
+                    <a href="/examples/majority-voter-report.md" download><ArrowDownToLine size={15} /> 下载 Markdown 示例</a>
                   </Button>
                 </>
               )}

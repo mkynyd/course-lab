@@ -32,7 +32,7 @@
 }
 .file { display: flex; align-items: center; gap: 2cqw; font-size: 4.4cqw; font-weight: 600; white-space: nowrap; color: #27384e; }
 .file svg { width: 6cqw; height: 6cqw; flex: none; }
-.sheet { display: grid; grid-template-columns: 1fr 1fr; margin-top: 3cqw; color: #455b73; font-size: 3.5cqw; line-height: 1.65; font-variant-numeric: tabular-nums; }
+.sheet { display: grid; grid-template-columns: repeat(4, 1fr); margin-top: 3cqw; color: #455b73; font-size: 3.5cqw; line-height: 1.65; font-variant-numeric: tabular-nums; }
 .row { display: contents; }
 .row span { border-top: 1px solid #e5ebf3; }
 .outline { display: grid; gap: 1.1cqw; margin-top: 2.5cqw; color: #485d57; font-size: 3.8cqw; }

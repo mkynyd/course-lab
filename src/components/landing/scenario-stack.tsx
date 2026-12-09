@@ -13,23 +13,19 @@ type Scenario = typeof features[number];
 
 function Specimen({ feature }: { feature: Scenario }) {
   if (feature === "learning") {
-    return <div className={styles.network}>
-      <span>TCP 三次握手</span>
-      <svg viewBox="0 0 260 104" role="img" aria-label="客户端与服务端依次交换 SYN、SYN ACK 和 ACK">
-        <g fill="none" stroke="currentColor"><path d="M20 12v85M240 12v85" opacity=".35" strokeDasharray="3 4"/>
-          <path pathLength="1" d="m20 18 219 16 -7 -5m7 5 -8 3M240 42 21 59l7 -6m-7 6 8 3M20 70l219 17 -7 -6m7 6 -8 3"/></g>
-        <g fill="currentColor" fontSize="10"><text x="110" y="21">SYN</text><text x="96" y="45">SYN + ACK</text><text x="110" y="73">ACK</text></g>
-      </svg>
+    return <div className={styles.evidence}>
+      <span>数字逻辑 · 错题本</span>
+      <strong>卡诺图化简：<br/>四变量含无关项</strong><small>待复习 · 错题本共 3 题</small>
     </div>;
   }
   if (feature === "research") {
     return <div className={styles.evidence}><Quote size={22}/><span>研究问题</span>
-      <strong>校园建筑如何<br/>降低用电峰值？</strong><small>证据 · 建筑群用电监测数据</small>
+      <strong>编译器为什么普遍<br/>采用 SSA 中间表示？</strong><small>证据 · 公开论文与技术文档</small>
     </div>;
   }
-  return <div className={styles.paper}><span><FileText size={15}/>操作系统讲义.pdf</span>
-    <strong>页表与地址换算</strong><div><Sigma size={16}/> A = p × L + d</div>
-    <small>页号 × 页面大小 + 页内偏移</small></div>;
+  return <div className={styles.paper}><span><FileText size={15}/>离散数学讲义.pdf</span>
+    <strong>谓词逻辑与量词</strong><div><Sigma size={16}/> ∀x (P(x) → Q(x))</div>
+    <small>全称量词 · 蕴含式</small></div>;
 }
 
 export function ScenarioStack({ signedIn }: { signedIn: boolean }) {
@@ -37,7 +33,7 @@ export function ScenarioStack({ signedIn }: { signedIn: boolean }) {
   return (
     <section data-home-section="scroll" id="learning-how-to" className={`${layout.frame} ${styles.section}`}>
       <header className={styles.header}>
-        <h2>学习、研究与文档</h2>
+        <h2>读资料、做研究、交成果</h2>
         <a href="#smart-ui" className="inline-flex items-center gap-2 text-sm text-[var(--color-accent)]"><BookOpen size={15}/>体验交互图示</a>
       </header>
       <div className={styles.grid}>

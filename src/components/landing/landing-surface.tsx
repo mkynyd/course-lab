@@ -3,9 +3,10 @@ import Link from "next/link";
 import { ArrowRight, ArrowUpRight, ListTree, MessageSquare, Plug, Workflow } from "lucide-react";
 import { projectEntry } from "@/lib/auth/project-entry";
 import { Button } from "@/components/ui/button";
+import FAQ6 from "@/components/blocks/faq-6";
 import { HeroSection } from "./hero-section";
 import { LandingBackdrop } from "./landing-backdrop";
-import { LandingFooter } from "./landing-footer";
+import Footer5 from "@/components/blocks/footer-5";
 import { LandingNav } from "./landing-nav";
 import { ScenarioStack } from "./scenario-stack";
 import { LandingSections } from "./reveal";
@@ -33,7 +34,7 @@ export function LandingSurface({ signedIn }: { signedIn: boolean }) {
           <div className={`${layout.frame} grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] lg:items-center`}>
             <div>
               <h2 className="text-2xl font-semibold tracking-tight text-[var(--color-text-primary)]">技术架构</h2>
-              <p className="mt-3 max-w-md text-base leading-7 text-[var(--color-text-primary)]">统一模型路由、范围化资料检索与可回查证据：一条请求从输入到成果的完整路径。</p>
+              <p className="mt-3 max-w-md text-base leading-7 text-[var(--color-text-primary)]">一次提问从输入到导出，中间四步，点开看每一步。</p>
               <Button asChild className="mt-5 h-11 w-fit rounded-full px-5">
                 <Link href="/technology">查看技术架构 <ArrowUpRight size={16} /></Link>
               </Button>
@@ -51,7 +52,7 @@ export function LandingSurface({ signedIn }: { signedIn: boolean }) {
                   </li>
                 ))}
               </ol>
-              <p className="mt-6 flex items-center gap-1 text-sm font-medium leading-6 text-[var(--color-text-primary)]">一次对话 · 一份资料 · 一份成果，三条路径可交互展开 <ArrowUpRight size={15} className="shrink-0 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" /></p>
+              <p className="mt-6 flex items-center gap-1 text-sm font-medium leading-6 text-[var(--color-text-primary)]">点开看一次提问怎么变成一份成果 <ArrowUpRight size={15} className="shrink-0 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" /></p>
             </Link>
           </div>
         </section>
@@ -59,15 +60,16 @@ export function LandingSurface({ signedIn }: { signedIn: boolean }) {
           <div className={`${layout.frame} flex flex-col gap-6 py-10 lg:flex-row lg:items-center lg:justify-between lg:py-12`}>
             <div className="max-w-xl">
               <h2 className="text-2xl font-semibold tracking-tight text-[var(--color-text-primary)]">新建项目</h2>
-              <p className="mt-2 text-sm leading-6 text-[var(--color-text-secondary)]">为每门课建立独立项目，资料、对话与成果保存在一起，回答中的引用可定位到对应来源。</p>
+              <p className="mt-2 text-sm leading-6 text-[var(--color-text-secondary)]">每门课一个项目，讲义、实验指导书和对话都放在一起。</p>
             </div>
             <Button asChild className="h-11 w-fit shrink-0 rounded-full px-5">
               <Link href={projectHref}>用自己的资料开始 <ArrowUpRight size={16} /></Link>
             </Button>
           </div>
         </section>
+        <FAQ6 />
       </main>
-      <LandingFooter homeSection />
+      <Footer5 homeSection />
     </LandingSections>
   );
 }
