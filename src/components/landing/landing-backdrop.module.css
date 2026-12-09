@@ -1,10 +1,27 @@
 .grain {
   --grain-light: #b9ecff;
   --grain-deep: var(--color-accent);
+  --grain-veil: 0.16;
+}
+
+.grain > canvas {
+  /* Bleed the blurred edges beyond the clipped viewport. */
+  scale: 1.03;
+  filter: blur(3px);
+}
+
+.grain::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: var(--color-bg);
+  opacity: var(--grain-veil);
 }
 
 :global(.dark) .grain {
   --grain-light: #527289;
+  --grain-veil: 0.12;
   --grain-deep: color-mix(in srgb, var(--color-accent) 28%, #071527);
   /* The shader brightens both endpoints to create its sheen. */
   opacity: 0.45;
