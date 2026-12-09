@@ -6,8 +6,8 @@
 
 .grain > canvas {
   /* Bleed the blurred edges beyond the clipped viewport. */
-  scale: 1.03;
-  filter: blur(3px);
+  transform: scale(1.08);
+  filter: blur(8px);
 }
 
 .grain::after {

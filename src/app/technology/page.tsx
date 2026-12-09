@@ -17,7 +17,7 @@ export default async function TechnologyPage() {
   const signedIn = Boolean((await auth())?.user?.id);
   return (
     <div data-public-surface className="relative isolate min-h-screen bg-[var(--color-bg)]">
-      <LandingBackdrop />
+      <LandingBackdrop grain />
       <LandingNav startHref={signedIn ? "/chat" : "/register"} startLabel={signedIn ? "进入工作台" : "免费开始"} />
       <main>
         <header className="mx-auto max-w-6xl px-4 pb-10 pt-12 sm:px-8 sm:pb-14 sm:pt-20">

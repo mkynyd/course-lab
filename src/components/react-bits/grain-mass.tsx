@@ -146,6 +146,7 @@ const MAX_LAYERS = 8;
 const FOV = 30;
 const INTRO_SECONDS = 2.4;
 const MAX_PARTICLES = 2400000;
+const MIN_QUALITY = 0.2;
 const LOOP_TILT = 52;
 const TAU = Math.PI * 2;
 const RAD = Math.PI / 180;
@@ -656,14 +657,14 @@ const createMass = (root: HTMLDivElement, settingsRef: { current: Settings }): C
 
   const ratioFor = () =>
     Math.min(
-      Math.min(view.devicePixelRatio || 1, 2) * clamp(finite(settingsRef.current.quality, 1), 0.25, 1) * governor,
+      Math.min(view.devicePixelRatio || 1, 2) * clamp(finite(settingsRef.current.quality, 1), MIN_QUALITY, 1) * governor,
       Math.sqrt(5e6 / Math.max(1, width * height)),
     );
 
   const budget = () => {
     const settings = settingsRef.current;
     const amount = 1.4 * width * height * clamp(finite(settings.particles, 1), 0.05, 3);
-    return Math.round(clamp(amount * Math.sqrt(clamp(finite(settings.quality, 1), 0.25, 1)) * governor, 30000, MAX_PARTICLES));
+    return Math.round(clamp(amount * Math.sqrt(clamp(finite(settings.quality, 1), MIN_QUALITY, 1)) * governor, 30000, MAX_PARTICLES));
   };
 
   const palette = (dark: boolean, low: number, high: number, sharp: number) => {

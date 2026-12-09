@@ -24,7 +24,7 @@ export function LandingBackdrop({ grain = false }: { grain?: boolean }) {
         <GrainMass
           className={styles.grain}
           colors={["var(--grain-light)", "var(--grain-deep)"]}
-          quality={0.55}
+          quality={0.2}
           particles={0.53}
           strands={1}
           grainSize={2.5500000000000003}
