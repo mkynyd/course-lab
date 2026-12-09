@@ -5,11 +5,9 @@
 }
 .cover {
   position: relative; isolation: isolate;
-  /* The first track ends where the empty composer starts, accounting for
-     the header, hero margin and distance to the input's visible centre. */
   --header-height: 4rem;
-  --input-center-offset: 2.375rem;
-  --intro-position: calc(50svh - var(--header-height) - .9rem - var(--input-center-offset));
+  --midpoint-to-dock: 5rem;
+  --intro-position: calc(50svh - var(--header-height) - .9rem + var(--midpoint-to-dock));
   display: grid;
   grid-template-rows: minmax(max-content, var(--intro-position)) auto 1fr;
   justify-items: center; align-items: center;
@@ -63,9 +61,6 @@
   .dock { width: min(calc(100% - 1.5rem), 40rem); }
   .shortcuts { grid-row: 4; margin-bottom: .4rem; }
 }
-@media (width < 48rem) {
-  .cover { --input-center-offset: 1.875rem; }
-}
 @media (width < 40rem) {
   .cover { --header-height: 3.375rem; }
 }
@@ -73,7 +68,7 @@
   .cover { min-height: 22rem; grid-template-rows: minmax(max-content, var(--intro-position)) auto 1fr; }
   .pockets { display: none; }
   .intro { padding-bottom: .5rem; }
-  .mark { display: none; }
+  .mark { width: 1.75rem; margin-bottom: .25rem; }
   .title { font-size: 2rem; }
   .shortcuts { grid-row: 3; }
 }

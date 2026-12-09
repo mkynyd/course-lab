@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef } from "react";
+import { useLayoutEffect, useRef } from "react";
 import { BrandMark } from "@/components/brand/brand-mark";
 import Link from "next/link";
 import { ArrowDown, ArrowUpRight, FileSpreadsheet, Quote } from "lucide-react";
@@ -27,22 +27,49 @@ const sources = [{
 
 export function HeroSection({ signedIn }: { signedIn: boolean }) {
   const cover = useRef<HTMLDivElement>(null);
+  const mark = useRef<HTMLSpanElement>(null);
+  const dock = useRef<HTMLDivElement>(null);
   const reduced = usePrefersReducedMotion();
   const { scrollYProgress } = useScroll({ target: cover, offset: ["start start", "end start"] });
   const sourceY = useTransform(scrollYProgress, [0, 1], [0, -34]);
   const resultY = useTransform(scrollYProgress, [0, 1], [0, 24]);
 
+  useLayoutEffect(() => {
+    const hero = cover.current;
+    const logo = mark.current;
+    const composer = dock.current;
+    const input = composer?.querySelector<HTMLElement>(".chat-composer");
+    const intro = logo?.parentElement;
+    if (!hero || !logo || !composer || !input || !intro) return;
+
+    const alignGroup = () => {
+      const logoBox = logo.getBoundingClientRect();
+      const inputBox = input.getBoundingClientRect();
+      const logoCenter = logoBox.top + logoBox.height / 2;
+      const inputCenter = inputBox.top + inputBox.height / 2;
+      const midpoint = (logoCenter + inputCenter) / 2;
+      // This distance is independent of the group's current position.
+      const offset = composer.getBoundingClientRect().top - midpoint;
+      hero.style.setProperty("--midpoint-to-dock", `${offset}px`);
+    };
+
+    alignGroup();
+    const observer = new ResizeObserver(alignGroup);
+    for (const element of [intro, logo, composer, input]) observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+
   return (
     <section className={styles.hero}>
       <div data-home-section="hero" ref={cover} className={styles.cover}>
         <div className={styles.intro}>
-          <span className={styles.mark}><BrandMark size={64} /></span>
+          <span ref={mark} className={styles.mark}><BrandMark size={64} /></span>
           <h1 className={styles.title} aria-label="开启你的聊天、学习与项目">
             开启你的<RotatingText texts={heroWords} interval={2400} mainClassName="align-bottom" rotatingWrapperClassName="text-[var(--color-accent)]" />
           </h1>
           <p>读课件、回查引用，把实验记录整理成文档。</p>
         </div>
-        <div className={styles.dock}><LandingComposer signedIn={signedIn}/></div>
+        <div ref={dock} className={styles.dock}><LandingComposer signedIn={signedIn}/></div>
         <div className={styles.pockets}>
           <motion.div className={styles.source} style={reduced ? undefined : { y: sourceY }}>
             <SampleFolder kind="source"/>
