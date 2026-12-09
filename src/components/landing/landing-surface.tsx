@@ -25,7 +25,7 @@ export function LandingSurface({ signedIn }: { signedIn: boolean }) {
   return (
     <LandingSections>
       <LandingBackdrop grain />
-      <LandingNav frameClassName={layout.frame} startHref={startHref} startLabel={startLabel} />
+      <LandingNav startHref={startHref} startLabel={startLabel} />
       <main>
         <HeroSection signedIn={signedIn} />
         <ScenarioStack signedIn={signedIn} />

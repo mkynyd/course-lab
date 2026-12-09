@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { motion, useMotionValue } from "motion/react";
 
+import layout from "@/components/landing/landing-frame.module.css";
 import { usePrefersReducedMotion } from "@/components/landing/prefers-motion";
 
 const EASE: [number, number, number, number] = [0.22, 1, 0.36, 1];
@@ -70,9 +71,9 @@ export default function Timeline1() {
   return (
     <section
       aria-labelledby={id}
-      className="relative overflow-hidden px-4 py-12 sm:px-8 sm:py-20"
+      className="relative overflow-hidden py-12 sm:py-20"
     >
-      <div className="mx-auto w-full max-w-6xl">
+      <div className={layout.frame}>
         <motion.div
           initial={{ opacity: 0, y: reduce ? 0 : 16 }}
           whileInView={{ opacity: 1, y: 0 }}

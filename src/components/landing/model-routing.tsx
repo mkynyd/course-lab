@@ -1,5 +1,7 @@
 import { Cpu, Layers3, Telescope, Zap } from "lucide-react";
 
+import layout from "./landing-frame.module.css";
+
 const models = [
   { name: "DeepSeek V4.1 Flash", role: "默认主力", icon: Cpu, tasks: ["通用对话", "数学推导", "代码修复"] },
   { name: "Qwen3.8-Flash", role: "快速与后台", icon: Zap, tasks: ["OCR", "会话标题", "意图识别"] },
@@ -9,7 +11,7 @@ const models = [
 
 export function ModelRouting() {
   return (
-    <section className="mx-auto max-w-6xl px-4 py-12 sm:px-8 sm:py-20">
+    <section className={`${layout.frame} py-12 sm:py-20`}>
       <h2 className="text-3xl font-semibold tracking-tight text-[var(--color-text-primary)] sm:text-4xl">模型路由</h2>
       <p className="mt-3 max-w-2xl text-sm leading-6 text-[var(--color-text-secondary)]">业务只声明任务场景，注册表把场景映射到逻辑模型；一次 Agent 执行冻结主模型绑定，不逐轮切换。</p>
       <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">

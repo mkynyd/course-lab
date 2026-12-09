@@ -5,13 +5,14 @@ import { Button } from "@/components/ui/button";
 import { ProgressiveBlur } from "@/components/ui/progressive-blur";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { cn } from "@/lib/utils";
+import layout from "./landing-frame.module.css";
 import styles from "./landing-nav.module.css";
 
-export function LandingNav({ startHref, startLabel, frameClassName = "mx-auto w-full max-w-7xl px-3 sm:px-8" }: { startHref: string; startLabel: string; frameClassName?: string }) {
+export function LandingNav({ startHref, startLabel }: { startHref: string; startLabel: string }) {
   return (
     <header className="pointer-events-none sticky top-3 z-40 pt-3">
       <ProgressiveBlur direction="top" className="absolute inset-x-0 -top-3 h-[5.75rem] w-full" />
-      <nav aria-label="主导航" className={cn("relative flex items-center justify-between gap-1 sm:gap-3", frameClassName)}>
+      <nav aria-label="主导航" className={cn("relative flex items-center justify-between gap-1 sm:gap-3", layout.frame)}>
         <Link href="/home" aria-label="LumenLab 首页" className={cn(styles.glass, "pointer-events-auto flex h-[42px] min-w-[42px] max-sm:min-h-0! shrink-0 items-center justify-center gap-2 rounded-full px-2.5 text-sm font-semibold min-[380px]:px-3.5 sm:h-13 sm:px-4")}>
           <BrandMark size={24} />
           <span className="hidden min-[380px]:inline"><BrandWordmark /></span>
