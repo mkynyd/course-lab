@@ -40,6 +40,7 @@ export interface GrainMassProps {
   centerX?: number;
   centerY?: number;
   speed?: number;
+  maxFps?: number;
   flow?: number;
   drift?: number;
   sway?: number;
@@ -87,6 +88,7 @@ interface Settings {
   centerX: number;
   centerY: number;
   speed: number;
+  drawIntervalMs: number;
   flow: number;
   drift: number;
   sway: number;
@@ -614,6 +616,7 @@ const createMass = (root: HTMLDivElement, settingsRef: { current: Settings }): C
   let visible = true;
   let raf = 0;
   let last = 0;
+  let nextDrawAt = 0;
   let width = 1;
   let height = 1;
   let pixelRatio = 1;
@@ -934,17 +937,20 @@ const createMass = (root: HTMLDivElement, settingsRef: { current: Settings }): C
     if (destroyed || lost) return;
     const pause = last ? Math.max(0, (time - last) / 1000) : 0;
     const dt = last ? Math.min(0.05, pause) : 1 / 60;
+    if (!last) nextDrawAt = time;
     last = time;
     const settings = settingsRef.current;
     if (!settings.paused && !settings.reduced) advance(dt);
     settle(dt);
+    const interval = settings.drawIntervalMs;
+    // Sample browser frames, allowing for displays already running at the target cadence.
     let rescale = false;
     if (warmup > 0) {
       warmup--;
     } else if (pause > 0 && adaptive) {
       counted++;
       spent += pause;
-      if (pause > 0.024) slow++;
+      if (pause * 1000 > Math.max(24, interval * 1.2)) slow++;
     }
     if (counted >= 60) {
       const average = spent / counted;
@@ -964,9 +970,15 @@ const createMass = (root: HTMLDivElement, settingsRef: { current: Settings }): C
         before = 0;
       }
     }
-    if (rescale) resize();
-    else render();
-    if ((running() || busy()) && !raf) raf = view.requestAnimationFrame(tick);
+    const keepAnimating = running() || busy();
+    if (rescale) {
+      resize();
+    } else if (!keepAnimating || !interval || time + 0.5 >= nextDrawAt) {
+      render();
+      // Keep the target cadence across fractional refresh intervals, but skip missed frames.
+      nextDrawAt = (time - nextDrawAt < interval ? nextDrawAt : time) + interval;
+    }
+    if (keepAnimating && !raf) raf = view.requestAnimationFrame(tick);
   }
 
   function wake() {
@@ -1228,6 +1240,7 @@ const GrainMass = forwardRef<GrainMassHandle, GrainMassProps>(function GrainMass
     centerX = 0,
     centerY = 0,
     speed = 1,
+    maxFps = 0,
     flow = 1,
     drift = 1,
     sway = 1,
@@ -1279,6 +1292,7 @@ const GrainMass = forwardRef<GrainMassHandle, GrainMassProps>(function GrainMass
     centerX,
     centerY,
     speed,
+    drawIntervalMs: finite(maxFps, 0) > 0 ? 1000 / maxFps : 0,
     flow,
     drift,
     sway,
