@@ -35,6 +35,14 @@ export function HeroSection({ signedIn }: { signedIn: boolean }) {
   return (
     <section className={styles.hero}>
       <div data-home-section="hero" ref={cover} className={styles.cover}>
+        <div className={styles.intro}>
+          <span className={styles.mark}><BrandMark size={64} /></span>
+          <h1 className={styles.title} aria-label="开启你的聊天、学习与项目">
+            开启你的<RotatingText texts={heroWords} interval={2400} mainClassName="align-bottom" rotatingWrapperClassName="text-[var(--color-accent)]" />
+          </h1>
+          <p>读课件、回查引用，把实验记录整理成文档。</p>
+        </div>
+        <div className={styles.dock}><LandingComposer signedIn={signedIn}/></div>
         <div className={styles.pockets}>
           <motion.div className={styles.source} style={reduced ? undefined : { y: sourceY }}>
             <SampleFolder kind="source"/>
@@ -53,14 +61,6 @@ export function HeroSection({ signedIn }: { signedIn: boolean }) {
           <p>截止频率约为<br/><strong>4.50 × 10¹⁴ Hz</strong></p>
           <CitationRow sources={sources}/>
         </div>
-        <div className={styles.intro}>
-          <span className={styles.mark}><BrandMark size={64} /></span>
-          <h1 className={styles.title} aria-label="开启你的聊天、学习与项目">
-            开启你的<RotatingText texts={heroWords} interval={2400} mainClassName="align-bottom" rotatingWrapperClassName="text-[var(--color-accent)]" />
-          </h1>
-          <p>读课件、回查引用，把实验记录整理成文档。</p>
-        </div>
-        <div className={styles.dock}><LandingComposer signedIn={signedIn}/></div>
         <div className={styles.shortcuts}>
           <a className={styles.jumpLink} href="#features">查看项目示例 <ArrowDown size={14}/></a>
           {!signedIn && <Link className={styles.jumpLink} href="/login">登录 <ArrowUpRight size={14}/></Link>}

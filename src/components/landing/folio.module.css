@@ -5,7 +5,13 @@
 }
 .cover {
   position: relative; isolation: isolate;
-  display: grid; grid-template-rows: minmax(0, 1fr) auto minmax(2rem, .275fr);
+  /* The first track ends where the empty composer starts, accounting for
+     the header, hero margin and distance to the input's visible centre. */
+  --header-height: 4rem;
+  --input-center-offset: 2.375rem;
+  --intro-position: calc(50svh - var(--header-height) - .9rem - var(--input-center-offset));
+  display: grid;
+  grid-template-rows: minmax(max-content, var(--intro-position)) auto 1fr;
   justify-items: center; align-items: center;
   min-height: clamp(33rem, calc(94svh - 4.5rem), 62rem);
   border-radius: clamp(1.45rem, 3vw, 2.8rem);
@@ -47,22 +53,27 @@
 .citation strong { white-space: nowrap; font-size: clamp(.83rem, 1.18vw, 1.08rem); font-weight: 600; line-height: 1.6; font-variant-numeric: tabular-nums; color: var(--color-text-primary); }
 
 @media (max-width: 999px) {
-  .cover { min-height: clamp(30rem, calc(94svh - 3.8rem), 56rem); grid-template-rows: minmax(7rem, .95fr) auto minmax(1.15rem, .35fr) auto minmax(2.7rem,.35fr); }
+  .cover { min-height: clamp(30rem, calc(94svh - 3.8rem), 56rem); grid-template-rows: minmax(max-content, var(--intro-position)) auto minmax(max-content, 1fr) auto; }
   .note, .citation { display: none; }
-  .pockets { grid-row: 1; align-self: center; display: flex; align-items: center; justify-content: center; gap: clamp(1.5rem, 6vw, 3rem); }
+  .pockets { grid-row: 3; align-self: center; display: flex; align-items: center; justify-content: center; gap: clamp(1.5rem, 6vw, 3rem); }
   .source, .result { position: relative; inset: auto; width: clamp(6.9rem, 28vw, 12rem); }
-  .intro { grid-row: 2; align-self: center; padding: 0; }
+  .intro { padding-bottom: clamp(1rem, 3svh, 2rem); }
   .title { font-size: clamp(2.4rem, 8vw, 4rem); }
   .mark { width: 2.6rem; margin-bottom: .7rem; }
-  .dock { grid-row: 4; width: min(calc(100% - 1.5rem), 40rem); }
-  .shortcuts { grid-row: 5; margin-bottom: .4rem; }
+  .dock { width: min(calc(100% - 1.5rem), 40rem); }
+  .shortcuts { grid-row: 4; margin-bottom: .4rem; }
+}
+@media (width < 48rem) {
+  .cover { --input-center-offset: 1.875rem; }
+}
+@media (width < 40rem) {
+  .cover { --header-height: 3.375rem; }
 }
 @media (max-height: 500px) and (max-width: 999px) {
-  .cover { min-height: 22rem; grid-template-rows: 1fr auto auto; padding-top: 1rem; }
+  .cover { min-height: 22rem; grid-template-rows: minmax(max-content, var(--intro-position)) auto 1fr; }
   .pockets { display: none; }
-  .intro { grid-row: 1; }
+  .intro { padding-bottom: .5rem; }
   .mark { display: none; }
   .title { font-size: 2rem; }
-  .dock { grid-row: 2; margin-top: 1rem; }
   .shortcuts { grid-row: 3; }
 }
